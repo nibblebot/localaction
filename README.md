@@ -11,7 +11,8 @@ works without a network. Self-hosted: one Bun process serves static files, WebSo
 SQLite DB file. Clients converge over WebSocket via CRDT-style merge (per-cell HLC timestamps,
 last-writer-wins) — no conflict dialogs.
 
-Stack: Vite 8 · React 19 · TypeScript · TinyBase 9 · SQLite (`bun:sqlite`) · `ws`.
+Stack: Vite 8 · React 19 · TypeScript 7 (native checker) · TinyBase 10 · SQLite (`bun:sqlite`) ·
+`ws`.
 
 ```text
 Browser                        Server                            Browser

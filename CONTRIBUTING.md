@@ -6,7 +6,8 @@ Thanks for contributing!
 
 - [Bun](https://bun.sh) — package manager, runtime, and test runner. All app-side execution runs
   under Bun.
-- [Node.js](https://nodejs.org) — required only for Playwright and the tsc/oxlint binaries.
+- [Node.js](https://nodejs.org) — required only for Playwright and tooling launchers, not app
+  execution.
 - For end-to-end tests: run `bunx playwright install chromium` once after install (on NixOS, use the
   system chromium — see AGENTS.md).
 
@@ -19,10 +20,10 @@ bun run dev        # Vite dev server with HMR + TinyBase sync over WebSocket
 
 ## Code checks and formatting
 
-- TypeScript 6 uses two referenced projects sharing `tsconfig.base.json`, with `strict` and
-  `noUncheckedIndexedAccess` enabled. `bun run typecheck` checks all app code, tests, server,
-  scripts, e2e files, and root Vite/Playwright configs without building assets. Keep app-side
-  execution under Bun.
+- TypeScript 7's native checker uses two referenced projects sharing `tsconfig.base.json`, with
+  `strict` and `noUncheckedIndexedAccess` enabled. `bun run typecheck` runs `tsc -b` to check all
+  app code, tests, server, scripts, e2e files, and root Vite/Playwright configs without building
+  assets. Keep app-side execution under Bun.
 - `bun run lint` runs Oxlint, including curated JSX accessibility correctness and keyboard checks.
   Give controls accessible names, prefer native controls, and preserve meaningful focus and keyboard
   behavior; do not satisfy checks with fake key handlers or suppressions. This is not an all-rules

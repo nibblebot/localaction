@@ -25,7 +25,7 @@ import { logInfo } from '../src/log.ts';
 // Dev, prod, and preview get separate files so an experimental
 // `bun run dev` or `bun run preview` session never shares state with the
 // production store: `defaultDevDbPath()` is the `bun run dev` default;
-// `defaultProdDbPath()` is the `bun run prod` / `bun run backup-db` default;
+// `defaultProdDbPath()` is the `bun run prod` / `bun run db:backup` default;
 // `defaultPreviewDbPath()` is the `bun run preview` default. A pre-split
 // `data.db` from older versions is left untouched — nothing reads, migrates,
 // or deletes it. Entry points pass the path explicitly; the server API

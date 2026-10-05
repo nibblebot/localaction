@@ -8,11 +8,10 @@
 //      because the system flake pins the *pushed* revision and untracked
 //      files are invisible to the flake's `src = ./.`.
 //   2. gate: `bun run lint`, `bun run format:check`, `bun test`, `bun run
-//      build`, `bun run smoke:bundle` — prepares and exercises the executable
+//      build`, `bun run test:smoke:bundle` — prepares and exercises the executable
 //      (`dist-bundle/localaction.js`); build includes the complete typecheck.
 //   3. `nix build .#localaction` — the derivation `nix/module.nix` installs.
-//   4. commit (if staged) + `git push forgejo main`; the repo's pre-push hook
-//      runs the full gate (e2e included) unless `--skip-checks`.
+//   4. commit (if staged) + `git push forgejo main`.
 //   5. assert `forgejo/main` == HEAD, then `nix flake update localaction` in
 //      the system flake (`NH_FLAKE`, default `/etc/nixos`) — new `rev` +
 //      `narHash` in `flake.lock` — and assert the pin is that HEAD.
@@ -43,8 +42,8 @@ push ${REMOTE}/${BRANCH} → repin ${SYSTEM_FLAKE}/flake.lock → nh os switch.
 
   -m, --message <message>  commit message for working-tree changes (required
                            when the tree is dirty)
-      --skip-checks        skip the lint/format/test/build/smoke gate and push
-                           with --no-verify (the pre-push hook is bypassed too)
+      --skip-checks        skip the gate (lint, format:check, test, build,
+                           test:smoke:bundle) before pushing
       --dry-run            print the commands that would run; read-only probes
                            still run, but nothing is staged, built, pushed,
                            or activated
@@ -167,7 +166,7 @@ function preflight(options: Options): boolean {
 }
 
 function gate(options: Options): void {
-  begin('executable: lint, format:check, test, build, smoke:bundle');
+  begin('executable: lint, format:check, test, build, test:smoke:bundle');
   if (options.skipChecks) {
     info('skipped (--skip-checks)');
     return;
@@ -176,7 +175,7 @@ function gate(options: Options): void {
   run('bun', ['run', 'format:check']);
   run('bun', ['test']);
   run('bun', ['run', 'build']);
-  run('bun', ['run', 'smoke:bundle']);
+  run('bun', ['run', 'test:smoke:bundle']);
 }
 
 function buildFlake(): void {
@@ -191,10 +190,7 @@ function buildFlake(): void {
 function publish(dirty: boolean, options: Options): string {
   begin(`publish: commit, push ${REMOTE}/${BRANCH}`);
   if (dirty) run('git', ['commit', '-m', options.message ?? '']);
-  run(
-    'git',
-    options.skipChecks ? ['push', '--no-verify', REMOTE, BRANCH] : ['push', REMOTE, BRANCH],
-  );
+  run('git', ['push', REMOTE, BRANCH]);
 
   const head = capture('git', ['rev-parse', 'HEAD']);
   if (DRY_RUN) return head;

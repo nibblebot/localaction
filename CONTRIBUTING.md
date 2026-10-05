@@ -17,9 +17,6 @@ bun install
 bun run dev        # Vite dev server with HMR + TinyBase sync over WebSocket
 ```
 
-`bun install` installs the versioned Git hooks. Run `bun run setup:hooks` to refresh them in an
-existing checkout.
-
 ## Code checks and formatting
 
 - TypeScript 6 uses two referenced projects sharing `tsconfig.base.json`, with `strict` and
@@ -44,12 +41,11 @@ Run these in order before opening a PR (see AGENTS.md Verification order):
 2. `bun run format:check`
 3. `bun test`
 4. `bun run build` — runs `bun run typecheck` before the Vite and daemon builds.
-5. `bun run smoke:bundle` — verifies the freshly built packaged daemon.
+5. `bun run test:smoke:bundle` — verifies the freshly built packaged daemon.
 6. `bun run test:e2e` — only when UI behavior changed.
 
-Pre-commit runs lint → format check → typecheck → tests. Pre-push runs lint → format check → tests →
-build (including typecheck) → bundle smoke → regular e2e, regardless of whether UI behavior changed.
-Deployment runs the same gate without e2e; normal commit/push hooks still apply.
+This repo installs no Git hooks; run the list above manually before pushing. Deployment runs the
+same gate without e2e.
 
 ## Reporting issues
 

@@ -21,7 +21,7 @@
 - **Agent port rule:** never use the default ports (`5173`, `7373`) or their URLs for any server
   invocation. Always pass an explicit, currently unused port with `--strictPort` (or equivalent) and
   use that actual port in every URL you construct. Bare `bun run dev`/`prod`/`preview` are
-  prohibited; `bun run smoke` and `bun run test:e2e` satisfy the rule (their configs allocate
+  prohibited; `bun run test:smoke` and `bun run test:e2e` satisfy the rule (their configs allocate
   non-default ports). Hardcoding ports (e.g. `5199`) is prohibited for e2e — `scripts/e2e.ts`
   allocates a free port per run (`getFreePort()`) and hands it to the Playwright configs via
   `LOCALACTION_E2E_PORT`; always go through the wrapper.
@@ -40,12 +40,11 @@
 - `bun run prod` — prod server (`server/index.ts`): `--port` (default 7373), `--db` (default
   `defaultProdDbPath()`). `bun run preview` — same server in preview mode (port 7474,
   `defaultPreviewDbPath()`).
-- `bun run smoke` — WS sync between two TinyBase clients + SQLite persister round-trip against
-  source `startServer`, on a random port/DB. `bun run smoke:bundle` — same assertions plus
-  embedded-asset serving against the packaged daemon (`dist-bundle/localaction.js`); pre-push gate,
+- `bun run test:smoke` — WS sync between two TinyBase clients + SQLite persister round-trip against
+  source `startServer`, on a random port/DB. `bun run test:smoke:bundle` — same assertions plus
+  embedded-asset serving against the packaged daemon (`dist-bundle/localaction.js`); deploy gate,
   needs a fresh `bun run build` first.
-- `bun run backup-db` / `bun run benchmark-size` — online `VACUUM INTO` backup; DB size-growth
-  benchmark against a throwaway store.
+- `bun run db:backup` — online `VACUUM INTO` backup of the SQLite store, safe while a server runs.
 - `bun run test:e2e` / `:headed` / `:offline` — Playwright via `scripts/e2e.ts`: reaps orphaned e2e
   servers, verifies chromium is installed, then runs on a free port allocated per run. `:offline`
   builds first, then runs against the prod server (the SW registers only in prod builds). Extra args
@@ -62,8 +61,8 @@
 - `server/` — prod server + `bun:sqlite` handle; re-exports `attachSyncServer` so Vite dev/preview
   reuse the same WS handler.
 - `scripts/` — `dev.ts` (Vite dev entry), `build-localaction.ts` (daemon bundle), `e2e.ts`
-  (Playwright wrapper), `smoke.ts` (WS/SQLite round-trip), `backup-db.ts`, `benchmark-size.ts`,
-  `seed-layout.ts`, `postinstall.ts` (Playwright chromium).
+  (Playwright wrapper), `smoke.ts` (WS/SQLite round-trip), `backup-db.ts`, `seed-layout.ts`,
+  `postinstall.ts` (Playwright chromium).
 - `tests/` — bun-test tree rooted at `tests/`: `data/`, `markdown/`, `integration/`, plus top-level
   suites (`router`, `dates`, `syncLogFormat`, drop). `e2e/` — Playwright, one spec per user journey.
 - `public/` — static assets; `dist/` (Vite) and `dist-bundle/` (daemon bundle) are build output;
@@ -145,16 +144,14 @@ Behavioral rules; DESIGN.md stays normative for visual tokens.
 2. `bun run format:check`
 3. `bun test`
 4. `bun run build` — includes `bun run typecheck`
-5. `bun run smoke:bundle` — requires the fresh build
+5. `bun run test:smoke:bundle` — requires the fresh build
 6. `bun run test:e2e` — only when UI behavior changed
 
 Tests exercise external behavior through the data-layer seam (typed hooks / sync protocol), never
 TinyBase internals.
 
-Versioned hooks in `scripts/githooks/` are installed by `bun install`; refresh existing copies with
-`bun run setup:hooks`. Pre-commit runs lint → format check → typecheck → tests. Pre-push runs lint →
-format check → tests → build (including typecheck) → bundle smoke → regular e2e, even without UI
-changes. Emergency bypasses remain `git commit --no-verify` / `git push --no-verify`.
+This repo installs no git hooks — run the verification order above manually before committing or
+pushing. `bun run deploy` gates itself (without e2e) before pushing.
 
 ## NixOS service deploy
 
@@ -162,10 +159,10 @@ changes. Emergency bypasses remain `git commit --no-verify` / `git push --no-ver
   `packages.x86_64-linux.localaction`. Host `nixos-server` (`/etc/nixos`), `127.0.0.1:7374` behind
   caddy, input tracks `?ref=main`.
 - Workflow: `bun run deploy` (`scripts/deploy.ts`): gate (`lint`, `format:check`, `test`, `build`,
-  `smoke:bundle`) → `nix build .#localaction` → commit if dirty (`git add -A`) →
+  `test:smoke:bundle`) → `nix build .#localaction` → commit if dirty (`git add -A`) →
   `git push forgejo main` → `nix flake update localaction` in `/etc/nixos` (push alone deploys
   nothing — the lockfile pins the rev) → `nh os switch` (no sudo — `nh` elevates) → assert the unit
-  is active. `--skip-checks` skips the gate and pushes `--no-verify`; `--dry-run` prints the steps.
+  is active. `--skip-checks` skips the gate; `--dry-run` prints the steps.
 - Local iteration: `nh os switch --override-input localaction path:/home/joshua/repos/localaction`.
 - Deps changed → derive `bunDeps.outputHash` from a source-only snapshot containing
   `git ls-files --cached --others --exclude-standard` files, then paste the got-hash from the build

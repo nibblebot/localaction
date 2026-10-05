@@ -1,9 +1,9 @@
-// Pre-push gate: the `bun run smoke` assertions, but against the packaged
+// Pre-push gate: the `bun run test:smoke` assertions, but against the packaged
 // daemon (`dist-bundle/localaction.js`) — the exact artifact `nix/module.nix`
 // installs as the systemd service. Catches bundle-embedding or CLI
 // regressions that source-level smoke cannot see.
 //
-//   bun run build && bun run smoke:bundle
+//   bun run build && bun run test:smoke:bundle
 //
 // Spawns the daemon on a free port with a throwaway DB, asserts the embedded
 // app shell serves, runs the two-client sync/persistence assertions, then

@@ -1,7 +1,7 @@
-// `bun run backup-db` — online backup of the server's SQLite store.
+// `bun run db:backup` — online backup of the server's SQLite store.
 //
-//   bun run backup-db                                # defaultProdDbPath() → timestamped sibling
-//   bun run backup-db --db /tmp/localaction-test-x.db --out ./backups/snapshot.db
+//   bun run db:backup                                # defaultProdDbPath() → timestamped sibling
+//   bun run db:backup --db /tmp/localaction-test-x.db --out ./backups/snapshot.db
 //
 // Uses SQLite's online backup form `VACUUM INTO`: the copy runs inside a
 // read transaction on the source, so a running `bun run dev` / `bun run prod`
@@ -48,7 +48,7 @@ function parseArgs(argv: readonly string[]): CliArgs {
 
 function printUsage(stream: NodeJS.WriteStream): void {
   stream.write(
-    'Usage: bun run backup-db [--db <path>] [--out <path>]\n' +
+    'Usage: bun run db:backup [--db <path>] [--out <path>]\n' +
       '\n' +
       'Back up the SQLite store of a running (or stopped) localaction server\n' +
       'using SQLite online backup (VACUUM INTO). Safe while the server is live.\n' +
@@ -110,7 +110,7 @@ async function main(): Promise<void> {
   }
 
   const size = statSync(outPath).size;
-  process.stdout.write(`[backup-db] ${dbPath} -> ${outPath} (${(size / 1024).toFixed(1)} KiB)\n`);
+  process.stdout.write(`[db:backup] ${dbPath} -> ${outPath} (${(size / 1024).toFixed(1)} KiB)\n`);
 }
 
 main().then(

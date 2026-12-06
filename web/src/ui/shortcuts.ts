@@ -35,7 +35,8 @@ export type ShortcutId =
   | 'convert'
   | 'delete'
   | 'restore'
-  | 'row-menu';
+  | 'row-menu'
+  | 'leave-outline';
 
 /**
  * Where a shortcut applies:
@@ -131,6 +132,13 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'row-first', keys: ['Home'], scope: 'target', group: 'Outline', label: 'First row' },
   { id: 'row-last', keys: ['End'], scope: 'target', group: 'Outline', label: 'Last row' },
   {
+    id: 'leave-outline',
+    keys: ['Escape'],
+    scope: 'row',
+    group: 'Outline',
+    label: 'Leave the outline (to the add field)',
+  },
+  {
     id: 'open',
     keys: ['o'],
     scope: 'target',
@@ -143,7 +151,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     keys: ['Tab'],
     scope: 'row',
     group: 'Outline',
-    label: 'Indent',
+    label: 'Indent (where a row cannot indent, Tab moves on)',
     actions: ['indent'],
   },
   {

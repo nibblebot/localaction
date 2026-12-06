@@ -2,6 +2,7 @@
 // focus (roving tab stop); its controls stay out of the tab order — Tab indents — and keep focus on
 // the row when clicked, so every action is also a shortcut on the focused row.
 import { createUniqueId, For, Show, useContext } from 'solid-js';
+import { checkAction } from '../actions/index.ts';
 import type { OutlineNode } from '../views/index.ts';
 import { AppContext } from './app.ts';
 import { focusRow, outlineRows, refocusAfter, rowNeighbours } from './dom.ts';
@@ -85,9 +86,12 @@ export default function OutlineRow(props: { node: OutlineNode; level: number }) 
           onEscape={() => row.focus()}
           onKeyDown={(event, input, commit) => {
             if (event.key === 'Tab') {
+              // As on the row: indent / outdent where that applies, else Tab moves on.
+              const action = event.shiftKey ? 'outdent' : 'indent';
+              if (!checkAction(app.engine.current(), action, ref()).ok) return;
               event.preventDefault();
               commit();
-              app.invoke(event.shiftKey ? 'outdent' : 'indent', ref());
+              app.invoke(action, ref());
               focusRow(item().id, true);
               return;
             }

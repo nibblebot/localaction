@@ -26,6 +26,12 @@ function moveRowFocus(from: HTMLElement | null, to: 'previous' | 'next' | 'first
   next?.scrollIntoView({ block: 'nearest' });
 }
 
+/** Whether Tab / Shift+Tab on `row` can indent / outdent it. */
+function tabApplies(app: App, action: 'indent' | 'outdent', row: HTMLElement | null): boolean {
+  const ref = row ? rowElementRef(row) : null;
+  return ref !== null && checkAction(app.engine.current(), action, ref).ok;
+}
+
 /** Runs a shortcut on its target: the focused row, else the focused view's own entity. */
 function runShortcut(app: App, id: ShortcutId, row: HTMLElement | null): void {
   const ref = row ? rowElementRef(row) : app.headerRef();
@@ -60,6 +66,9 @@ function runShortcut(app: App, id: ShortcutId, row: HTMLElement | null): void {
     case 'row-first':
     case 'row-last':
       moveRowFocus(row, id.slice(4) as 'previous' | 'next' | 'first' | 'last');
+      return;
+    case 'leave-outline':
+      (document.getElementById('inline-add') ?? document.getElementById('main'))?.focus();
       return;
     case 'row-menu':
       if (ref) {
@@ -174,6 +183,14 @@ export default function Shell() {
         app.mac,
       );
       if (!shortcut) return;
+      // Tab indents (Shift+Tab outdents) where that applies; elsewhere it moves focus as usual,
+      // so keyboard users are never stuck on a row.
+      if (
+        (shortcut.id === 'indent' || shortcut.id === 'outdent') &&
+        !tabApplies(app, shortcut.id, row)
+      ) {
+        return;
+      }
       event.preventDefault();
       runShortcut(app, shortcut.id, row);
     };

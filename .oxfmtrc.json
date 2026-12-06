@@ -11,7 +11,11 @@
     "coverage/",
     "reports/",
     "playwright-report/",
-    "test-results/"
+    "test-results/",
+    "cmd/",
+    "internal/",
+    "web/",
+    "spike/"
   ],
   "overrides": [
     {

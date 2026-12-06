@@ -1,6 +1,61 @@
 # AGENTS.md
 
-## Stack
+Until cutover, two trees with separate toolchains and gates share this repo:
+
+- **Current app** — `src/`, `server/`, `scripts/`, `tests/`, `e2e/`, `public/`, and the root
+  Bun/Vite/TS configs (`package.json`, `bunfig.toml`, `vite.config.ts`, `tsconfig*.json`,
+  `playwright*.config.ts`, `.oxlintrc.json`, `.oxfmtrc.json`). See [Current app](#current-app).
+- **Rewrite** — `cmd/` and `internal/` (Go), `web/` (SolidJS). See [Rewrite](#rewrite).
+- `spike/` — throwaway prototype outside every gate, lint, format, and test run.
+
+[Shared rules](#shared-rules) bind all of them.
+
+## Shared rules
+
+- **Agent port rule:** never use the default ports (`5173`, `7373` for the current app; `7380` for
+  `localaction serve`, `5180` for the `web/` Vite dev server) or their URLs for any server
+  invocation. Always pass an explicit, currently unused port with `--strictPort` (or equivalent) and
+  use that actual port in every URL you construct. Tests bind an OS-allocated free port
+  (`127.0.0.1:0`, `httptest`); never hardcode one.
+- **Agent process-kill rule:** never kill a process you didn't start — even an apparently orphaned
+  server may be the user's live session. Pick another explicit non-default port or ask the user to
+  stop it. Clean up processes you spawned when done.
+- **Test DBs live in the OS temp dir** — unique throwaway path per run. Never let an experimental
+  run fall through to a default database path.
+- **Real data is NEVER wiped without an explicit user prompt gate** — no deleting/overwriting user
+  data SQLite files, no clearing browser storage (OPFS, IndexedDB) outside throwaway browser
+  profiles. Tmp test DBs and e2e profiles are exempt.
+- Commits: Conventional Commits — `type(scope): concise imperative description` (e.g.
+  `feat(projects): add collapsible project cards`); lowercase, focused scope.
+- Formatting: Oxfmt uses 100 columns and single-quoted code, without import or package-field
+  sorting. Markdown prose wraps at 100 columns. Respect automatic `.gitignore` and generated-output
+  exclusions. EditorConfig uses UTF-8/LF, two spaces, final newlines, and trimmed trailing
+  whitespace except in Markdown, where hard-break spaces are preserved; Go files, `go.mod`, and the
+  `Makefile` use tabs. Go code is formatted by `gofmt`.
+- Accessibility: Oxlint retains TypeScript/Oxc checks (plus React checks in the current app) and
+  adds curated JSX naming, ARIA, focusability, and keyboard rules, including input/textarea labels.
+  Prefer native controls and explicit accessible names with meaningful keyboard paths; never add
+  fake key handlers or suppress errors merely to satisfy lint. This is not blanket all-rules
+  enforcement; intentional autofocus and valid widget roles are not prohibited.
+
+### Mobile layout & touch
+
+Behavioral rules; DESIGN.md stays normative for visual tokens.
+
+- **Layout:** single column, 360px floor, ≤75ch measure, never horizontal scroll
+  (`overflow-x: clip`). Full-height regions use `svh`/`dvh`, never `100vh`. Fixed chrome pads with
+  `env(safe-area-inset-*)`. NEVER set `maximum-scale`/`user-scalable=no` — pinch-zoom is required.
+- **Touch:** interactive elements ≥32px with ≥8px gaps; primary actions in the bottom thumb zone;
+  `touch-action: manipulation`; immediate `:active` feedback; nothing gated behind hover; honor
+  `prefers-reduced-motion` for every animation.
+
+### Design context
+
+`PRODUCT.md` (positioning), `DESIGN.md` (visuals, normative) — consult before UI work.
+
+## Current app
+
+### Stack
 
 - Vite 8 + React 19 + TypeScript 7 (native checker), ESM. **Bun** is the package manager and runtime
   for everything app-side (`server/`, `scripts/`, Vite); the SQLite driver is `bun:sqlite`, so any
@@ -11,23 +66,21 @@
   NixOS neither happens (the downloaded build cannot execute there); the configs instead resolve the
   system chromium from PATH via `systemChromiumPath` in `e2e/infra.ts` — install it with nix
   (`chromium` in `environment.systemPackages` or `nix profile add nixpkgs#chromium`).
-- Formatter: **Oxfmt** (`.oxfmtrc.json`) and `.editorconfig`; see formatting conventions below.
+- Formatter: **Oxfmt** (`.oxfmtrc.json`) and `.editorconfig`; see formatting conventions above.
+- Root lint/format ignore `cmd/`, `internal/`, `web/`, `spike/` (`ignorePatterns`); the scripts pass
+  `--disable-nested-config` so `web/`'s own configs never pull it back in. Root tsconfigs and
+  `bun test` (rooted at `tests/`) never reach those directories.
 - No state lib — TinyBase 10 owns the store. No router — `src/router.ts` is hand-rolled.
 - Node is unpinned and only needed for Playwright and tooling launchers; TypeScript 7's checker
   itself is native. Stack versions are bleeding-edge; generic tutorials may target older majors.
 
-## Commands
+### Commands
 
-- **Agent port rule:** never use the default ports (`5173`, `7373`) or their URLs for any server
-  invocation. Always pass an explicit, currently unused port with `--strictPort` (or equivalent) and
-  use that actual port in every URL you construct. Bare `bun run dev`/`prod`/`preview` are
-  prohibited; `bun run test:smoke` and `bun run test:e2e` satisfy the rule (their configs allocate
-  non-default ports). Hardcoding ports (e.g. `5199`) is prohibited for e2e — `scripts/e2e.ts`
-  allocates a free port per run (`getFreePort()`) and hands it to the Playwright configs via
-  `LOCALACTION_E2E_PORT`; always go through the wrapper.
-- **Agent process-kill rule:** never kill a process you didn't start — even an apparently orphaned
-  server may be the user's live session. Pick another explicit non-default port or ask the user to
-  stop it. Clean up processes you spawned when done.
+- Port rule specifics: bare `bun run dev`/`prod`/`preview` are prohibited; `bun run test:smoke` and
+  `bun run test:e2e` satisfy the rule (their configs allocate non-default ports). Hardcoding ports
+  (e.g. `5199`) is prohibited for e2e — `scripts/e2e.ts` allocates a free port per run
+  (`getFreePort()`) and hands it to the Playwright configs via `LOCALACTION_E2E_PORT`; always go
+  through the wrapper.
 - `bun run dev` — Vite dev + HMR + TinyBase sync WS; `scripts/dev.ts` injects `--db` (default
   `defaultDevDbPath()`, kept separate from the prod store).
 - `bun run typecheck` — `tsc -b` checks both referenced projects without building assets.
@@ -50,7 +103,7 @@
   builds first, then runs against the prod server (the SW registers only in prod builds). Extra args
   pass through (`bun scripts/e2e.ts e2e/app-boot.spec.ts --grep foo`).
 
-## Repo layout
+### Repo layout
 
 - Entry chain: `index.html` → `src/main.tsx` (StrictMode double-render in dev) → `src/App.tsx`.
 - `src/data/` — data-layer seam (TinyBase MergeableStore, OPFS persister, WS sync,
@@ -75,7 +128,7 @@
   retains DOM/JSX/Vite types because e2e helpers import app data APIs. `@types/bun` provides
   `bun:sqlite` / `bun:test` types.
 
-## Quirks
+### Quirks
 
 - React Compiler is enabled.
 - TS6: shared `strict: true` and `noUncheckedIndexedAccess: true`; narrow nullable/indexed values or
@@ -100,13 +153,10 @@
   ~0.5s when the Playwright runner dies, and `scripts/e2e.ts` reaps any leftovers before each run
   (registry in `tmpdir()/localaction-e2e-servers` plus a `/proc` scan for throwaway-DB argv
   markers).
-- **Test DBs live in `os.tmpdir()`** — unique throwaway path per run (`e2e/test-db-path.ts` is the
-  canonical helper). Never let an experimental run fall through to `defaultDevDbPath()`.
-- **Real data is NEVER wiped without an explicit user prompt gate** — no deleting/overwriting user
-  data SQLite files, no clearing OPFS outside throwaway browser profiles. Tmp test DBs and e2e
-  profiles are exempt.
+- **Test DBs live in `os.tmpdir()`** — `e2e/test-db-path.ts` is the canonical helper. Never let an
+  experimental run fall through to `defaultDevDbPath()`.
 
-## Conventions
+### Conventions
 
 - Components: default-exported function components returning `React.JSX.Element` (canonical:
   `src/components/sidebar/Sidebar.tsx`). Library seams export named functions/types; only components
@@ -115,30 +165,8 @@
   inline an existing icon.
 - Styles: `src/index.css` (tokens, light/dark, density, fonts) + `src/App.css` (shell + scoped
   component rules).
-- Commits: Conventional Commits — `type(scope): concise imperative description` (e.g.
-  `feat(projects): add collapsible project cards`); lowercase, focused scope.
-- Formatting: Oxfmt uses 100 columns and single-quoted code, without import or package-field
-  sorting. Markdown prose wraps at 100 columns. Respect automatic `.gitignore` and generated-output
-  exclusions. EditorConfig uses UTF-8/LF, two spaces, final newlines, and trimmed trailing
-  whitespace except in Markdown, where hard-break spaces are preserved.
-- Accessibility: Oxlint retains React/TypeScript/Oxc checks and adds curated JSX naming, ARIA,
-  focusability, and keyboard rules, including input/textarea labels. Prefer native controls and
-  explicit accessible names with meaningful keyboard paths; never add fake key handlers or suppress
-  errors merely to satisfy lint. This is not blanket all-rules enforcement; intentional autofocus
-  and valid widget roles are not prohibited.
 
-### Mobile layout & touch
-
-Behavioral rules; DESIGN.md stays normative for visual tokens.
-
-- **Layout:** single column, 360px floor, ≤75ch measure, never horizontal scroll
-  (`overflow-x: clip`). Full-height regions use `svh`/`dvh`, never `100vh`. Fixed chrome pads with
-  `env(safe-area-inset-*)`. NEVER set `maximum-scale`/`user-scalable=no` — pinch-zoom is required.
-- **Touch:** interactive elements ≥32px with ≥8px gaps; primary actions in the bottom thumb zone;
-  `touch-action: manipulation`; immediate `:active` feedback; nothing gated behind hover; honor
-  `prefers-reduced-motion` for every animation.
-
-## Verification order
+### Verification order
 
 1. `bun run lint`
 2. `bun run format:check`
@@ -153,7 +181,7 @@ TinyBase internals.
 This repo installs no git hooks — run the verification order above manually before committing or
 pushing. `bun run deploy` gates itself (without e2e) before pushing.
 
-## NixOS service deploy
+### NixOS service deploy
 
 - Service `localaction` (`nix/module.nix` → `systemd.services.localaction`) runs flake
   `packages.x86_64-linux.localaction`. Host `nixos-server` (`/etc/nixos`), `127.0.0.1:7374` behind
@@ -171,6 +199,48 @@ pushing. `bun run deploy` gates itself (without e2e) before pushing.
 - Verify: `systemctl status localaction`, `journalctl -u localaction --since -5min`. DB
   (`/var/lib/localaction/localaction.sqlite`, `StateDirectory`) survives rebuilds.
 
-## Design context
+## Rewrite
 
-`PRODUCT.md` (positioning), `DESIGN.md` (visuals, normative) — consult before UI work.
+One Go binary (`cmd/localaction`, packages in `internal/`) owning a SQLite file, plus a SolidJS
+client in `web/`. Rewrite work never edits the current app tree; cutover deletes it.
+
+### Branching
+
+The rewrite lives on `v2`, rebased on `main`, and merges into `main` only at cutover.
+`scripts/deploy.ts` refuses to run off `main`, so `v2` cannot deploy.
+
+### Toolchains
+
+- Go 1.27, pinned in `mise.toml` (run `mise trust` once per checkout or worktree so the `go` shim
+  resolves). Module `github.com/nibblebot/localaction` at the repo root; `go.mod` `ignore`s
+  `node_modules`, `web/node_modules`, and `spike`. Pure-Go dependencies only (no cgo): SQLite via
+  `modernc.org/sqlite`, HTTP via stdlib `net/http`, no web frameworks. Checks: `gofmt`, `go vet`,
+  `go test`.
+- `web/` — Bun + SolidJS 2 (`solid-js`, `@solidjs/web`) + Vite 8 (`@solidjs/vite-plugin`) +
+  TypeScript 7 native `tsc`, `bun test` (rooted at `web/tests/`), oxlint, oxfmt. It is a separate
+  package with its own `package.json`, `bun.lock`, `tsconfig.json`, `bunfig.toml`, `.oxlintrc.json`,
+  and `.oxfmtrc.json`; run its tooling from `web/`, never from the root.
+- Solid, not React: the React Compiler, React lint rules, and the current app's component
+  conventions do not apply. `jsxImportSource` is `@solidjs/web`. TS strictness matches the current
+  app (`strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `.tsx`
+  extensions in imports). Every Vite invocation is `bun --bun vite ...`.
+
+### Commands
+
+- `make gate` — the rewrite gate; run before committing. `go-gate` (`gofmt -l` prints nothing,
+  `go vet ./...`, `go test ./...`), then `web-gate` (in `web/`: `bun install --frozen-lockfile`,
+  `typecheck`, `lint`, `format:check`, `test`, `build`).
+- `make build` — web build, then `go build -o bin/localaction ./cmd/localaction` (`bin/` is
+  ignored).
+- In `web/`: `bun run dev --port <free port>`, `bun run build`, `typecheck`, `lint`, `format` /
+  `format:check`, `test`.
+- The Go server will embed `web/dist` through a `web/embed.go` package, so every Go target that
+  compiles `cmd/localaction` must run after the web build. When `web/embed.go` lands, change the
+  `Makefile`'s `go-gate:` line to `go-gate: web-build`.
+
+### Rules
+
+- Test DBs: Go tests open SQLite under `t.TempDir()`, TS tests under `os.tmpdir()`. Test servers use
+  `httptest` or bind `127.0.0.1:0`.
+- `localaction serve` (default 7380) and the `web/` dev server (default 5180) always get an explicit
+  free port; see the shared port and process-kill rules.

@@ -11,10 +11,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { PushRequest, PushResponse, Snapshot } from '../src/contract.ts';
+import contract from '../../internal/contract/contract.json' with { type: 'json' };
+import type { Change, Command, PushRequest, PushResponse, Snapshot } from '../src/contract.ts';
 
 /** Set by global-setup.ts: the binary built with the web assets embedded. */
 export const BINARY_ENV = 'LOCALACTION_E2E_BINARY';
+
+/** The `client_id` of {@link E2EServer.seed}'s commands, so journeys can tell the app's apart. */
+export const SEED_CLIENT = 'e2e-seed';
 
 /**
  * Runs `$@` in the background; at EOF on stdin stops it, then removes `$SERVER_DIR`. The shell lets
@@ -38,6 +42,10 @@ export interface E2EServer {
   snapshot(): Promise<Snapshot>;
   /** `POST /api/v1/push`, for setting up server state outside the app. */
   push(request: PushRequest): Promise<PushResponse>;
+  /** Applies `commands` as client {@link SEED_CLIENT}; throws unless every one applies. */
+  seed(commands: readonly Command[]): Promise<void>;
+  /** The whole change log (`GET /api/v1/changes`, JSON form), oldest first. */
+  changes(): Promise<Change[]>;
   /** The server's stderr so far (its log). */
   log(): string;
   stop(): Promise<void>;
@@ -96,6 +104,16 @@ export async function startServer(): Promise<E2EServer> {
     if (!match?.[1]) throw new Error(`unexpected first line from server: ${line}`);
     const url = match[1];
     const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+    const push = async (request: PushRequest): Promise<PushResponse> => {
+      const res = await fetch(new URL('api/v1/push', url), {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(request),
+      });
+      if (!res.ok) throw new Error(`push: HTTP ${res.status} ${await res.text()}`);
+      return (await res.json()) as PushResponse;
+    };
+    let seedSeq = 0;
     return {
       url,
       token,
@@ -104,14 +122,27 @@ export async function startServer(): Promise<E2EServer> {
         if (!res.ok) throw new Error(`snapshot: HTTP ${res.status}`);
         return (await res.json()) as Snapshot;
       },
-      push: async (request) => {
-        const res = await fetch(new URL('api/v1/push', url), {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(request),
+      push,
+      seed: async (commands) => {
+        const { results } = await push({
+          client_id: SEED_CLIENT,
+          schema_version: contract.schema_version,
+          commands: commands.map((command) => ({ ...command, client_seq: ++seedSeq })),
         });
-        if (!res.ok) throw new Error(`push: HTTP ${res.status} ${await res.text()}`);
-        return (await res.json()) as PushResponse;
+        const failed = results.filter((r) => r.status !== 'applied');
+        if (failed.length > 0) throw new Error(`seed: ${JSON.stringify(failed)}`);
+      },
+      changes: async () => {
+        const changes: Change[] = [];
+        for (let more = true; more;) {
+          const page = new URL(`api/v1/changes?after=${changes.at(-1)?.seq ?? 0}&limit=1000`, url);
+          const res = await fetch(page, { headers });
+          if (!res.ok) throw new Error(`changes: HTTP ${res.status}`);
+          const body = (await res.json()) as { changes: Change[]; more: boolean };
+          changes.push(...body.changes);
+          more = body.more;
+        }
+        return changes;
       },
       log: () => stderr,
       stop,

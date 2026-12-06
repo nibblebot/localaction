@@ -1,11 +1,13 @@
-// The suite's `test`: every test gets its own server (fresh database and token, see server.ts), and
-// `baseURL` points at it, so `page.goto('/')` opens that server's app.
+// The suite's `test`: every test gets its own server (fresh database and token, see server.ts),
+// `baseURL` points at it, and `app` drives the client the way the project's user does — keyboard,
+// palette, and pointer on desktop, taps on the Android device.
 import { test as base, type Page } from '@playwright/test';
+import { AppDriver } from './app.ts';
 import { startServer, type E2EServer } from './server.ts';
 
 export { expect } from '@playwright/test';
 
-export const test = base.extend<{ server: E2EServer }>({
+export const test = base.extend<{ server: E2EServer; app: AppDriver }>({
   // Playwright reads a fixture's dependencies from this pattern; the server needs none.
   // oxlint-disable-next-line no-empty-pattern
   server: async ({}, use, testInfo) => {
@@ -21,6 +23,9 @@ export const test = base.extend<{ server: E2EServer }>({
   },
   baseURL: async ({ server }, use) => {
     await use(server.url);
+  },
+  app: async ({ page, server, isMobile }, use) => {
+    await use(new AppDriver(page, server, isMobile));
   },
 });
 

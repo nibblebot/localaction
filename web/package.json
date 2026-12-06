@@ -11,7 +11,7 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "test": "bun test --pass-with-no-tests"
+    "test": "bun test --conditions=browser"
   },
   "dependencies": {
     "@solidjs/web": "^2.0.5",
@@ -21,6 +21,7 @@
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
     "@types/bun": "^1.4.5",
+    "fake-indexeddb": "^6.2.9",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "typescript": "~7.0.2",

@@ -254,6 +254,8 @@ describe('patch', () => {
     expect(next.items.x).toMatchObject({ title: 'Edited', deleted_at: T0 });
     const missing = apply(t, { op: 'patch', table: 'items', id: 'nope', values: { title: 'x' } });
     expect(missing.items).toBe(t.items);
+    const empty = apply(t, { op: 'patch', table: 'items', id: 'x', values: {} });
+    expect(empty.items).toBe(t.items);
   });
 });
 
@@ -330,8 +332,15 @@ describe('delete and restore', () => {
     });
     const restore = (id: string): Item | undefined =>
       apply(t, { op: 'restore', table: 'items', id }).items[id];
-    expect(restore('child')).toMatchObject({ deleted_at: null, parent_id: null, area_id: null });
-    expect(restore('root')).toMatchObject({ deleted_at: null, parent_id: null, area_id: null });
+    // Appended after the Inbox roots (P at a0, plain at a0): a1.
+    for (const id of ['child', 'root']) {
+      expect(restore(id)).toMatchObject({
+        deleted_at: null,
+        parent_id: null,
+        area_id: null,
+        position: 'a1',
+      });
+    }
     expect(restore('plain')).toMatchObject({ deleted_at: null, updated_at: NOW });
     const restoredParent = apply(t, { op: 'restore', table: 'items', id: 'P' });
     expect(

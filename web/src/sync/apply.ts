@@ -219,6 +219,7 @@ function patchRow(draft: Draft, command: Command & { op: 'patch' }, now: string)
       const id = values.assignee_id as string | null;
       if (id !== null && availableAssignee(t, id) === null) delete values.assignee_id;
     }
+    if (Object.keys(values).length === 0) return; // every column dropped: nothing is written
     const next = { ...row, ...values, updated_at: now } as Item;
     if ('status' in values) {
       next.completed_at =
@@ -228,7 +229,7 @@ function patchRow(draft: Draft, command: Command & { op: 'patch' }, now: string)
     return;
   }
   const row = t[command.table][command.id];
-  if (!row) return;
+  if (!row || Object.keys(command.values).length === 0) return;
   draft.write(command.table, { ...row, ...command.values, updated_at: now } as typeof row);
 }
 
@@ -271,12 +272,13 @@ function restoreRow(draft: Draft, table: TableName, id: string, now: string): vo
   const row = t.items[id];
   if (!row || row.deleted_at === null) return;
   const next: Item = { ...row, deleted_at: null, updated_at: now };
-  // restore_to_inbox: the parent or the root's area is still in Trash.
+  // restore_to_inbox: the parent or the root's area is still in Trash; appended to the Inbox.
   const parent = row.parent_id === null ? undefined : t.items[row.parent_id];
   const area = row.area_id === null ? undefined : t.areas[row.area_id];
   if ((parent && isItemInTrash(t, parent)) || (area && area.deleted_at !== null)) {
     next.parent_id = null;
     next.area_id = null;
+    next.position = appendPosition(t, 'items', { parent_id: null, area_id: null }, id);
   }
   draft.write('items', next);
 }

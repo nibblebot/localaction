@@ -1,19 +1,28 @@
-# Gate and build for the rewrite (cmd/, internal/, web/). The current app keeps its bun scripts.
-# Each target runs once per make invocation, so shared prerequisites never repeat.
+# Gate, build, and formatting for the Go server and CLI (cmd/, internal/), the Solid client (web/),
+# and the root Markdown (*.md, docs/). Each target runs once per make invocation, so shared
+# prerequisites never repeat.
 
-.PHONY: gate go-gate web-gate web-install web-check web-build build e2e
+.PHONY: gate go-gate web-gate docs-gate web-install web-check web-build build e2e fmt
 
-gate: go-gate web-gate
+GO_SOURCES := cmd internal $(wildcard web/*.go)
+# Root Markdown is formatted by web/'s oxfmt under the root .oxfmtrc.json (100-column prose wrap).
+OXFMT := web/node_modules/.bin/oxfmt
+DOCS := $(wildcard *.md) docs
+
+gate: go-gate web-gate docs-gate
 
 # web/embed.go embeds web/dist, so Go compilation needs the web build first. Tests and tools that
 # only need the API can build with -tags noassets instead.
 go-gate: web-build
-	@unformatted="$$(gofmt -l cmd internal $(wildcard web/*.go))" || exit 1; \
+	@unformatted="$$(gofmt -l $(GO_SOURCES))" || exit 1; \
 	if [ -n "$$unformatted" ]; then echo "gofmt: unformatted files:"; echo "$$unformatted"; exit 1; fi
 	go vet ./...
 	go test ./...
 
 web-gate: web-check web-build
+
+docs-gate: web-install
+	$(OXFMT) --check $(DOCS)
 
 web-install:
 	cd web && bun install --frozen-lockfile
@@ -31,3 +40,9 @@ build: web-build
 # into a temp dir, and every test starts its own server on a free port with a throwaway database.
 e2e: web-install
 	cd web && bun run test:e2e
+
+# Formats everything the gate checks: Go, web/, and the root Markdown.
+fmt: web-install
+	gofmt -w $(GO_SOURCES)
+	cd web && bun run format
+	$(OXFMT) $(DOCS)

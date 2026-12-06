@@ -1,6 +1,7 @@
 # Spike: optimistic apply and reconcile
 
-Phase 1 of the v2 plan. Throwaway code in `spike/`; this note is what survives.
+Phase 1 of the rewrite plan. The throwaway code lived in `spike/` and was deleted at cutover; this
+note is what survives.
 
 ## What was built
 

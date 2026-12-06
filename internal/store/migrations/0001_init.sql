@@ -1,4 +1,4 @@
--- 0001_init: initial LocalAction v2 schema. Contract: docs/v2/contract.md §2.
+-- 0001_init: initial LocalAction schema. Contract: docs/contract.md §2.
 -- Synced tables: areas, items, people, views, conflicts. Server-only: changes, meta.
 -- Enumerations that may grow (area colours, view group_by/sort) are validated by the server
 -- against internal/contract/contract.json, not by CHECK constraints, so adding a value needs no

@@ -1,1 +1,1 @@
-pre-start = "bun install"
+pre-start = "cd web && bun install"

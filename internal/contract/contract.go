@@ -1,5 +1,5 @@
 // Package contract gives typed access to internal/contract/contract.json, the machine-readable
-// part of docs/v2/contract.md shared with the web client and the CLI.
+// part of docs/contract.md shared with the web client and the CLI.
 package contract
 
 import (

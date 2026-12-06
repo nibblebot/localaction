@@ -2,8 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // End-to-end suite against the real binary: global setup builds the web client and `localaction`
 // with it embedded; each test starts its own server on an OS-allocated port with a throwaway
-// database (e2e/fixtures.ts). Chromium is the one Playwright already installed for the root app
-// (`@playwright/test` is pinned to the root's version).
+// database (e2e/fixtures.ts). The browser is Playwright's chromium: `bunx playwright install
+// chromium` in `web/` once per machine.
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',

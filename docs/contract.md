@@ -1,4 +1,4 @@
-# LocalAction v2 contract
+# LocalAction contract
 
 The shared interface between the Go server (`cmd/`, `internal/`), the CLI, and the Solid client
 (`web/`). Written before feature code; every implementation conforms to it. Changing the contract
@@ -117,10 +117,10 @@ touches server-managed columns and the log reads plainly.)
 - **`patch`** sets the listed columns of an existing row. Never `id`, timestamps, `position`,
   `parent_id`, or `area_id`.
 - **`move`** changes placement and/or order. For `items`, both `parent_id` and `area_id` keys are
-  required (null allowed, at most one non-null) and name the full target placement: `parent_id` set
-  = child of that item; `parent_id` null = root in `area_id` (null = Inbox). `position` is optional
-  (omitted = append at the end of the target siblings). For `areas` and `views`, only `position`,
-  required. A reorder is a `move` to the current placement with a new position.
+  required (null allowed, at most one non-null) and name the full target placement: `parent_id`
+  set = child of that item; `parent_id` null = root in `area_id` (null = Inbox). `position` is
+  optional (omitted = append at the end of the target siblings). For `areas` and `views`, only
+  `position`, required. A reorder is a `move` to the current placement with a new position.
 - **`delete`** sets `deleted_at`. Deleting a deleted row is a no-op.
 - **`restore`** clears `deleted_at`. Restoring a row that is not deleted is a no-op.
 

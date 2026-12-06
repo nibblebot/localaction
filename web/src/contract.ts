@@ -1,4 +1,4 @@
-// Wire types for the v2 contract (docs/v2/contract.md). The JSON registry is shared with the Go
+// Wire types for the contract (docs/contract.md). The JSON registry is shared with the Go
 // server and CLI; this module is the only place the web app reads it.
 import contractJson from '../../internal/contract/contract.json';
 

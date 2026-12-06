@@ -583,25 +583,36 @@ verb.
 | `help [verb]`         | Agent-oriented help with examples                                                                                                                                                                               |
 
 Dates `D`: `YYYY-MM-DD`, `today`, `tomorrow`, `+N` (days from today). `--body -` reads stdin. Ids
-are full ids; the CLI also accepts a unique prefix of at least 6 characters. `mv` placement and
-order flags combine; `--up`/`--down` swap with the adjacent sibling.
+are full ids; the CLI also accepts a unique prefix of at least 6 characters, in any synced table.
+`mv` placement and order flags combine; `--up`/`--down` swap with the adjacent sibling;
+`--before`/`--after` without a placement flag (in `mv` and `add`) use that sibling's placement. A
+`mv` that would leave the row where it is sends nothing.
 
 **Idempotency**: without a key each invocation uses `client_id = "cli:<random uuid>"`; with
 `--idempotency-key K` it uses `client_id = "cli:key:<K>"` and `client_seq` 1…n for its n commands,
-and `add` derives each new id deterministically from `K` and the command's index (a UUID-formatted
-SHA-256 of `"<K>:<n>"`). Before computing anything from current state (positions for `mv`), a keyed
-invocation looks up changes already logged for its `client_id` (read-only query on `changes`); if
-the invocation already applied it reports those original results (`duplicate: true`) and sends
-nothing. Re-running the same invocation therefore applies once. A key reused with different
-arguments fails with `seq_reused` (exit 4).
+and `add` derives each new id deterministically from `K` and the command's index (the first 16 bytes
+of the SHA-256 of `"<K>:<n>"` in UUID format, `n` being the `put`'s `client_seq`). Before computing
+anything from current state (positions for `mv`), a keyed invocation looks up changes already logged
+for its `client_id` (read-only query on `changes`); if the invocation already applied it reports
+those original results (`duplicate: true`) and sends nothing. Re-running the same invocation
+therefore applies once. A key reused with arguments that produce different commands fails with
+`seq_reused` (exit 4); values computed from current state (positions, placements taken from a
+sibling, relative dates) are not compared. An invocation only partly logged (a batch cut off midway)
+is resent whole, and the server dedupes the applied prefix.
 
 **Output**: human-readable text by default. With `--json`, stdout carries one JSON document: writes
-print `{"ok": true, "results": [{"id", "seq", "duplicate", "row", "conflicts": […]}]}`; reads print
-rows (`ls` an array, `show` an object with nested arrays, `log` change objects, one per line with
-`--follow`, `query` the query response, `schema` the schema response).
+print `{"ok": true, "results": [{"id", "seq", "duplicate", "row", "conflicts": […]}]}` with one
+result per applied command (re-spacing moves included), `row` the command's row after the write
+(`null` when the command wrote nothing) and `conflicts` the conflict rows it produced; `ok` is
+`false` whenever the exit code is not 0, and the results still list what applied. Reads print rows:
+`ls` an array in outline order (`ls trash`: `{"table", "id", "row"}` entries, since they mix
+tables), `show` `{"table", "row"}` plus `children` (items), `contents` (areas), or `assigned`
+(people) arrays, `log` the JSON page (`{"changes", "cursor", "more"}`) or, with `--follow`, one
+change object per line, `query` the query response, `schema` the schema response.
 
 **Errors and exit codes**: on failure stderr carries `{"error": {"code", "message"}}` with `--json`
-and `localaction: <message>` without.
+and `localaction: <message>` without. A write with a rejected command exits 4 even when another
+command produced a conflict.
 
 | Exit | Meaning                                          | Error codes                                                  |
 | ---- | ------------------------------------------------ | ------------------------------------------------------------ |

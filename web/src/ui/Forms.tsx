@@ -1,0 +1,167 @@
+// Small dialogs: a row's note, quick add to Inbox, and new area / new person.
+import { createSignal, Show, useContext } from 'solid-js';
+import type { EntityRef } from '../actions/index.ts';
+import { AppContext } from './app.ts';
+import Dialog, { DialogHeader } from './Dialog.tsx';
+import { refName } from './format.ts';
+import { NoteView } from './Note.tsx';
+
+/** A row's note: write or preview; leaving the dialog saves, "Discard changes" does not. */
+export function NoteDialog(props: { target: EntityRef }) {
+  const app = useContext(AppContext);
+  const name = () => refName(app.tables, props.target) ?? 'Untitled';
+  const body = (): string => {
+    const t = props.target;
+    const row = t.type === 'area' ? app.tables.areas[t.id] : app.tables.items[t.id];
+    return row?.body ?? '';
+  };
+  const [draft, setDraft] = createSignal(() => body());
+  const [preview, setPreview] = createSignal(false);
+  const leave = (): void => {
+    if (draft() !== body()) app.finish('note.edit', props.target, { body: draft() });
+    else app.closeDialog();
+  };
+  return (
+    <Dialog label={`Note on “${name()}”`} class="sheet note-dialog" onClose={leave}>
+      <DialogHeader title={`Note on “${name()}”`} onClose={leave} />
+      <div class="segmented" role="group" aria-label="Note mode">
+        <button
+          type="button"
+          aria-pressed={preview() ? 'false' : 'true'}
+          onClick={() => setPreview(false)}
+        >
+          Write
+        </button>
+        <button
+          type="button"
+          aria-pressed={preview() ? 'true' : 'false'}
+          onClick={() => setPreview(true)}
+        >
+          Preview
+        </button>
+      </div>
+      <Show
+        when={!preview()}
+        fallback={
+          <div class="note-preview">
+            <Show when={draft().trim() !== ''} fallback={<p class="muted">Nothing to preview.</p>}>
+              <NoteView body={draft()} />
+            </Show>
+          </div>
+        }
+      >
+        <label class="field">
+          <span>Note (Markdown)</span>
+          <textarea
+            rows={10}
+            aria-label="Note (Markdown)"
+            value={draft()}
+            autofocus
+            onInput={(event) => setDraft(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && (app.mac ? event.metaKey : event.ctrlKey)) {
+                event.preventDefault();
+                leave();
+              }
+            }}
+          />
+        </label>
+      </Show>
+      <div class="dialog-actions">
+        <button type="button" class="button" onClick={() => app.closeDialog()}>
+          Discard changes
+        </button>
+        <button type="button" class="button primary" onClick={leave}>
+          Save note
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Quick add (contract §10): one task into Inbox. */
+export function QuickAdd() {
+  const app = useContext(AppContext);
+  const [title, setTitle] = createSignal('');
+  return (
+    <Dialog label="Quick add to Inbox" class="sheet small" onClose={() => app.closeDialog()}>
+      <DialogHeader title="Quick add to Inbox" onClose={() => app.closeDialog()} />
+      <form
+        class="dialog-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const text = title().trim();
+          if (text === '') return;
+          app.closeDialog();
+          app.addToInbox(text);
+        }}
+      >
+        <label class="field">
+          <span>Task</span>
+          <input
+            type="text"
+            aria-label="Task"
+            value={title()}
+            onInput={(event) => setTitle(event.currentTarget.value)}
+            autocomplete="off"
+            enterkeyhint="done"
+            required
+            autofocus
+          />
+        </label>
+        <div class="dialog-actions">
+          <button type="submit" class="button primary">
+            Add to Inbox
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** New area or new person: a name, then the new row opens. */
+export function CreateDialog(props: { kind: 'area' | 'person' }) {
+  const app = useContext(AppContext);
+  const [name, setName] = createSignal('');
+  const title = (): string => (props.kind === 'area' ? 'New area' : 'New person');
+  return (
+    <Dialog label={title()} class="sheet small" onClose={() => app.closeDialog()}>
+      <DialogHeader title={title()} onClose={() => app.closeDialog()} />
+      <form
+        class="dialog-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const text = name().trim();
+          if (text === '') return;
+          const kind = props.kind;
+          app.closeDialog();
+          const plan =
+            kind === 'area'
+              ? app.perform('area.create', {}, { name: text })
+              : app.perform('person.create', null, { name: text });
+          const id = plan?.commands[0]?.id;
+          if (id)
+            app.navigate(kind === 'area' ? { type: 'area', id } : { type: 'person', id }, true);
+        }}
+      >
+        <label class="field">
+          <span>Name</span>
+          <input
+            type="text"
+            aria-label="Name"
+            value={name()}
+            onInput={(event) => setName(event.currentTarget.value)}
+            autocomplete="off"
+            required
+            autofocus
+          />
+        </label>
+        <div class="dialog-actions">
+          <button type="submit" class="button primary">
+            {props.kind === 'area' ? 'Add area' : 'Add person'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

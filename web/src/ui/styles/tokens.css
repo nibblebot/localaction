@@ -1,0 +1,259 @@
+/* Design tokens (DESIGN.md): one violet ladder, one accent (Iris), system light/dark, one font
+   (DM Sans), one density. Values carried over from the current app's src/index.css. */
+
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+  src: url('/fonts/DMSans-Variable.woff2') format('woff2-variations');
+}
+
+:root {
+  /* Surfaces — cool lavender canvas */
+  --bg: #f5f3fa;
+  --bg-elevated: #f8f6fc;
+  --surface: #ffffff;
+  --surface-hover: #f1ecfa;
+  --surface-active: #ece6fb;
+
+  /* Borders */
+  --border: #eae6f2;
+  --border-strong: #d8d2e8;
+
+  /* Text — near-black with a violet undertone */
+  --text: #5b5670;
+  --text-secondary: #4a4458;
+  --text-muted: #6c6783;
+  --text-h: #1f1b2e;
+  --text-on-accent: #ffffff;
+  /* Resting tone for row icon chrome; hover/focus ramps the glyph to --text-h. */
+  --icon-quiet: #8f8aa0;
+
+  /* Accent — Iris */
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+  --accent-bg: #ece6fb;
+  --accent-border: #c4b5fd;
+  --accent-tint: #e9e3fa;
+
+  /* Danger */
+  --danger: #be123c;
+  --danger-bg: #ffe4e6;
+  --danger-border: #fda4af;
+  /* Success */
+  --success: #047857;
+  --success-bg: #d1fae5;
+  /* Warning */
+  --warning: #ab4c08;
+  --warning-bg: #fef3c7;
+  --warning-border: #fcd34d;
+
+  --code-bg: #f1ecfa;
+  --code-fg: #1f1b2e;
+
+  /* Overlays only (dialogs, popovers); static surfaces stay flat. */
+  --shadow: 0 1px 2px rgba(31, 27, 46, 0.06);
+  --shadow-panel: -2px 3px 8px rgba(76, 29, 149, 0.12);
+  --backdrop: rgba(15, 12, 26, 0.45);
+
+  /* Type — one rem scale */
+  --text-display: 1.36rem;
+  --text-title: 1.07rem;
+  --text-body: 1rem;
+  --text-sm: 0.89rem;
+  --text-label: 0.79rem;
+  --text-code: 0.89rem;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  --space-1: 0.29rem;
+  --space-2: 0.57rem;
+  --space-3: 0.86rem;
+  --space-4: 1.14rem;
+  --space-5: 1.43rem;
+  --space-6: 1.71rem;
+  --space-7: 2.06rem;
+
+  --icon-xs: calc(12 / 14 * 1rem);
+  --icon-sm: 1rem;
+  --icon-md: calc(18 / 14 * 1rem);
+  /* Icon buttons: a 20px glyph on a 32px control (the touch minimum here). */
+  --icon-button-size: 20px;
+  --icon-button-control: 32px;
+
+  --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace;
+
+  --sidebar-w: 260px;
+  --measure: 75ch;
+  --thumbbar-h: 64px;
+
+  --z-sticky: 20;
+  --z-thumbbar: 50;
+  --z-toast: 110;
+
+  font: 15px/1.5 var(--font-sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115;
+    --bg-elevated: #14171c;
+    --surface: #181b21;
+    --surface-hover: #1d2128;
+    --surface-active: #232830;
+
+    --border: rgba(237, 237, 237, 0.1);
+    --border-strong: rgba(237, 237, 237, 0.18);
+
+    --text: #9aa3ad;
+    --text-secondary: #7a838c;
+    --text-muted: #8a939c;
+    --text-h: #ededed;
+    --text-on-accent: #ffffff;
+    --icon-quiet: #8e97a1;
+
+    --accent: #a78bfa;
+    --accent-hover: #8b5cf6;
+    --accent-bg: rgba(167, 139, 250, 0.18);
+    --accent-border: rgba(167, 139, 250, 0.5);
+    --accent-tint: rgba(167, 139, 250, 0.22);
+
+    --danger: #f2635f;
+    --danger-bg: rgba(242, 99, 95, 0.08);
+    --danger-border: rgba(242, 99, 95, 0.36);
+    --success: #4caf50;
+    --success-bg: rgba(76, 175, 80, 0.14);
+    --warning: #d4a72c;
+    --warning-bg: rgba(212, 167, 44, 0.14);
+    --warning-border: rgba(212, 167, 44, 0.4);
+
+    --code-bg: #14171c;
+    --code-fg: #ededed;
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-panel: -2px 3px 8px rgba(0, 0, 0, 0.4);
+    --backdrop: rgba(0, 0, 0, 0.6);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  /* Controls give their own :active feedback. */
+  -webkit-tap-highlight-color: transparent;
+  background: var(--bg);
+  color: var(--text);
+  /* Reflow guarantee: content never scrolls horizontally (WCAG 1.4.10). */
+  overflow-x: clip;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* No legacy tap delay; double-tap zoom off, pinch-zoom kept. */
+a,
+button,
+input,
+select,
+textarea,
+label,
+summary,
+[role='treeitem'],
+[role='option'] {
+  touch-action: manipulation;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-sans);
+  color: var(--text-h);
+  margin: 0;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--text-display);
+  font-weight: 600;
+}
+
+h2,
+h3 {
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+code {
+  font-size: var(--text-code);
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  color: var(--code-fg);
+}
+
+#root {
+  width: 100%;
+  min-height: 100svh;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}

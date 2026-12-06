@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Icon system: one 20x20 grid, 1.5px stroke, round caps/joins.
+       Artwork covers ~60-70% of the canvas so every icon reads at the
+       same optical size for a given render size. Exception: close-icon
+       keeps wider margins (10x10 artwork) so it reads as "dismiss",
+       not as a heavy slash, at chip scale. -->
+  <symbol id="area-icon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" d="M10 3 L17 10 L10 17 L3 10 Z"/>
+  </symbol>
+  <symbol id="project-icon" viewBox="0 0 20 20">
+    <rect x="4" y="4" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  </symbol>
+  <symbol id="add-icon" viewBox="0 0 20 20">
+    <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M10 4 V16 M4 10 H16"/>
+  </symbol>
+
+  <!-- Chrome -->
+  <symbol id="menu-icon" viewBox="0 0 20 20">
+    <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M3 6 H17 M3 10 H17 M3 14 H17"/>
+  </symbol>
+  <symbol id="search-icon" viewBox="0 0 20 20">
+    <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M13 13 L17 17"/>
+  </symbol>
+  <symbol id="filter-icon" viewBox="0 0 20 20">
+    <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M3 5 H17 M5 10 H15 M8 15 H12"/>
+  </symbol>
+  <symbol id="notes-icon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M5 3 H13 L17 7 V17 H5 Z"/>
+    <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M8 10 H14 M8 13 H14 M8 7 H11"/>
+  </symbol>
+  <symbol id="settings-icon" viewBox="0 0 20 20">
+    <circle cx="10" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M10 2 V4 M10 16 V18 M2 10 H4 M16 10 H18 M4.2 4.2 L5.6 5.6 M14.4 14.4 L15.8 15.8 M4.2 15.8 L5.6 14.4 M14.4 5.6 L15.8 4.2"/>
+  </symbol>
+  <symbol id="more-icon" viewBox="0 0 20 20">
+    <circle cx="5" cy="10" r="1.4" fill="currentColor"/>
+    <circle cx="10" cy="10" r="1.4" fill="currentColor"/>
+    <circle cx="15" cy="10" r="1.4" fill="currentColor"/>
+  </symbol>
+  <symbol id="chevron-right-icon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M7.5 4 L13.5 10 L7.5 16"/>
+  </symbol>
+  <symbol id="calendar-icon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M4 5 H16 V16 H4 Z M4 8.5 H16 M7.5 3 V6 M12.5 3 V6"/>
+  </symbol>
+  <symbol id="close-icon" viewBox="0 0 20 20">
+    <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M5 5 L15 15 M15 5 L5 15"/>
+  </symbol>
+  <symbol id="trash-icon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M4 6 H16 M8 6 V4 H12 V6 M6 6 L7 17 H13 L14 6"/>
+  </symbol>
+  <symbol id="restore-icon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 10 a6 6 0 1 0 1.8 -4.2 M4 4 V7 H7"/>
+  </symbol>
+  <!-- Clockwise counterpart of restore-icon (sync retry). -->
+  <symbol id="retry-icon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M16 10 a6 6 0 1 1 -1.8 -4.2 M16 4 V7 H13"/>
+  </symbol>
+  <symbol id="check-icon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 10.5 L8.5 15 L16 6"/>
+  </symbol>
+
+  <!-- Added for the rewrite, on the same grid and stroke. -->
+  <symbol id="person-icon" viewBox="0 0 20 20">
+    <circle cx="10" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M4 17 a6 5 0 0 1 12 0"/>
+  </symbol>
+  <symbol id="inbox-icon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M3 11 L5.5 4 H14.5 L17 11 V16 H3 Z M3 11 H7 L8 13 H12 L13 11 H17"/>
+  </symbol>
+  <symbol id="alert-icon" viewBox="0 0 20 20">
+    <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M10 3 L17.5 16 H2.5 Z"/>
+    <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M10 8 V11.5"/>
+    <circle cx="10" cy="14" r="0.9" fill="currentColor"/>
+  </symbol>
+  <symbol id="keyboard-icon" viewBox="0 0 20 20">
+    <rect x="2.5" y="5" width="15" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M5.5 8 H6 M9.75 8 H10.25 M14 8 H14.5 M7 12 H13"/>
+  </symbol>
+  <symbol id="view-icon" viewBox="0 0 20 20">
+    <rect x="3.5" y="3.5" width="13" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M7 8 H13 M7 12 H11"/>
+  </symbol>
+</svg>

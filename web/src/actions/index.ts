@@ -11,6 +11,8 @@
  *   actions (view editing, conflict dismissal).
  * - The undo stack ({@link createUndoStack}, {@link pushUndo}, {@link popUndo}) is the one undo
  *   mechanism behind Mod+Z and the undo toast.
+ * - {@link keyAt} computes a sibling key (re-spacing neighbours when needed) for orderings outside
+ *   the registry, such as reordering saved views.
  *
  * @module
  */
@@ -45,6 +47,7 @@ export type {
   ReorderArgs,
   TargetOf,
 } from './types.ts';
+export { keyAt, type Keyed, type Slot } from './positions.ts';
 export {
   DEFAULT_UNDO_LIMIT,
   clearUndo,

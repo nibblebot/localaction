@@ -17,6 +17,7 @@
   "dependencies": {
     "@solidjs/web": "^2.0.5",
     "fractional-indexing": "^4.0.0",
+    "markdown-it": "^15.0.2",
     "solid-js": "^2.0.5"
   },
   "devDependencies": {

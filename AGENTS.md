@@ -227,16 +227,20 @@ The rewrite lives on `v2`, rebased on `main`, and merges into `main` only at cut
 
 ### Commands
 
-- `make gate` — the rewrite gate; run before committing. `go-gate` (`gofmt -l` prints nothing,
-  `go vet ./...`, `go test ./...`), then `web-gate` (in `web/`: `bun install --frozen-lockfile`,
-  `typecheck`, `lint`, `format:check`, `test`, `build`).
+- `make gate` — the rewrite gate; run before committing. `go-gate` (after the web build: `gofmt -l`
+  prints nothing, `go vet ./...`, `go test ./...`), then `web-gate` (in `web/`:
+  `bun install --frozen-lockfile`, `typecheck`, `lint`, `format:check`, `test`, `build`).
 - `make build` — web build, then `go build -o bin/localaction ./cmd/localaction` (`bin/` is
   ignored).
 - In `web/`: `bun run dev --port <free port>`, `bun run build`, `typecheck`, `lint`, `format` /
   `format:check`, `test`.
-- The Go server will embed `web/dist` through a `web/embed.go` package, so every Go target that
-  compiles `cmd/localaction` must run after the web build. When `web/embed.go` lands, change the
-  `Makefile`'s `go-gate:` line to `go-gate: web-build`.
+- The Go binary embeds `web/dist` (`web/embed.go`), so every Go target that compiles the `web`
+  package runs after the web build. Builds and tests that only need the API pass `-tags noassets`
+  (`web/embed_noassets.go`, no `web/dist` needed; `/` then shows a "web assets not built" page),
+  e.g. `go test -tags noassets ./internal/...`.
+- `localaction serve --addr 127.0.0.1:<free port> --db <tmp>/x.sqlite --token <t>`: stdout's first
+  line is exactly `listening <base URL>` (`--addr 127.0.0.1:0` picks a free port; harnesses parse
+  this line), the second `open <base URL>#token=<token>`; logs go to stderr.
 
 ### Rules
 

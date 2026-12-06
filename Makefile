@@ -5,9 +5,9 @@
 
 gate: go-gate web-gate
 
-# Once web/embed.go embeds web/dist, Go compilation needs the web build first:
-# change the next line to `go-gate: web-build`.
-go-gate:
+# web/embed.go embeds web/dist, so Go compilation needs the web build first. Tests and tools that
+# only need the API can build with -tags noassets instead.
+go-gate: web-build
 	@unformatted="$$(gofmt -l cmd internal $(wildcard web/*.go))" || exit 1; \
 	if [ -n "$$unformatted" ]; then echo "gofmt: unformatted files:"; echo "$$unformatted"; exit 1; fi
 	go vet ./...

@@ -1,6 +1,6 @@
 // A text field that looks like text until focused: titles and names edit in place. The field is
 // uncontrolled while focused, so a synced change never overwrites what is being typed; it commits
-// on Enter and on blur, and Escape puts the stored value back.
+// on Enter and on blur, and Escape puts the stored value back (or, with `escapeSaves`, commits).
 import { createEffect, flush } from 'solid-js';
 
 export interface InlineTextProps {
@@ -16,7 +16,9 @@ export interface InlineTextProps {
   onCommit: (text: string) => void;
   /** After Enter committed. Default: leave the field. */
   onEnter?: (input: HTMLInputElement) => void;
-  /** After Escape restored the stored value. Default: leave the field. */
+  /** Escape commits instead of restoring the stored value (outline rows, like an outliner). */
+  escapeSaves?: boolean;
+  /** After Escape restored (or committed) the value. Default: leave the field. */
   onEscape?: (input: HTMLInputElement) => void;
   /** Other keys; call `commit()` first when the key acts on the row. */
   onKeyDown?: (event: KeyboardEvent, input: HTMLInputElement, commit: () => void) => void;
@@ -61,7 +63,8 @@ export default function InlineText(props: InlineTextProps) {
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
-          input.value = props.value;
+          if (props.escapeSaves) commit();
+          else input.value = props.value;
           if (props.onEscape) props.onEscape(input);
           else input.blur();
           return;

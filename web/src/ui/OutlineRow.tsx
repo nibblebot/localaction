@@ -83,6 +83,7 @@ export default function OutlineRow(props: { node: OutlineNode; level: number }) 
             if (input.value.trim() === '') row.focus();
             else app.addSibling(item());
           }}
+          escapeSaves
           onEscape={() => row.focus()}
           onKeyDown={(event, input, commit) => {
             if (event.key === 'Tab') {

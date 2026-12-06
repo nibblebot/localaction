@@ -73,9 +73,10 @@ One renderer draws every view: a header, the view engine's groups, and an add fi
   the notice has **Restore**.
 
 Names and titles are fields that look like text until focused: Enter or leaving the field saves,
-Escape puts the stored value back. A synced change never overwrites a field being edited. The note
-shows rendered Markdown with **Add a note** / **Edit note**, which opens an editor in place (Save,
-Cancel; Escape, leaving the editor, or Mod+Enter save).
+Escape puts the stored value back (an outline row's title saves on Escape instead, see below). A
+synced change never overwrites a field being edited. The note shows rendered Markdown with **Add a
+note** / **Edit note**, which opens an editor in place (Save, Cancel; Escape, leaving the editor, or
+Mod+Enter save).
 
 **Groups.** Each labelled group has a heading with its live count; an unlabelled group
 (`group_by: none`) is one plain list. Empty groups are left out. An empty view says "Nothing here
@@ -182,7 +183,7 @@ Where each key works:
 While a row's title is being edited, it behaves like an outliner line:
 
 - `Enter` saves and starts a new row below; on an empty title it returns to the row instead.
-- `Escape` puts the stored title back and returns to the row.
+- `Escape` saves and returns to the row, so a rename ends without adding a row (`Mod+Z` undoes it).
 - `Tab` / `Shift+Tab` save, then indent / outdent and keep editing.
 - `Backspace` in an empty title deletes the row and continues editing the row above.
 

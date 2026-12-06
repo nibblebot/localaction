@@ -89,9 +89,10 @@ Enforced by the server on every write; CHECK constraints back the ones expressib
 ### Trash
 
 A row is _deleted_ when its own `deleted_at` is set. An item is _in Trash_ when it is deleted, any
-ancestor is deleted, or its root's area is deleted. An area or person is in Trash when deleted.
-Deleting an area therefore sends its whole contents to Trash without touching their rows, and
-restoring it brings them all back. The Trash view lists deleted rows only (not inherited ones).
+ancestor is deleted, or its root's area is deleted. An area, person, or view is in Trash when
+deleted. Deleting an area therefore sends its whole contents to Trash without touching their rows,
+and restoring it brings them all back. The Trash view lists deleted areas, items, and people only
+(not inherited ones, §9).
 
 ## 3. Commands
 
@@ -135,8 +136,9 @@ touches server-managed columns and the log reads plainly.)
 
 Value rules: strings are strings (empty `title`/`name` allowed); `kind`, `status`, `group_by`,
 `sort` are enums; `color` is a palette id from `contract.json` or null; `date` matches `YYYY-MM-DD`
-and is a real day; `scope`/`filter` follow §9; ids follow §1. Setting `status` to `done` stamps
-`completed_at`; any other status clears it.
+and is a real day; `scope`/`filter` follow §9; ids follow §1; `position` is a valid key (§1).
+Setting `status` to `done` stamps `completed_at` (a row that is already done keeps its stamp); any
+other status clears it.
 
 ### Validation: hard reject versus conflict
 
@@ -144,16 +146,29 @@ A command is **rejected** (hard reject) only when it is malformed on its own, in
 state: unknown op, an op not allowed on the table, missing or malformed id, missing required value,
 a value of the wrong type or outside its enum/format, a server-managed or op-forbidden column, a
 placement that is invalid by itself (`put` of a project with `parent_id`, both `parent_id` and
-`area_id` non-null), or a table/column unknown to the current schema when the batch declares the
-current schema version. Rejected commands write nothing, are not logged, and do not stop later
-commands. Retrying one yields the same rejection.
+`area_id` non-null, an item placed under itself), or a table/column unknown to the current schema
+when the batch declares the current schema version. Rejected commands write nothing, are not logged,
+and do not stop later commands. Retrying one yields the same rejection.
 
 Everything that depends on server state is **accepted** and resolved by a conflict rule (§7).
 
-Reject error codes (`contract.json` → `error_codes`): `bad_command`, `bad_id`, `unknown_op`,
-`unknown_table`, `unknown_column`, `missing_value`, `bad_value`, `readonly_column`,
-`invalid_placement`, and `seq_reused` (§5: a `(client_id, client_seq)` pair already used for a
-different command).
+Reject error codes (`contract.json` → `error_codes`). A command with several defects always gets the
+same one of their codes.
+
+- `bad_command`: `op` or `table` not a string; `values` missing or not an object (`put`, `patch`); a
+  field the op does not take (`values` outside `put`/`patch`, top-level column keys outside `move`);
+  an op not allowed on the table (`put`, `patch`, `move` on `conflicts`; `move` on `people`).
+- `bad_id`: `id` missing, not a string, or not matching §1.
+- `unknown_op`: `op` is not one of the five.
+- `unknown_table`: not a synced table (`changes` and `meta` included).
+- `unknown_column`: a column the table does not have.
+- `missing_value`: a required `put` value; an item `move` without both `parent_id` and `area_id`; an
+  area or view `move` without `position`; a `patch` with no values.
+- `bad_value`: wrong type, outside the enum, or malformed (`null` for a non-nullable column too).
+- `readonly_column`: a column the table has that the op may not write (`id`, timestamps,
+  `completed_at`, and the columns the table above leaves out for that op).
+- `invalid_placement`: the placements listed above.
+- `seq_reused`: a `(client_id, client_seq)` pair already used for a different command (§5).
 
 ## 4. Change log and row changes
 
@@ -254,9 +269,11 @@ Commands apply in array order, each independently. Response `200`:
   re-encodes the parsed command with sorted keys before comparing) returns `duplicate: true` with
   the original `seq` (and `change` while it is still in the log) and writes nothing. The same pair
   with a different command is rejected with `seq_reused`.
-- A malformed envelope (bad JSON, missing `client_id`, `commands` not an array, `client_seq` not a
-  positive integer, repeated `client_seq` in one batch) fails the whole request with
-  `400 bad_request`.
+- A malformed envelope (bad JSON, an unknown top-level field, missing `client_id`, `schema_version`
+  missing, not a positive integer, or newer than the server's, `commands` not an array, a command
+  that is not an object, `client_seq` not a positive integer, repeated `client_seq` in one batch)
+  fails the whole request with `400 bad_request`. A body over 4 MiB or more than 500 commands fails
+  it with `413 too_large`.
 - Batches are not atomic: each command commits on its own, in order, and a reject does not stop the
   batch. An internal error stops the batch with `500 internal`; the client resends the whole batch
   and the applied prefix comes back as duplicates. Clients send at most 100 commands per batch.
@@ -286,13 +303,15 @@ data: {"reason":"cursor_expired"}
 : ping
 ```
 
-`hello` comes first; then every change with `seq > N` in order, the backlog first and then live,
+`after` is required (an integer ≥ 0, else `400 bad_request`); `Accept: text/event-stream` selects
+the stream, any other request gets the JSON form. `hello` comes first, its `cursor` the latest `seq`
+when the stream opened; then every change with `seq > N` in order, the backlog first and then live,
 with no gaps or repeats; a `: ping` comment every 15 seconds. `reset` (then close) when `N` is
-before the retained log (`cursor_expired`) or beyond the server's latest `seq` (`cursor_ahead`, e.g.
-the database was replaced). The server may close the stream of a subscriber that falls too far
-behind; the client reconnects from its cursor. The JSON form returns
-`{"changes": […], "cursor": <last seq returned or N>, "more": <bool>}`, `limit` default 100,
-max 1000.
+before the retained log, i.e. a change after `N` was trimmed (`cursor_expired`), or beyond the
+server's latest `seq` (`cursor_ahead`, e.g. the database was replaced). The server may close the
+stream of a subscriber that falls too far behind; the client reconnects from its cursor. The JSON
+form returns `{"changes": […], "cursor": <last seq returned or N>, "more": <bool>}`, `limit` default
+100, 1–1000 (else `400 bad_request`).
 
 **Query** — `{"sql": "SELECT …", "args": [ … ]}` →
 `{"columns": ["id", "title"], "rows": [["…", "…"]]}`. Runs on a separate read-only connection
@@ -364,8 +383,8 @@ Deleting a conflict row dismisses it.
 | `project_not_nestable` | `move` of a row that is now a project under a parent                 | No-op                                                     | requested placement           |
 | `convert_not_root`     | `patch kind: project` on an item that is not a root                  | That column dropped; the rest of the patch applies        | `{"kind": "project"}`         |
 | `assignee_unavailable` | `put`/`patch` with an `assignee_id` that is missing or in Trash      | That column dropped (`put`: unassigned); the rest applies | `{"assignee_id": …}`          |
-| `edit_in_trash`        | `patch` or `move` of a row that is in Trash                          | Applies; the row stays in Trash                           | `{}`                          |
-| `restore_to_inbox`     | `restore` of an item whose parent or area is still in Trash          | Restored as an Inbox root                                 | previous placement            |
+| `edit_in_trash`        | `patch` or `move` that writes a row that is in Trash afterwards      | Applies; the row stays in Trash                           | `{}`                          |
+| `restore_to_inbox`     | `restore` of an item whose parent or area is still in Trash          | Restored as an Inbox root at the end of the Inbox         | previous placement            |
 | `missing_row`          | `patch`, `move`, `delete`, or `restore` of an id that does not exist | No-op                                                     | `{}`                          |
 | `row_exists`           | `put` of an id that already exists                                   | No-op                                                     | the values sent               |
 | `unknown_table`        | Stale client (§8): the table no longer exists                        | Command dropped                                           | `{"table": …}`                |
@@ -375,9 +394,17 @@ Concurrent reorders of the same siblings need no rule: each `move` sets one row'
 later one in server order wins, and siblings sort by `(position, id)`, so ties break on id. Such
 races are indistinguishable from sequential edits and are not recorded.
 
-Precedence when several rules hit one command: `missing_row` / `row_exists` first (they end
-evaluation), then `unknown_table` / `unknown_column`, then placement rules, then `convert_not_root`
-/ `assignee_unavailable`, then `edit_in_trash`.
+Precedence when several rules hit one command: `unknown_table` first (the command is dropped), then
+`missing_row` / `row_exists` (they end evaluation), then `unknown_column`, then placement rules,
+then `convert_not_root` / `assignee_unavailable`, then `edit_in_trash`. Conflict row ids number the
+rows of one change in that order. An item `move` checks `project_not_nestable`,
+`move_target_missing`, `move_cycle`, `move_target_trashed` in that order and records only the first
+that hits; a move that resolves to a no-op, or a `patch` left with no columns, writes no row and so
+records no `edit_in_trash`.
+
+Detail shapes: "requested placement" is the move's `parent_id` and `area_id`, plus `position` when
+sent; "previous placement" is the item's `parent_id`, `area_id`, and `position` before the restore;
+"the values sent" is the `put`'s `values` object as received.
 
 ## 8. Schema evolution
 
@@ -388,7 +415,8 @@ evaluation), then `unknown_table` / `unknown_column`, then placement rules, then
 - Adding a column needs no new command type: commands name columns.
 - A rename ships an alias in its migration as header comments, applied to commands from batches that
   declare an older `schema_version`: `-- rename-table: old_name -> new_name` and
-  `-- rename-column: table.old_name -> new_name`.
+  `-- rename-column: table.old_name -> new_name`. Aliases apply migration by migration and line by
+  line, so a column rename names its table as it is called at that point.
 - Commands from an older schema version are always accepted: aliases are applied, then names that no
   longer exist are dropped with `unknown_table` / `unknown_column` conflicts. Unknown names from a
   batch at the current version are hard rejects.

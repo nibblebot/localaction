@@ -1,5 +1,5 @@
 /* Design tokens (DESIGN.md): one violet ladder, one accent (Iris), system light/dark, one font
-   (DM Sans), one density. Values carried over from the current app's src/index.css. */
+   (DM Sans), one density. */
 
 @font-face {
   font-family: 'DM Sans';

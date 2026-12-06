@@ -1,7 +1,7 @@
 # Gate and build for the rewrite (cmd/, internal/, web/). The current app keeps its bun scripts.
 # Each target runs once per make invocation, so shared prerequisites never repeat.
 
-.PHONY: gate go-gate web-gate web-install web-check web-build build
+.PHONY: gate go-gate web-gate web-install web-check web-build build e2e
 
 gate: go-gate web-gate
 
@@ -26,3 +26,8 @@ web-build: web-install
 
 build: web-build
 	go build -o bin/localaction ./cmd/localaction
+
+# Playwright end to end (web/e2e): its global setup builds the web client and a binary embedding it
+# into a temp dir, and every test starts its own server on a free port with a throwaway database.
+e2e: web-install
+	cd web && bun run test:e2e

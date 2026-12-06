@@ -7,11 +7,12 @@
   "scripts": {
     "dev": "bun --bun vite",
     "build": "bun --bun vite build",
-    "typecheck": "tsc --noEmit -p .",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p e2e",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "test": "bun test --conditions=browser"
+    "test": "bun test --conditions=browser",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@solidjs/web": "^2.0.5",
@@ -19,6 +20,7 @@
     "solid-js": "^2.0.5"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@solidjs/vite-plugin": "^3.0.1",
     "@types/bun": "^1.4.5",
     "fake-indexeddb": "^6.2.9",

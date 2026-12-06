@@ -152,7 +152,8 @@ Everything that depends on server state is **accepted** and resolved by a confli
 
 Reject error codes (`contract.json` → `error_codes`): `bad_command`, `bad_id`, `unknown_op`,
 `unknown_table`, `unknown_column`, `missing_value`, `bad_value`, `readonly_column`,
-`invalid_placement`.
+`invalid_placement`, and `seq_reused` (§5: a `(client_id, client_seq)` pair already used for a
+different command).
 
 ## 4. Change log and row changes
 
@@ -249,14 +250,23 @@ Commands apply in array order, each independently. Response `200`:
 ```
 
 - `applied` carries the change's `seq` and the change object (the CLI prints from it). A command
-  whose `(client_id, client_seq)` was already applied returns `duplicate: true` with the original
-  `seq` (and `change` while it is still in the log) and writes nothing.
+  whose `(client_id, client_seq)` was already applied with the same canonical command (the server
+  re-encodes the parsed command with sorted keys before comparing) returns `duplicate: true` with
+  the original `seq` (and `change` while it is still in the log) and writes nothing. The same pair
+  with a different command is rejected with `seq_reused`.
 - A malformed envelope (bad JSON, missing `client_id`, `commands` not an array, `client_seq` not a
   positive integer, repeated `client_seq` in one batch) fails the whole request with
   `400 bad_request`.
+- Batches are not atomic: each command commits on its own, in order, and a reject does not stop the
+  batch. An internal error stops the batch with `500 internal`; the client resends the whole batch
+  and the applied prefix comes back as duplicates. Clients send at most 100 commands per batch.
 - `client_id` is any string of 1–200 characters. Browsers use one id per profile, stored in
   IndexedDB and shared by tabs; `client_seq` increases per `client_id` but gaps and out-of-order
   arrival are fine — dedupe is exact on the pair.
+- Validation is a pure function of the command and the server's schema, never of row state: rejects
+  are not logged, so a resent command must get the same verdict.
+- `created_at` is the server's apply time: an item created offline is stamped when it syncs. Version
+  1 accepts that; commands carry no client time.
 
 **Change feed (SSE)** — `GET /api/v1/changes?after=N` with `Accept: text/event-stream`. Browsers
 read it with `fetch` streaming so the bearer header works (`EventSource` cannot send headers).
@@ -279,7 +289,8 @@ data: {"reason":"cursor_expired"}
 `hello` comes first; then every change with `seq > N` in order, the backlog first and then live,
 with no gaps or repeats; a `: ping` comment every 15 seconds. `reset` (then close) when `N` is
 before the retained log (`cursor_expired`) or beyond the server's latest `seq` (`cursor_ahead`, e.g.
-the database was replaced). The JSON form returns
+the database was replaced). The server may close the stream of a subscriber that falls too far
+behind; the client reconnects from its cursor. The JSON form returns
 `{"changes": […], "cursor": <last seq returned or N>, "more": <bool>}`, `limit` default 100,
 max 1000.
 
@@ -306,7 +317,19 @@ back as stored text.
 - **Order**: base state changes only by applying feed changes in `seq` order (or a whole snapshot).
   Never apply rows from a push response to the base; a later `seq` may already be there.
 - **Retry**: unacknowledged commands are re-pushed with their original `client_seq` after any
-  network failure or reconnect; dedupe makes it safe.
+  network failure, abort, `5xx`, or reconnect — those outcomes are ambiguous; dedupe makes the
+  resend safe.
+- **Liveness**: a stream that delivers no bytes for 45 seconds (three missed pings) is dead; abort
+  and reconnect from the cursor with backoff.
+- **Identity**: `client_id`, the next `client_seq`, and each new outbox entry are persisted in one
+  IndexedDB transaction. New or cleared storage gets a new `client_id`; a counter is never reset
+  under an old id.
+- **Schema**: the client build carries the schema of its own version (columns and defaults for
+  optimistic creates, in `web/src/contract.ts` and the optimistic apply). A version mismatch reloads
+  the build (§8), so the two never diverge in use.
+- **Pending marks**: a pending command may briefly mask a newer edit from another device to the same
+  row until it is acknowledged. The engine exposes the ids of rows touched by pending commands and
+  the UI marks them.
 - **Auth**: the browser takes the token from a `#token=` URL fragment once (then strips it) or a
   connect form, and stores it locally. `401` stops sync and shows the connect form; the store and
   outbox are kept.
@@ -537,7 +560,12 @@ order flags combine; `--up`/`--down` swap with the adjacent sibling.
 
 **Idempotency**: without a key each invocation uses `client_id = "cli:<random uuid>"`; with
 `--idempotency-key K` it uses `client_id = "cli:key:<K>"` and `client_seq` 1…n for its n commands,
-so re-running the same invocation applies once and reports the original result.
+and `add` derives each new id deterministically from `K` and the command's index (a UUID-formatted
+SHA-256 of `"<K>:<n>"`). Before computing anything from current state (positions for `mv`), a keyed
+invocation looks up changes already logged for its `client_id` (read-only query on `changes`); if
+the invocation already applied it reports those original results (`duplicate: true`) and sends
+nothing. Re-running the same invocation therefore applies once. A key reused with different
+arguments fails with `seq_reused` (exit 4).
 
 **Output**: human-readable text by default. With `--json`, stdout carries one JSON document: writes
 print `{"ok": true, "results": [{"id", "seq", "duplicate", "row", "conflicts": […]}]}`; reads print
@@ -557,3 +585,24 @@ and `localaction: <message>` without.
 | 5    | Applied, but a conflict rule changed the outcome | conflict rule ids (§7)                                       |
 | 6    | Unauthorized                                     | `unauthorized`                                               |
 | 7    | Server unreachable                               | `unavailable`                                                |
+
+## 13. Spike findings resolved
+
+How each item in [`spike.md`](./spike.md) "What the plan did not anticipate" landed here:
+
+| Finding                         | Decision                                                                                                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. More conflict rules          | `placement_missing`, `move_target_missing`, `missing_row`, `row_exists` (§7). A move under a trashed parent stays a no-op, as the plan says (`move_target_trashed`); only creates and restores land in Inbox. |
+| 2. A `restore` op               | Fifth op `restore` (§3), conflict `restore_to_inbox`.                                                                                                                                                         |
+| 3. Client-side schema           | The client build carries its version's schema; a mismatch reloads the build (§5, §8). `GET /api/v1/schema` serves the CLI.                                                                                    |
+| 4. Removed versus unknown names | The batch declares its `schema_version`: older → alias, then drop with a conflict; current → hard reject (§3, §8).                                                                                            |
+| 5. Cursor validity              | `server_id` in `hello` and the snapshot; `reset` with `cursor_expired` / `cursor_ahead` (§5).                                                                                                                 |
+| 6. Client identity persistence  | `client_id`, next `client_seq`, and outbox entries in one IndexedDB transaction (§5).                                                                                                                         |
+| 7. Issued-at time               | Server time; offline creates are stamped when they sync (§5).                                                                                                                                                 |
+| 8. Sort keys                    | One fractional-key algorithm in Go and TypeScript with identical output (§1); the CLI computes keys like the browser.                                                                                         |
+| 9. Feed liveness                | 15-second pings; the client treats 45 silent seconds as a dead stream; slow subscribers may be dropped and resume from their cursor (§5).                                                                     |
+| 10. Brief masking               | The engine exposes rows with pending commands; the UI marks them (§5).                                                                                                                                        |
+
+Also adopted from the spike: the outbox retirement rule (§5 "Ack"), one logged change per accepted
+command even when it is a no-op (§4), stateless validation and `seq_reused` (§3, §5), and non-atomic
+batches resent whole after a `5xx` (§5).

@@ -180,7 +180,8 @@ export type RejectCode =
   | 'missing_value'
   | 'bad_value'
   | 'readonly_column'
-  | 'invalid_placement';
+  | 'invalid_placement'
+  | 'seq_reused';
 
 export interface ApiError {
   code: string;

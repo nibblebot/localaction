@@ -1,12 +1,46 @@
 {
   "schema_version": 1,
-  "tables": ["areas", "items", "people", "views", "conflicts"],
+  "tables": [
+    "areas",
+    "items",
+    "people",
+    "views",
+    "conflicts"
+  ],
   "enums": {
-    "kind": ["project", "task"],
-    "status": ["open", "backlog", "done"],
-    "color": ["purple", "blue", "green", "pink", "amber", "gray"],
-    "scope": ["all", "inbox", "area", "item", "person", "trash"],
-    "group_by": ["none", "status", "area", "date", "assignee", "kind"],
+    "kind": [
+      "project",
+      "task"
+    ],
+    "status": [
+      "open",
+      "backlog",
+      "done"
+    ],
+    "color": [
+      "purple",
+      "blue",
+      "green",
+      "pink",
+      "amber",
+      "gray"
+    ],
+    "scope": [
+      "all",
+      "inbox",
+      "area",
+      "item",
+      "person",
+      "trash"
+    ],
+    "group_by": [
+      "none",
+      "status",
+      "area",
+      "date",
+      "assignee",
+      "kind"
+    ],
     "sort": [
       "position",
       "date",
@@ -18,28 +52,94 @@
     ]
   },
   "colors": [
-    { "id": "purple", "label": "Purple", "hex": "#7c5cff" },
-    { "id": "blue", "label": "Blue", "hex": "#3b82f6" },
-    { "id": "green", "label": "Green", "hex": "#22a06b" },
-    { "id": "pink", "label": "Pink", "hex": "#ec4899" },
-    { "id": "amber", "label": "Amber", "hex": "#f59e0b" },
-    { "id": "gray", "label": "Gray", "hex": "#9aa3ad" }
+    {
+      "id": "purple",
+      "label": "Purple",
+      "hex": "#7c5cff"
+    },
+    {
+      "id": "blue",
+      "label": "Blue",
+      "hex": "#3b82f6"
+    },
+    {
+      "id": "green",
+      "label": "Green",
+      "hex": "#22a06b"
+    },
+    {
+      "id": "pink",
+      "label": "Pink",
+      "hex": "#ec4899"
+    },
+    {
+      "id": "amber",
+      "label": "Amber",
+      "hex": "#f59e0b"
+    },
+    {
+      "id": "gray",
+      "label": "Gray",
+      "hex": "#9aa3ad"
+    }
   ],
   "conflict_rules": [
-    { "id": "placement_trashed", "summary": "Created under a parent or area in Trash; landed in Inbox as a root" },
-    { "id": "placement_missing", "summary": "Created under a parent or area that does not exist; landed in Inbox as a root" },
-    { "id": "move_target_trashed", "summary": "Move under a parent or area in Trash; item stayed where it was" },
-    { "id": "move_target_missing", "summary": "Move under a parent or area that does not exist; item stayed where it was" },
-    { "id": "move_cycle", "summary": "Move would make the item its own ancestor; item stayed where it was" },
-    { "id": "project_not_nestable", "summary": "Move of a project under a parent; item stayed where it was" },
-    { "id": "convert_not_root", "summary": "Conversion to project of a non-root task; kind unchanged" },
-    { "id": "assignee_unavailable", "summary": "Assignee missing or in Trash; assignment dropped" },
-    { "id": "edit_in_trash", "summary": "Edit to a row in Trash; applied, row stays in Trash" },
-    { "id": "restore_to_inbox", "summary": "Restored while its parent or area is still in Trash; landed in Inbox as a root" },
-    { "id": "missing_row", "summary": "Row does not exist; command had no effect" },
-    { "id": "row_exists", "summary": "Create of an id that already exists; command had no effect" },
-    { "id": "unknown_table", "summary": "Table no longer exists; command dropped" },
-    { "id": "unknown_column", "summary": "Column no longer exists; that value dropped" }
+    {
+      "id": "placement_trashed",
+      "summary": "Created under a parent or area in Trash; landed in Inbox as a root"
+    },
+    {
+      "id": "placement_missing",
+      "summary": "Created under a parent or area that does not exist; landed in Inbox as a root"
+    },
+    {
+      "id": "move_target_trashed",
+      "summary": "Move under a parent or area in Trash; item stayed where it was"
+    },
+    {
+      "id": "move_target_missing",
+      "summary": "Move under a parent or area that does not exist; item stayed where it was"
+    },
+    {
+      "id": "move_cycle",
+      "summary": "Move would make the item its own ancestor; item stayed where it was"
+    },
+    {
+      "id": "project_not_nestable",
+      "summary": "Move of a project under a parent; item stayed where it was"
+    },
+    {
+      "id": "convert_not_root",
+      "summary": "Conversion to project of a non-root task; kind unchanged"
+    },
+    {
+      "id": "assignee_unavailable",
+      "summary": "Assignee missing or in Trash; assignment dropped"
+    },
+    {
+      "id": "edit_in_trash",
+      "summary": "Edit to a row in Trash; applied, row stays in Trash"
+    },
+    {
+      "id": "restore_to_inbox",
+      "summary": "Restored while its parent or area is still in Trash; landed in Inbox as a root"
+    },
+    {
+      "id": "missing_row",
+      "summary": "Row does not exist; command had no effect"
+    },
+    {
+      "id": "row_exists",
+      "summary": "Create of an id that already exists; command had no effect"
+    },
+    {
+      "id": "unknown_table",
+      "summary": "Table no longer exists; command dropped"
+    },
+    {
+      "id": "unknown_column",
+      "summary": "Column no longer exists; that value dropped"
+    }
   ],
   "error_codes": {
     "reject": [
@@ -51,7 +151,8 @@
       "missing_value",
       "bad_value",
       "readonly_column",
-      "invalid_placement"
+      "invalid_placement",
+      "seq_reused"
     ],
     "http": [
       "unauthorized",
@@ -64,84 +165,192 @@
     ],
     "cli": {
       "0": [],
-      "1": ["internal"],
-      "2": ["usage"],
-      "3": ["not_found", "ambiguous_id"],
-      "4": ["reject", "bad_request", "read_only", "query_error"],
-      "5": ["conflict"],
-      "6": ["unauthorized"],
-      "7": ["unavailable"]
+      "1": [
+        "internal"
+      ],
+      "2": [
+        "usage"
+      ],
+      "3": [
+        "not_found",
+        "ambiguous_id"
+      ],
+      "4": [
+        "reject",
+        "bad_request",
+        "read_only",
+        "query_error"
+      ],
+      "5": [
+        "conflict"
+      ],
+      "6": [
+        "unauthorized"
+      ],
+      "7": [
+        "unavailable"
+      ]
     }
   },
   "actions": [
     {
       "id": "area.create",
       "label": "New area",
-      "applies_to": ["area"],
-      "command": { "op": "put", "table": "areas" },
+      "applies_to": [
+        "area"
+      ],
+      "command": {
+        "op": "put",
+        "table": "areas"
+      },
       "cli": "add area <name>",
-      "conflict_rules": ["row_exists"]
+      "conflict_rules": [
+        "row_exists"
+      ]
     },
     {
       "id": "project.create",
       "label": "New project",
-      "applies_to": ["project"],
-      "command": { "op": "put", "table": "items", "values": { "kind": "project" } },
+      "applies_to": [
+        "project"
+      ],
+      "command": {
+        "op": "put",
+        "table": "items",
+        "values": {
+          "kind": "project"
+        }
+      },
       "cli": "add project <title>",
-      "conflict_rules": ["placement_trashed", "placement_missing", "assignee_unavailable", "row_exists"]
+      "conflict_rules": [
+        "placement_trashed",
+        "placement_missing",
+        "assignee_unavailable",
+        "row_exists"
+      ]
     },
     {
       "id": "task.create",
       "label": "New task",
-      "applies_to": ["task"],
-      "command": { "op": "put", "table": "items", "values": { "kind": "task" } },
+      "applies_to": [
+        "task"
+      ],
+      "command": {
+        "op": "put",
+        "table": "items",
+        "values": {
+          "kind": "task"
+        }
+      },
       "cli": "add task <title>",
-      "conflict_rules": ["placement_trashed", "placement_missing", "assignee_unavailable", "row_exists"]
+      "conflict_rules": [
+        "placement_trashed",
+        "placement_missing",
+        "assignee_unavailable",
+        "row_exists"
+      ]
     },
     {
       "id": "person.create",
       "label": "New person",
-      "applies_to": ["person"],
-      "command": { "op": "put", "table": "people" },
+      "applies_to": [
+        "person"
+      ],
+      "command": {
+        "op": "put",
+        "table": "people"
+      },
       "cli": "add person <name>",
-      "conflict_rules": ["row_exists"]
+      "conflict_rules": [
+        "row_exists"
+      ]
     },
     {
       "id": "rename",
       "label": "Rename",
-      "applies_to": ["area", "project", "task", "person"],
-      "command": { "op": "patch", "columns": ["name", "title"] },
+      "applies_to": [
+        "area",
+        "project",
+        "task",
+        "person"
+      ],
+      "command": {
+        "op": "patch",
+        "columns": [
+          "name",
+          "title"
+        ]
+      },
       "cli": "set <id> --name|--title <text>",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "delete",
       "label": "Delete",
-      "applies_to": ["area", "project", "task", "person"],
-      "command": { "op": "delete" },
+      "applies_to": [
+        "area",
+        "project",
+        "task",
+        "person"
+      ],
+      "command": {
+        "op": "delete"
+      },
       "cli": "rm <id>",
-      "conflict_rules": ["missing_row"]
+      "conflict_rules": [
+        "missing_row"
+      ]
     },
     {
       "id": "restore",
       "label": "Restore from Trash",
-      "applies_to": ["area", "project", "task", "person"],
-      "command": { "op": "restore" },
+      "applies_to": [
+        "area",
+        "project",
+        "task",
+        "person"
+      ],
+      "command": {
+        "op": "restore"
+      },
       "cli": "restore <id>",
-      "conflict_rules": ["missing_row", "restore_to_inbox"]
+      "conflict_rules": [
+        "missing_row",
+        "restore_to_inbox"
+      ]
     },
     {
       "id": "note.edit",
       "label": "Edit note",
-      "applies_to": ["area", "project", "task"],
-      "command": { "op": "patch", "columns": ["body"] },
+      "applies_to": [
+        "area",
+        "project",
+        "task"
+      ],
+      "command": {
+        "op": "patch",
+        "columns": [
+          "body"
+        ]
+      },
       "cli": "set <id> --body <text|->",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "open",
       "label": "Open",
-      "applies_to": ["area", "project", "task", "person"],
+      "applies_to": [
+        "area",
+        "project",
+        "task",
+        "person"
+      ],
       "command": null,
       "cli": "show <id>",
       "conflict_rules": []
@@ -149,112 +358,260 @@
     {
       "id": "reorder",
       "label": "Reorder",
-      "applies_to": ["area", "project", "task"],
-      "command": { "op": "move", "columns": ["position"] },
+      "applies_to": [
+        "area",
+        "project",
+        "task"
+      ],
+      "command": {
+        "op": "move",
+        "columns": [
+          "position"
+        ]
+      },
       "cli": "mv <id> --before|--after <id> | --first|--last | --up|--down",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "color.set",
       "label": "Change colour",
-      "applies_to": ["area"],
-      "command": { "op": "patch", "columns": ["color"] },
+      "applies_to": [
+        "area"
+      ],
+      "command": {
+        "op": "patch",
+        "columns": [
+          "color"
+        ]
+      },
       "cli": "set <id> --color <color>|--no-color",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "date.set",
       "label": "Set date",
-      "applies_to": ["project", "task"],
-      "command": { "op": "patch", "columns": ["date"] },
+      "applies_to": [
+        "project",
+        "task"
+      ],
+      "command": {
+        "op": "patch",
+        "columns": [
+          "date"
+        ]
+      },
       "cli": "set <id> --date <date>",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "date.clear",
       "label": "Clear date",
-      "applies_to": ["project", "task"],
-      "command": { "op": "patch", "values": { "date": null } },
+      "applies_to": [
+        "project",
+        "task"
+      ],
+      "command": {
+        "op": "patch",
+        "values": {
+          "date": null
+        }
+      },
       "cli": "set <id> --no-date",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "assignee.set",
       "label": "Assign",
-      "applies_to": ["project", "task"],
-      "command": { "op": "patch", "columns": ["assignee_id"] },
+      "applies_to": [
+        "project",
+        "task"
+      ],
+      "command": {
+        "op": "patch",
+        "columns": [
+          "assignee_id"
+        ]
+      },
       "cli": "set <id> --assignee <person-id>",
-      "conflict_rules": ["assignee_unavailable", "missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "assignee_unavailable",
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "assignee.clear",
       "label": "Unassign",
-      "applies_to": ["project", "task"],
-      "command": { "op": "patch", "values": { "assignee_id": null } },
+      "applies_to": [
+        "project",
+        "task"
+      ],
+      "command": {
+        "op": "patch",
+        "values": {
+          "assignee_id": null
+        }
+      },
       "cli": "set <id> --unassign",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "complete",
       "label": "Complete",
-      "applies_to": ["project", "task"],
-      "command": { "op": "patch", "values": { "status": "done" } },
+      "applies_to": [
+        "project",
+        "task"
+      ],
+      "command": {
+        "op": "patch",
+        "values": {
+          "status": "done"
+        }
+      },
       "cli": "done <id>",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "reopen",
       "label": "Reopen",
-      "applies_to": ["project", "task"],
-      "command": { "op": "patch", "values": { "status": "open" } },
+      "applies_to": [
+        "project",
+        "task"
+      ],
+      "command": {
+        "op": "patch",
+        "values": {
+          "status": "open"
+        }
+      },
       "cli": "reopen <id>",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "backlog.send",
       "label": "Send to backlog",
-      "applies_to": ["project", "task"],
-      "command": { "op": "patch", "values": { "status": "backlog" } },
+      "applies_to": [
+        "project",
+        "task"
+      ],
+      "command": {
+        "op": "patch",
+        "values": {
+          "status": "backlog"
+        }
+      },
       "cli": "set <id> --status backlog",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "backlog.restore",
       "label": "Restore from backlog",
-      "applies_to": ["project", "task"],
-      "command": { "op": "patch", "values": { "status": "open" } },
+      "applies_to": [
+        "project",
+        "task"
+      ],
+      "command": {
+        "op": "patch",
+        "values": {
+          "status": "open"
+        }
+      },
       "cli": "set <id> --status open",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "area.move",
       "label": "Move to area",
-      "applies_to": ["project", "root_task"],
-      "command": { "op": "move", "values": { "parent_id": null } },
+      "applies_to": [
+        "project",
+        "root_task"
+      ],
+      "command": {
+        "op": "move",
+        "values": {
+          "parent_id": null
+        }
+      },
       "cli": "mv <id> --area <id>|--inbox",
-      "conflict_rules": ["move_target_trashed", "move_target_missing", "missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "move_target_trashed",
+        "move_target_missing",
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "indent",
       "label": "Indent",
-      "applies_to": ["task"],
-      "command": { "op": "move" },
+      "applies_to": [
+        "task"
+      ],
+      "command": {
+        "op": "move"
+      },
       "cli": "mv <id> --indent",
-      "conflict_rules": ["move_cycle", "move_target_trashed", "missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "move_cycle",
+        "move_target_trashed",
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "outdent",
       "label": "Outdent",
-      "applies_to": ["task"],
-      "command": { "op": "move" },
+      "applies_to": [
+        "task"
+      ],
+      "command": {
+        "op": "move"
+      },
       "cli": "mv <id> --outdent",
-      "conflict_rules": ["move_target_trashed", "missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "move_target_trashed",
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "move.under",
       "label": "Move under…",
-      "applies_to": ["task"],
-      "command": { "op": "move", "values": { "area_id": null } },
+      "applies_to": [
+        "task"
+      ],
+      "command": {
+        "op": "move",
+        "values": {
+          "area_id": null
+        }
+      },
       "cli": "mv <id> --parent <id>",
       "conflict_rules": [
         "move_cycle",
@@ -268,26 +625,60 @@
     {
       "id": "child.add",
       "label": "Add child task",
-      "applies_to": ["project", "task"],
-      "command": { "op": "put", "table": "items", "values": { "kind": "task" } },
+      "applies_to": [
+        "project",
+        "task"
+      ],
+      "command": {
+        "op": "put",
+        "table": "items",
+        "values": {
+          "kind": "task"
+        }
+      },
       "cli": "add task <title> --parent <id>",
-      "conflict_rules": ["placement_trashed", "placement_missing", "row_exists"]
+      "conflict_rules": [
+        "placement_trashed",
+        "placement_missing",
+        "row_exists"
+      ]
     },
     {
       "id": "convert.to_project",
       "label": "Convert to project",
-      "applies_to": ["root_task"],
-      "command": { "op": "patch", "values": { "kind": "project" } },
+      "applies_to": [
+        "root_task"
+      ],
+      "command": {
+        "op": "patch",
+        "values": {
+          "kind": "project"
+        }
+      },
       "cli": "set <id> --kind project",
-      "conflict_rules": ["convert_not_root", "missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "convert_not_root",
+        "missing_row",
+        "edit_in_trash"
+      ]
     },
     {
       "id": "convert.to_task",
       "label": "Convert to task",
-      "applies_to": ["project"],
-      "command": { "op": "patch", "values": { "kind": "task" } },
+      "applies_to": [
+        "project"
+      ],
+      "command": {
+        "op": "patch",
+        "values": {
+          "kind": "task"
+        }
+      },
       "cli": "set <id> --kind task",
-      "conflict_rules": ["missing_row", "edit_in_trash"]
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
     }
   ]
 }

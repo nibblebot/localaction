@@ -7,13 +7,13 @@
 LocalAction is a precision tool for a solo power user running their whole life through it. Like a
 well-made instrument, it is quiet at rest and exact in the hand: calm surfaces, one voice of color,
 type that stays out of the way — and the moment you touch it, it responds with energized momentum.
-Rows reorder under the cursor, counts roll up live, inline inputs appear exactly where the work is.
+Rows move under the keyboard, counts update live, inline inputs appear exactly where the work is.
 The interface never performs; it works.
 
 The system is built on restraint. One accent (Iris) carries every moment of emphasis across both
 themes; everything else is a violet-tinted neutral ladder. Depth comes from tonal layering, not drop
-shadows. Chrome is minimal by doctrine — the product's depth (areas, sub-areas, sections, nested
-sub-tasks, rollups) is demonstrated through polish and discoverability, never through stacked UI.
+shadows. Chrome is minimal by doctrine — the product's depth (areas, projects, tasks nested to any
+depth, saved views) is demonstrated through polish and discoverability, never through stacked UI.
 Local-first ownership is visible, not hidden: the sync badge states its status in plain language at
 all times.
 
@@ -28,11 +28,12 @@ like any of those, it is off-system.
 - Tonal layering over shadows; surfaces are flat at rest
 - Quiet controls that wake on hover and focus
 - Inline-first editing — titles, inputs, and dates edit in place, not in dialogs
-- Density as a user knob (compact / normal / cozy), not a breakpoint strategy
+- One typeface and one density — no appearance knobs; light and dark follow the system
 
 ## 2. Colors
 
-Values live in `src/index.css` and `src/data/colors.ts`; intent only: one violet ladder, one accent,
+Values live in `web/src/ui/styles/tokens.css` (light and dark via `prefers-color-scheme`) and the
+area palette in `internal/contract/contract.json`; intent only: one violet ladder, one accent,
 semantic tints, user hues for areas.
 
 ### Named Rules
@@ -49,21 +50,20 @@ user, at dot scale. Never borrow them for system chrome.
 
 ## 3. Typography
 
-Values live in `src/index.css` and `src/App.css`; intent only: one grotesque, weight-based
-hierarchy, mono for code, tabular counts, user-chosen density.
+Values live in `web/src/ui/styles/tokens.css`; intent only: one grotesque, weight-based hierarchy,
+mono for code, tabular counts, one density.
 
 ### Named Rules
 
-**The One Family Rule.** One of five self-hosted grotesques — Plus Jakarta Sans, IBM Plex Sans,
-General Sans, Manrope, DM Sans — plays at any moment; the choice is the user's via the appearance
-menu. A second typeface in chrome is always a bug. **The Small Display Rule.** Display type caps at
-1.36rem. Big hero type is for landing pages; this is a workspace. Emphasis comes from weight and the
-One Voice accent, never from shouting size.
+**The One Family Rule.** One self-hosted grotesque, DM Sans (variable, `web/public/fonts/`), plays
+everywhere; there is no font picker. A second typeface in chrome is always a bug. **The Small
+Display Rule.** Display type caps at 1.36rem. Big hero type is for landing pages; this is a
+workspace. Emphasis comes from weight and the One Voice accent, never from shouting size.
 
 ## 4. Elevation
 
-Values live in `src/index.css`; intent only: elevation-by-tone; two shadows — whisper at rest, lift
-while dragging.
+Values live in `web/src/ui/styles/tokens.css`; intent only: elevation-by-tone; one panel shadow for
+layers that float above the page.
 
 ### Named Rules
 
@@ -71,23 +71,24 @@ while dragging.
 or inputs. Depth is tonal. If a surface needs to stand out, step it up the ladder or give it a
 hairline, never a drop shadow.
 
-**The Lift-Only-in-Motion Rule.** The 8px lift shadow exists only while dragging. When the drag
-ends, the shadow ends. Persistent lift is off-system.
+**The Float-Only Rule.** Only a layer that floats above the page — a dialog, menu, popover, the
+palette, the undo toast — casts the panel shadow, and only while it is shown. Nothing is dragged, so
+nothing lifts; a shadow on in-flow content is off-system.
 
 ## 5. Components
 
-Values live in `src/App.css` and `src/index.css`; contracts only here.
+Values live in `web/src/ui/styles/app.css` and `web/src/ui/styles/tokens.css`; contracts only here.
 
 Quiet controls that wake under the hand: icon chrome stays always visible and ramps to full ink on
-hover/focus; inputs look like text until focused; the dashed inline-add input invites creation.
-Collapsible sections carry eyebrow headers with live counts; root task rows carry progress and
-done/total counts with nested sub-tasks beneath (drag right to nest, left to unnest). Status groups
-(Active / Backlog / Done) are collapsible label rows with live counts. The sync badge states
-local-first status in plain words; completions and cascade deletes offer an undo window through a
-single live-region toast. Destructive actions always confirm — modal or armed two-step, never
-instant delete. Schema note: tables are areas, tasks, notes, tombstones — no projects table. A
-former "project" is a root task with nested sub-tasks under Active / Backlog / Done; read surviving
-"project row" language as the root-task row.
+hover/focus; inputs look like text until focused; creation happens inline at the point of work.
+Every view is one outline: group headers carry live counts, and rows nest to any depth with a
+completion control, an in-place title, and quiet chips (project marker, date with overdue styling,
+assignee, note, child count, pending-sync mark). Each row's action menu offers the same actions as
+the palette and the keyboard — quiet on fine pointers, always visible on coarse ones. The sync badge
+states local-first status and the pending count in plain words. Every action offers undo through a
+single live-region toast; nothing asks for confirmation, because delete is soft and undo always
+reaches it. Schema note: tables are areas (flat), items (`kind` project | task, one tree nested to
+any depth; a project is always a root), and people, plus views and conflicts.
 
 ## 6. Do's and Don'ts
 
@@ -104,7 +105,7 @@ former "project" is a root task with nested sub-tasks under Active / Backlog / D
   see.
 - **Do** preserve the 2px accent `:focus-visible` outline everywhere; the keyboard is a first-class
   surface.
-- **Do** size in rem so the density knob rescales everything.
+- **Do** size in rem so the user's font-size and zoom settings rescale everything.
 - **Do** size icons with the four `--icon-*` tokens (button icons use `--icon-button-size` /
   `--icon-button-control`); a new size outside the scale needs a new token, not a one-off px.
 
@@ -120,8 +121,8 @@ former "project" is a root task with nested sub-tasks under Active / Backlog / D
   controls, and unstyled tables are all off-system; the violet tint is the personality.
 - **Don't** introduce a second accent hue into chrome; non-violet hues belong only to the user's
   area dots.
-- **Don't** put drop shadows on cards, rows, or buttons at rest (The Flat-by-Default Rule); lift
-  exists only while dragging.
+- **Don't** put drop shadows on cards, rows, or buttons (The Flat-by-Default Rule); only an open
+  floating layer casts one (The Float-Only Rule).
 - **Don't** hide controls behind ellipsis menus when a quiet always-visible icon or inline edit
   would do — but never make a control keyboard-inaccessible.
 - **Don't** use display type above 1.43rem in the app shell (The Small Display Rule); the workspace

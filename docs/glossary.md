@@ -1,25 +1,67 @@
 # Glossary
 
-Domain vocabulary. Use these exact senses in issues and reviews; behavior details live in code
-(`src/data/schema.ts`, `src/data/tasks.ts`), views in [`ux.md`](./ux.md).
+Domain vocabulary. Use these exact senses in issues, code, and reviews. Exact rules live in
+[`contract.md`](./contract.md), the system shape in [`architecture.md`](./architecture.md), the UI
+in [`ux.md`](./ux.md).
 
-- **Area** — an ongoing container with no end state; a Sub-Area is an Area nested under a parent.
-- **Task** — the unit of action; a leaf holds its own open/done state while a parent with subtasks
-  derives it from descendants and shows a meter.
-- **Root Task** — a top-level Task owned directly by an Area or unassociated; moving it moves its
-  whole subtree.
-- **Area Task** — a Root Task owned by an Area and shown in that Area's view.
-- **Backlog** — the one stored root state, shelving a subtree untouched; Active and Done are derived
-  around it.
-- **Inbox** — the unassociated roots, grouped like an Area view but with no sub-area slices.
-- **Placement** — the ownership cell naming a root's Area or a subtask's parent Task, absent for
-  Inbox roots.
-- **Note** — a markdown body attached to exactly one Area or Task, rendered CommonMark with raw HTML
-  off.
-- **Slug** — the URL-safe Note identifier re-derived from its title on rename.
-- **Tombstone** — the typed deletion marker that lets a delete win over concurrent edits and
-  cascades to the subtree.
-- **Task Group** — the Active / Backlog / Done status grouping shared by Area and Inbox views.
-- **Progress Meter** — the done/total readout on a parent row in place of a checkbox.
-- **Routes** — the hash shapes resolving the main pane: `#/`, `#/inbox`, `#/today`, `#/week`,
-  `#/a/<id>`, `#/t/<id>`, with anything else falling back home.
+## Things you track
+
+- **Area** — a flat, ongoing container with no end state: name, colour, note, position. Areas never
+  nest and have no date, assignee, or status. Deleting an area sends everything in it to Trash with
+  it; restoring the area brings it all back.
+- **Item** — a row of `items`: a project or a task. Items form one tree.
+- **Project** — an item of kind `project`: a bounded outcome. Always a root, in an area or the
+  Inbox. Converts to a task (and a root task to a project) keeping its id.
+- **Task** — an item of kind `task`, the unit of action. It sits under a project or another task, to
+  any depth, or loose as a root in an area or the Inbox.
+- **Root task** — a task with no parent. Roots carry the area (`area_id`, none = Inbox); descendants
+  inherit their root's area. Only roots move between areas, and only a root task converts to a
+  project.
+- **Person** — an assignee label, not a login. An item has at most one assignee.
+- **Note** — the Markdown `body` of an area, project, or task; one per row.
+- **Status** — `open`, `backlog`, or `done`, stored on every item and never derived from children.
+  `completed_at` is set exactly while an item is done. A done or backlog item hides its subtree in a
+  view unless the view's filter includes that status.
+- **Backlog** — the shelved status: kept, but out of the way until restored to `open`. The Backlog
+  seed view lists it.
+- **Position** — the fractional-index key that orders siblings, compared with the id as a tie-break,
+  `(position, id)` in byte order. Stored as `position` because `ORDER` is an SQL keyword.
+- **Inbox** — the roots without an area, and the seed view that lists them. Quick add lands here.
+- **Trash** — where soft-deleted rows wait. A row is deleted when its own `deleted_at` is set; an
+  item is _in Trash_ when it, an ancestor, or its root's area is deleted. Rows are never removed;
+  restore (or undo) brings them back.
+
+## Views and actions
+
+- **View** — a synced `views` row: scope, filter, grouping, sort. The view engine evaluates it over
+  the visible rows; one outline renderer draws every view.
+- **Seed view** — one of the five views the first migration ships: Inbox, Today, This Week, Backlog,
+  Trash. Editable and deletable like any other view.
+- **Focused view** — the one view the main pane shows: a saved view, or the unsaved focus view of an
+  opened area, project, task, or person, which can be saved as a view.
+- **Action** — a user intent from the registry in `contract.json` (`complete`, `indent`,
+  `move.under`, …). The palette, keyboard shortcuts, touch menu, and CLI all offer the same actions
+  and produce the same commands.
+- **Undo** — sending the inverse commands of an action, computed from the state before it. The only
+  safety net: nothing asks for confirmation.
+
+## Sync
+
+- **Command** — a write a client sends: `put`, `patch`, `move`, `delete`, or `restore`, addressed by
+  table and column, numbered `(client_id, client_seq)`. Commands are the only way to write.
+- **Change** — one change-log entry: an accepted command plus the after-image of every row it wrote,
+  numbered by a global `seq`. Exactly one per accepted command, even a no-op.
+- **Snapshot** — every synced row plus the cursor, downloaded by a new or reset client.
+- **Cursor** — the highest change `seq` a client's base includes; the feed resumes after it.
+- **Base** — the server's rows as a client last received them: a snapshot plus the changes since.
+- **Outbox** — a browser profile's commands not yet acknowledged, kept in IndexedDB and re-applied
+  over the base, so the user sees them at once. Rows they touch are **pending** and marked in the
+  UI.
+- **Conflict** — a state-dependent clash the server resolved by a fixed rule (an item created under
+  a parent that was trashed meanwhile lands in the Inbox, for one). Each resolution is a synced
+  `conflicts` row; dismissing it deletes that row.
+- **Rejected command** — a command the server refused as malformed (a hard reject with an error
+  code). Nothing was applied; it waits in the local rejected list until the user retries or discards
+  it.
+- **Schema version** — the number of the newest migration. Pushes declare it, snapshots and the feed
+  announce it; a client on an older version reloads, a server on an older one stops sync.

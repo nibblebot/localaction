@@ -4,50 +4,60 @@ Thanks for contributing!
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) — package manager, runtime, and test runner. All app-side execution runs
-  under Bun.
-- [Node.js](https://nodejs.org) — required only for Playwright and tooling launchers, not app
-  execution.
-- For end-to-end tests: run `bunx playwright install chromium` once after install (on NixOS, use the
-  system chromium — see AGENTS.md).
+- [Go](https://go.dev/) 1.27, pinned in `mise.toml`. With [mise](https://mise.jdx.dev/), run
+  `mise trust && mise install` once per checkout or worktree.
+- [Bun](https://bun.sh/) — package manager, test runner, and script runtime for `web/`.
+- For end-to-end tests: Playwright's chromium, once per machine:
+  `cd web && bunx playwright install chromium`.
 
 ## Setup
 
 ```sh
-bun install
-bun run dev        # Vite dev server with HMR + TinyBase sync over WebSocket
+make build                     # web client, then bin/localaction with it embedded
+bin/localaction serve --addr 127.0.0.1:0 --db /tmp/localaction-dev/dev.sqlite --token dev
 ```
+
+`serve` prints `listening <URL>` and `open <URL>#token=dev`; open the second. Use a throwaway `--db`
+while developing so experiments never touch your real data in `~/.local/share/localaction/`.
+
+The repo root holds the Go module; `web/` is a separate Bun package (SolidJS 2, Vite 8, TypeScript
+7). Run web tooling from `web/` (`bun run dev --port <free port> --strictPort`, `bun run test`, …);
+`make` targets install its dependencies for you.
 
 ## Code checks and formatting
 
-- TypeScript 7's native checker uses two referenced projects sharing `tsconfig.base.json`, with
-  `strict` and `noUncheckedIndexedAccess` enabled. `bun run typecheck` runs `tsc -b` to check all
-  app code, tests, server, scripts, e2e files, and root Vite/Playwright configs without building
-  assets. Keep app-side execution under Bun.
+- Go: `gofmt`, `go vet`, `go test`. Pure-Go dependencies only (no cgo), stdlib `net/http`.
+- `web/`: TypeScript 7's native checker with `strict` and `noUncheckedIndexedAccess`
+  (`bun run typecheck` covers `web/src/`, `web/tests/`, and `web/e2e/`); `bun run test` runs
+  `bun test` with the browser export condition (a bare `bun test` would load Solid's server build).
 - `bun run lint` runs Oxlint, including curated JSX accessibility correctness and keyboard checks.
   Give controls accessible names, prefer native controls, and preserve meaningful focus and keyboard
-  behavior; do not satisfy checks with fake key handlers or suppressions. This is not an all-rules
+  behaviour; do not satisfy checks with fake key handlers or suppressions. This is not an all-rules
   accessibility policy or type-aware lint.
-- `bun run format` writes Oxfmt formatting; `bun run format:check` checks it. The policy is 100
-  columns, single-quoted code, and no import or package-field sorting. Markdown prose wraps at 100
-  columns. Oxfmt respects `.gitignore` and excludes generated build, coverage, and report outputs.
-- `.editorconfig` sets UTF-8, LF, two-space indentation, final newlines, and trimmed trailing
-  whitespace; Markdown retains trailing spaces used for hard line breaks.
+- Oxfmt formats `web/` and the root Markdown (`*.md`, `docs/`): 100 columns, single-quoted code, no
+  import or package-field sorting, Markdown prose wrapped at 100 columns. `make fmt` formats
+  everything (Go included).
+- `.editorconfig` sets UTF-8, LF, two-space indentation (tabs for Go, `go.mod`, and the `Makefile`),
+  final newlines, and trimmed trailing whitespace; Markdown keeps trailing spaces used for hard line
+  breaks.
 
 ## Verifying your changes
 
-Run these in order before opening a PR (see AGENTS.md Verification order):
+Run these in order before opening a PR (see AGENTS.md, Verification order):
 
-1. `bun run lint`
-2. `bun run format:check`
-3. `bun test`
-4. `bun run build` — runs `bun run typecheck` before the Vite and daemon builds.
-5. `bun run test:smoke:bundle` — verifies the freshly built packaged daemon.
-6. `bun run test:e2e` — only when UI behavior changed.
+1. `make gate` — Go format, vet, and tests; web typecheck, lint, format, tests, and build; Markdown
+   format.
+2. `make e2e` — Playwright journeys, when UI behaviour changed.
 
-This repo installs no Git hooks; run the list above manually before pushing. Deployment runs the
-same gate without e2e.
+This repo installs no Git hooks; run the list above manually before pushing.
+
+## Changing the contract
+
+[`docs/contract.md`](docs/contract.md) is the interface between the server, the CLI, and the web
+client. A change to the schema, commands, sync protocol, conflict rules, views, actions, or CLI
+grammar updates it together with `internal/contract/contract.json` and a new migration in
+`internal/store/migrations/` (released migrations are never edited).
 
 ## Reporting issues
 
-Open a GitHub issue with repro steps and expected vs. actual behavior.
+Open a GitHub issue with repro steps and expected vs. actual behaviour.

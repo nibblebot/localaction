@@ -2,47 +2,99 @@
 
 **Offline-first, self-hosted task manager with multi-device sync.**
 
-![LocalAction offline and sync demo](assets/localaction-sync.gif)
+Areas, projects, and tasks nested to any depth, with dates, assignees, notes, and saved views;
+deletes go to Trash and undo always brings them back. One Go binary owns a SQLite database, serves
+the web app, and doubles as a command-line client that scripts and agents can drive.
 
-Persists work locally for offline use and syncs w/ server for automatic conflict resolution.
-
-Offline-first: the app runs against an in-browser store persisted to OPFS — no account, no login,
-works without a network. Self-hosted: one Bun process serves static files, WebSocket sync, and one
-SQLite DB file. Clients converge over WebSocket via CRDT-style merge (per-cell HLC timestamps,
-last-writer-wins) — no conflict dialogs.
-
-Stack: Vite 8 · React 19 · TypeScript 7 (native checker) · TinyBase 10 · SQLite (`bun:sqlite`) ·
-`ws`.
+The web app is an installable PWA that keeps working offline: every edit applies at once and waits
+in a local outbox. The server applies commands in order, resolves conflicts by fixed rules (each
+resolution is recorded and visible on every device, nothing is dropped silently), and streams the
+resulting rows back to every browser.
 
 ```text
-Browser                        Server                            Browser
-┌────────────────────┐         ┌───────────────────────────┐       ┌────────────────────┐
-│ React SPA          │         │ static file server        │       │ React SPA          │
-│ MergeableStore ◄───┼── /ws ──┤► sync (createWsServer)   ◄┼─ /ws ─┼──► MergeableStore  │
-│ OPFS persister     │         │ persist (SQLite)          │       │ OPFS persister     │
-└────────────────────┘         └───────────────────────────┘       └────────────────────┘
+ Browser (Solid PWA)                 localaction serve                     Terminal or agent
+┌───────────────────────────┐       ┌──────────────────────────────┐      ┌────────────────────────┐
+│ outline, palette, menus   │  push │ /api/v1 (bearer token)       │ HTTP │ localaction <verb>     │
+│ actions + undo            │──────►│ validate, resolve conflicts, │◄─────│ add, ls, show, set,    │
+│ view engine               │       │ apply, log one change        │      │ mv, done, rm, restore, │
+│ sync engine               │◄──────│ change feed (SSE), snapshot  │      │ log, query, schema     │
+│ IndexedDB: cache, outbox  │  SSE  │ SQLite: tables + change log  │      └────────────────────────┘
+│ service worker: app shell │       │ embedded web app             │
+└───────────────────────────┘       └──────────────────────────────┘
 ```
+
+Commands go up, row changes come down. How it fits together:
+[docs/architecture.md](docs/architecture.md); the exact schema, protocol, conflict rules, views, and
+CLI grammar: [docs/contract.md](docs/contract.md); vocabulary: [docs/glossary.md](docs/glossary.md).
 
 ## Quick start
 
-Requires [Bun](https://bun.sh/) (package manager _and_ runtime — the server uses `bun:sqlite`).
+Requires [Go](https://go.dev/) 1.27 (pinned in `mise.toml`: `mise trust && mise install`) and
+[Bun](https://bun.sh/) to build the web client.
 
-```bash
-bun install
-bun run dev     # Vite dev server + sync WS (http://localhost:5173)
+```sh
+make build
+bin/localaction serve
 ```
 
-```bash
-bun run build
-bun pm pack
-bun install -g ./localaction-<version>.tgz
-localaction                  # port 7373, SQLite in the platform user-data dir
+`serve` prints two lines:
+
+```text
+listening http://127.0.0.1:7380/
+open http://127.0.0.1:7380/#token=3f9c…
 ```
 
-Daemon setup, NixOS module, and multi-device sync: see [CONTRIBUTING.md](CONTRIBUTING.md) and
-[AGENTS.md](AGENTS.md).
+Open the second URL; the app keeps the token and drops it from the address bar. The database and the
+token live in `$XDG_DATA_HOME/localaction/` (default `~/.local/share/localaction/`:
+`localaction.sqlite`, `token`). `serve` takes `--addr HOST:PORT`, `--db PATH`, and `--token T`; to
+try it on a throwaway database:
 
-Stack, commands, and verification: see [AGENTS.md](AGENTS.md).
+```sh
+bin/localaction serve --addr 127.0.0.1:0 --db /tmp/localaction-try/try.sqlite --token try
+```
+
+## CLI
+
+The same binary is an HTTP client of the server. It never prompts, accepts `--json` everywhere, and
+takes ids as full UUIDs or unique prefixes of at least 6 characters. On the server's machine it
+finds the token file of the default data directory on its own; otherwise pass
+`--server URL --token T` (or `LOCALACTION_SERVER` and `LOCALACTION_TOKEN`).
+
+```console
+$ localaction add area Home --color green
+created area 008d5af1-d203-4886-9053-10e2015fdfaf: Home
+$ localaction add project "Paint the hallway" --area 008d5af1
+created project fe080c60-2b2c-49fb-8763-31c0a8198939: Paint the hallway
+$ localaction add task "Buy paint" --parent fe080c60 --date tomorrow
+created task 1140f1fd-1315-416e-b2da-33dc3afd5aa6: Buy paint
+$ localaction add task "Call the plumber"
+created task e2f9bafe-4df4-4332-a5cd-a1ca58fb2558: Call the plumber
+$ localaction done 1140f1fd
+updated task 1140f1fd-1315-416e-b2da-33dc3afd5aa6: Buy paint
+$ localaction ls --all
+Inbox
+  e2f9bafe [ ] Call the plumber
+Home  008d5af1
+  fe080c60 [ ] Paint the hallway  (project)
+    1140f1fd [x] Buy paint  2026-12-07
+$ localaction rm fe080c60 && localaction restore fe080c60
+deleted project fe080c60-2b2c-49fb-8763-31c0a8198939: Paint the hallway
+restored project fe080c60-2b2c-49fb-8763-31c0a8198939: Paint the hallway
+$ localaction query "SELECT kind, title, status FROM items ORDER BY created_at"
+kind	title	status
+project	Paint the hallway	open
+task	Buy paint	done
+task	Call the plumber	open
+```
+
+`localaction help` lists every verb (`add`, `ls`, `show`, `set`, `mv`, `done`, `reopen`, `rm`,
+`restore`, `log`, `conflict ls`, `query`, `schema`, `serve`) with flags, JSON output shapes, and
+exit codes; `--idempotency-key K` makes a write safe to retry.
+
+## Development
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers setup and checks; [AGENTS.md](AGENTS.md) holds the full
+rules for commands, layout, ports, and test data.
 
 ## License
 

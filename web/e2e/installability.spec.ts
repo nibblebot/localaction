@@ -19,6 +19,15 @@ test('the app is installable and its manifest and icons resolve', async ({
   expect(manifest.errors).toEqual([]);
   expect(new URL(manifest.url).pathname).toBe('/manifest.webmanifest');
 
+  // One theme colour per colour scheme, from index.html; nothing else adds one.
+  const themes = await page
+    .locator('meta[name="theme-color"]')
+    .evaluateAll((metas) => metas.map((m) => [m.getAttribute('media'), m.getAttribute('content')]));
+  expect(themes).toEqual([
+    ['(prefers-color-scheme: light)', '#f5f3fa'],
+    ['(prefers-color-scheme: dark)', '#0f1115'],
+  ]);
+
   const res = await request.get('/manifest.webmanifest');
   expect(res.headers()['content-type']).toBe('application/manifest+json');
   const body = (await res.json()) as Record<string, unknown> & { icons: ManifestIcon[] };

@@ -1,6 +1,7 @@
 // Makes the build an installable PWA:
 //
-// - Every page links the manifest (`public/manifest.webmanifest`), its theme colour, and the icons.
+// - Every page links the manifest (`public/manifest.webmanifest`) and the icons; `index.html` owns
+//   the light and dark `theme-color` metas.
 // - After a build, `src/pwa/sw.ts` is compiled to `dist/sw.js` with the precache list (every built
 //   file but the worker and source maps) and a cache version hashed from those files' contents and
 //   the worker itself, so any change to the build rolls the cache.
@@ -14,9 +15,6 @@ import { transformWithOxc, type Plugin } from 'vite';
 
 const WORKER_SOURCE = resolve(import.meta.dirname, 'src/pwa/sw.ts');
 const WORKER_FILE = 'sw.js';
-
-/** Light canvas (`--bg`, DESIGN.md); the manifest's `theme_color` matches. */
-const THEME_COLOR = '#f5f3fa';
 
 const DEV_WORKER = `self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -39,7 +37,6 @@ export default function pwa(): Plugin {
     transformIndexHtml: () =>
       [
         { tag: 'link', attrs: { rel: 'manifest', href: '/manifest.webmanifest' } },
-        { tag: 'meta', attrs: { name: 'theme-color', content: THEME_COLOR } },
         { tag: 'link', attrs: { rel: 'icon', href: '/icons/icon.svg', type: 'image/svg+xml' } },
         { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/icons/maskable-192.png' } },
       ].map((tag) => ({ ...tag, injectTo: 'head' as const })),

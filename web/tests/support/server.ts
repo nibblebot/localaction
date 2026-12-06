@@ -52,6 +52,16 @@ export interface TestServer {
   stop(): Promise<void>;
 }
 
+/** Drains a pipe in the background, keeping its text for error reports. */
+function collect(stream: ReadableStream<Uint8Array>): { text(): string } {
+  let text = '';
+  void (async () => {
+    const decoder = new TextDecoder();
+    for await (const chunk of stream) text += decoder.decode(chunk, { stream: true });
+  })().catch(() => {});
+  return { text: () => text };
+}
+
 /** Reads stdout up to the first newline; the rest is drained in the background. */
 async function firstLine(stdout: ReadableStream<Uint8Array>, timeoutMs: number): Promise<string> {
   const reader = stdout.getReader();
@@ -82,9 +92,10 @@ export async function startServer(): Promise<TestServer> {
   const token = crypto.randomUUID();
   const proc = Bun.spawn(
     [bin, 'serve', '--addr', '127.0.0.1:0', '--db', join(dir, 'db.sqlite'), '--token', token],
-    { stdout: 'pipe', stderr: 'inherit' },
+    { stdout: 'pipe', stderr: 'pipe' },
   );
   running.add(proc);
+  const stderr = collect(proc.stderr);
 
   const stop = async (): Promise<void> => {
     if (running.delete(proc)) {
@@ -126,6 +137,6 @@ export async function startServer(): Promise<TestServer> {
     };
   } catch (error) {
     await stop();
-    throw error;
+    throw new Error(`${String(error)}\nserver stderr:\n${stderr.text()}`);
   }
 }

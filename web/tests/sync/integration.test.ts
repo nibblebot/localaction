@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { IDBFactory } from 'fake-indexeddb';
 import { SCHEMA_VERSION, type Command, type Snapshot } from '../../src/contract.ts';
-import type { SyncEngine } from '../../src/sync/index.ts';
+import type { FetchFn, SyncEngine } from '../../src/sync/index.ts';
 import { SyncStore } from '../../src/sync/idb.ts';
 import { serverBinary, startServer, type TestServer } from '../support/server.ts';
 import { closeEngines, makeEngine, storeContents, tablesOf, waitFor } from '../support/sync.ts';
@@ -40,6 +40,50 @@ async function converged(...engines: SyncEngine[]): Promise<void> {
     expect(e.current()).toEqual(tablesOf(snapshot));
     expect(storeContents(e)).toEqual(e.current());
   }
+}
+
+/**
+ * A fetch that shows the test server as one schema version ahead once `ahead` is set: snapshot, push responses,
+ * and the feed's hello report the next version, while requests reach the server unchanged. A real
+ * older client cannot stand in, because a batch must declare a version the server has.
+ */
+function serverAhead(): { fetch: FetchFn; ahead: boolean } {
+  const state = {
+    ahead: false,
+    fetch: async (url: string, init: RequestInit): Promise<Response> => {
+      const res = await fetch(url, init);
+      if (!state.ahead || !res.ok || !res.body) return res;
+      if (new URL(url).pathname.endsWith('/changes')) {
+        return new Response(res.body.pipeThrough(bumpHello()), res);
+      }
+      const body = (await res.json()) as { schema_version: number };
+      return Response.json({ ...body, schema_version: body.schema_version + 1 }, res);
+    },
+  };
+  return state;
+}
+
+/** Rewrites the feed's `hello` frame to report the next schema version. */
+function bumpHello(): TransformStream<Uint8Array, Uint8Array> {
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffer = '';
+  return new TransformStream({
+    transform(chunk, controller) {
+      buffer += decoder.decode(chunk, { stream: true });
+      for (let end = buffer.indexOf('\n\n'); end !== -1; end = buffer.indexOf('\n\n')) {
+        let frame = buffer.slice(0, end + 2);
+        buffer = buffer.slice(end + 2);
+        if (frame.startsWith('event: hello\n')) {
+          frame = frame.replace(
+            /"schema_version":(\d+)/,
+            (_, v: string) => `"schema_version":${Number(v) + 1}`,
+          );
+        }
+        controller.enqueue(encoder.encode(frame));
+      }
+    },
+  });
 }
 
 async function storedOutbox(indexedDB: IDBFactory, dbName: string): Promise<number[]> {
@@ -191,30 +235,33 @@ test('a hard reject goes to the rejected list; later commands still apply; retry
 test('schema bump, server newer: outbox flushed, cache discarded, reload hook, re-snapshot', async () => {
   const indexedDB = new IDBFactory();
   const dbName = 'older-build';
+  const upgraded = serverAhead();
   const reloads: number[] = [];
   let snapshotAtReload: Promise<Snapshot> | undefined;
   const e = engine({
     indexedDB,
     dbName,
-    online: false,
-    schemaVersion: SCHEMA_VERSION - 1,
+    fetch: upgraded.fetch,
     onReloadRequired: (version) => {
       reloads.push(version);
       snapshotAtReload = server.snapshot();
     },
   });
-  await e.ready;
+  await live(e);
+  e.setOnline(false);
   await e.enqueue(putTask('queued-before-upgrade'));
+  upgraded.ahead = true;
   e.setOnline(true);
   await converged(e);
   expect(e.status.phase).toBe('live');
-  expect(reloads).toEqual([SCHEMA_VERSION]);
+  expect(reloads).toEqual([SCHEMA_VERSION + 1]);
   // The outbox reached the server before the reload hook ran.
   expect((await snapshotAtReload)?.tables.items.map((i) => i.id)).toEqual([
     'queued-before-upgrade',
   ]);
+  // The cache was rebuilt from the newer server's snapshot.
   const store = await SyncStore.open(indexedDB, dbName);
-  expect((await store.loadCache())?.meta.schema_version).toBe(SCHEMA_VERSION);
+  expect((await store.loadCache())?.meta.schema_version).toBe(SCHEMA_VERSION + 1);
   store.close();
 });
 

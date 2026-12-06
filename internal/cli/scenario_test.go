@@ -1,0 +1,769 @@
+package cli
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nibblebot/localaction/internal/contract"
+)
+
+// scenario drives one server through the CLI binary and records which contract actions each
+// invocation exercises.
+type scenario struct {
+	t    *testing.T
+	srv  *testServer
+	used map[string][][]string
+}
+
+// run runs the binary against the scenario's server; tag lists the contract action ids the
+// invocation exercises, comma-separated.
+func (sc *scenario) run(tag, stdin string, args ...string) res {
+	sc.t.Helper()
+	if tag != "" {
+		for _, id := range strings.Split(tag, ",") {
+			sc.used[id] = append(sc.used[id], args)
+		}
+	}
+	return cliIn(sc.t, sc.srv.home, stdin, sc.srv.env(), args...)
+}
+
+// writeIn runs a write verb with --json and requires success: exit 0, "ok": true, nothing on stderr.
+func (sc *scenario) writeIn(tag, stdin string, args ...string) []result {
+	sc.t.Helper()
+	r := sc.run(tag, stdin, append(args, "--json")...)
+	if r.code != 0 || r.stderr != "" {
+		sc.t.Fatalf("want exit 0 and no stderr\n%s", r)
+	}
+	var doc writeDoc
+	decodeStrict(sc.t, r, r.stdout, &doc)
+	if doc.OK == nil || !*doc.OK || doc.Results == nil {
+		sc.t.Fatalf("want ok true with results\n%s", r)
+	}
+	for _, res := range doc.Results {
+		if res.ID == "" || res.Seq <= 0 || res.Conflicts == nil || len(res.Conflicts) != 0 {
+			sc.t.Fatalf("result %+v\n%s", res, r)
+		}
+	}
+	return doc.Results
+}
+
+func (sc *scenario) write(tag string, args ...string) []result {
+	sc.t.Helper()
+	return sc.writeIn(tag, "", args...)
+}
+
+// one is write for an invocation that sends one command and writes its row.
+func (sc *scenario) one(tag string, args ...string) result {
+	sc.t.Helper()
+	return sc.oneIn(tag, "", args...)
+}
+
+func (sc *scenario) oneIn(tag, stdin string, args ...string) result {
+	sc.t.Helper()
+	rs := sc.writeIn(tag, stdin, args...)
+	if len(rs) != 1 || rs[0].Row == nil || rs[0].Duplicate || sv(rs[0].Row["id"]) != rs[0].ID {
+		sc.t.Fatalf("want one fresh result with its row: %+v (%v)", rs, args)
+	}
+	return rs[0]
+}
+
+// read runs a read verb with --json and decodes stdout into v.
+func (sc *scenario) read(tag string, v any, args ...string) {
+	sc.t.Helper()
+	r := sc.run(tag, "", append(args, "--json")...)
+	if r.code != 0 || r.stderr != "" {
+		sc.t.Fatalf("want exit 0 and no stderr\n%s", r)
+	}
+	decodeStrict(sc.t, r, r.stdout, v)
+}
+
+// fail runs with --json and requires the exit code and the error code on stderr.
+func (sc *scenario) fail(tag string, exit int, code string, args ...string) res {
+	sc.t.Helper()
+	r := sc.run(tag, "", append(args, "--json")...)
+	if r.code != exit {
+		sc.t.Fatalf("want exit %d\n%s", exit, r)
+	}
+	if got := errorCode(sc.t, r); got != code {
+		sc.t.Fatalf("want error code %q, got %q\n%s", code, got, r)
+	}
+	return r
+}
+
+type shown struct {
+	Table    string `json:"table"`
+	Row      M      `json:"row"`
+	Children []M    `json:"children"`
+	Contents []M    `json:"contents"`
+	Assigned []M    `json:"assigned"`
+}
+
+func (sc *scenario) show(tag, id string) shown {
+	sc.t.Helper()
+	var out shown
+	sc.read(tag, &out, "show", id)
+	return out
+}
+
+func labels(rows []M) []string {
+	out := []string{}
+	for _, r := range rows {
+		if t, ok := r["title"].(string); ok {
+			out = append(out, t)
+		} else {
+			out = append(out, sv(r["name"]))
+		}
+	}
+	return out
+}
+
+// kids lists the titles of an item's children or an area's root items, in order.
+func (sc *scenario) kids(id string) []string {
+	sc.t.Helper()
+	out := sc.show("", id)
+	return labels(append(out.Children, out.Contents...))
+}
+
+func (sc *scenario) wantKids(id string, want ...string) {
+	sc.t.Helper()
+	if got := sc.kids(id); !slices.Equal(got, want) {
+		sc.t.Fatalf("children of %s: %q, want %q", id, got, want)
+	}
+}
+
+func wantRow(t *testing.T, r result, col string, want any) {
+	t.Helper()
+	if got := r.Row[col]; got != want {
+		t.Fatalf("%s = %#v, want %#v (row %v)", col, got, want, r.Row)
+	}
+}
+
+// count runs a COUNT query and returns the number.
+func (sc *scenario) count(sql string, args ...string) int64 {
+	sc.t.Helper()
+	var q struct {
+		Columns []string        `json:"columns"`
+		Rows    [][]json.Number `json:"rows"`
+	}
+	sc.read("", &q, append([]string{"query", sql}, args...)...)
+	n, err := q.Rows[0][0].Int64()
+	if err != nil {
+		sc.t.Fatal(err)
+	}
+	return n
+}
+
+// TestCLIScenario drives a real server through the CLI binary: every write verb and flag, the
+// reads, idempotent retries, and every exit code, checking JSON output throughout.
+func TestCLIScenario(t *testing.T) {
+	srv := startServer(t)
+	sc := &scenario{t: t, srv: srv, used: map[string][][]string{}}
+
+	// Areas, a person, a project, and nested tasks.
+	home := sc.one("area.create", "add", "area", "Home", "--color", "blue")
+	wantRow(t, home, "name", "Home")
+	wantRow(t, home, "color", "blue")
+	wantRow(t, home, "deleted_at", nil)
+	work := sc.oneIn("area.create", "Desk things\n", "add", "area", "Work", "--body", "-")
+	wantRow(t, work, "body", "Desk things\n")
+	ann := sc.one("person.create", "add", "person", "Ann")
+	wantRow(t, ann, "name", "Ann")
+	reno := sc.one("project.create", "add", "project", "Renovate", "--area", home.ID[:8], "--date", "2026-12-24",
+		"--assignee", ann.ID, "--body", "big job")
+	for col, want := range map[string]any{"kind": "project", "area_id": home.ID, "parent_id": nil,
+		"date": "2026-12-24", "assignee_id": ann.ID, "body": "big job", "status": "open"} {
+		wantRow(t, reno, col, want)
+	}
+	sand := sc.one("child.add", "add", "task", "Sand floor", "--parent", reno.ID)
+	wantRow(t, sand, "parent_id", reno.ID)
+	wantRow(t, sand, "area_id", nil)
+	wantRow(t, sand, "kind", "task")
+	paint := sc.one("child.add", "add", "task", "Paint", "--parent", reno.ID)
+	trim := sc.one("child.add", "add", "task", "Trim", "--parent", reno.ID)
+	edges := sc.one("child.add", "add", "task", "Edges", "--parent", sand.ID)
+	wantRow(t, edges, "parent_id", sand.ID)
+	prep := sc.one("child.add,task.create", "add", "task", "Prep", "--before", sand.ID)
+	wantRow(t, prep, "parent_id", reno.ID)
+	sc.wantKids(reno.ID, "Prep", "Sand floor", "Paint", "Trim")
+	sc.one("task.create", "add", "task", "Finish", "--parent", reno.ID, "--after", trim.ID)
+	sc.wantKids(reno.ID, "Prep", "Sand floor", "Paint", "Trim", "Finish")
+	call := sc.one("task.create", "add", "task", "Call the plumber")
+	wantRow(t, call, "parent_id", nil)
+	wantRow(t, call, "area_id", nil)
+	someday := sc.oneIn("task.create", "line one\nline two\n", "add", "task", "Someday", "--status", "backlog", "--body", "-")
+	wantRow(t, someday, "status", "backlog")
+	wantRow(t, someday, "body", "line one\nline two\n")
+	desk := sc.one("task.create", "add", "task", "Desk", "--area", work.ID, "--date", "today", "--assignee", ann.ID[:6])
+	wantRow(t, desk, "area_id", work.ID)
+	wantRow(t, desk, "date", today(0))
+	wantRow(t, desk, "assignee_id", ann.ID)
+	wantRow(t, sc.one("date.set", "set", desk.ID, "--date", "2026-01-15"), "date", "2026-01-15")
+	big := sc.one("project.create", "add", "project", "Garden", "--status", "backlog")
+	wantRow(t, big, "status", "backlog")
+	wantRow(t, big, "area_id", nil)
+
+	// Assign, date, rename, notes, colour.
+	wantRow(t, sc.one("assignee.set", "set", paint.ID, "--assignee", ann.ID[:6]), "assignee_id", ann.ID)
+	wantRow(t, sc.one("assignee.clear", "set", paint.ID, "--unassign"), "assignee_id", nil)
+	wantRow(t, sc.one("date.set", "set", paint.ID, "--date", "tomorrow"), "date", today(1))
+	wantRow(t, sc.one("date.set", "set", paint.ID, "--date", "+3"), "date", today(3))
+	wantRow(t, sc.one("date.set", "set", paint.ID, "--date", "2027-01-31"), "date", "2027-01-31")
+	wantRow(t, sc.one("date.clear", "set", paint.ID, "--no-date"), "date", nil)
+	wantRow(t, sc.one("rename", "set", paint.ID, "--title", "Paint walls"), "title", "Paint walls")
+	wantRow(t, sc.one("rename", "set", home.ID, "--name", "House"), "name", "House")
+	wantRow(t, sc.one("rename", "set", ann.ID, "--title", "Ann B"), "name", "Ann B")
+	wantRow(t, sc.oneIn("note.edit", "Two coats\nthen trim", "set", paint.ID, "--body", "-"), "body", "Two coats\nthen trim")
+	wantRow(t, sc.one("note.edit", "set", home.ID, "--body", "Main house"), "body", "Main house")
+	wantRow(t, sc.one("color.set", "set", home.ID, "--color", "green"), "color", "green")
+	wantRow(t, sc.one("color.set", "set", home.ID, "--no-color"), "color", nil)
+	multi := sc.one("", "set", paint.ID, "--title", "Paint", "--date", "2027-02-01", "--assignee", ann.ID)
+	for col, want := range map[string]any{"title": "Paint", "date": "2027-02-01", "assignee_id": ann.ID} {
+		wantRow(t, multi, col, want)
+	}
+
+	// Reorder among siblings.
+	sc.wantKids(reno.ID, "Prep", "Sand floor", "Paint", "Trim", "Finish")
+	sc.one("reorder", "mv", trim.ID, "--up")
+	sc.wantKids(reno.ID, "Prep", "Sand floor", "Trim", "Paint", "Finish")
+	sc.one("reorder", "mv", trim.ID, "--down")
+	sc.wantKids(reno.ID, "Prep", "Sand floor", "Paint", "Trim", "Finish")
+	sc.one("reorder", "mv", trim.ID, "--first")
+	sc.wantKids(reno.ID, "Trim", "Prep", "Sand floor", "Paint", "Finish")
+	sc.one("reorder", "mv", trim.ID, "--last")
+	sc.wantKids(reno.ID, "Prep", "Sand floor", "Paint", "Finish", "Trim")
+	sc.one("reorder", "mv", trim.ID, "--before", sand.ID)
+	sc.wantKids(reno.ID, "Prep", "Trim", "Sand floor", "Paint", "Finish")
+	sc.one("reorder", "mv", trim.ID, "--after", paint.ID[:7])
+	sc.wantKids(reno.ID, "Prep", "Sand floor", "Paint", "Trim", "Finish")
+	if rs := sc.write("reorder", "mv", prep.ID, "--up"); len(rs) != 0 {
+		t.Fatalf("--up on the first sibling sends nothing: %+v", rs)
+	}
+	var areas []M
+	sc.read("", &areas, "ls", "areas")
+	if got := labels(areas); !slices.Equal(got, []string{"House", "Work"}) {
+		t.Fatalf("areas %q", got)
+	}
+	sc.one("reorder", "mv", work.ID, "--first")
+	sc.read("", &areas, "ls", "areas")
+	if got := labels(areas); !slices.Equal(got, []string{"Work", "House"}) {
+		t.Fatalf("areas after mv --first %q", got)
+	}
+	sc.one("reorder", "mv", work.ID, "--after", home.ID)
+
+	// Indent and outdent.
+	wantRow(t, sc.one("indent", "mv", paint.ID, "--indent"), "parent_id", sand.ID)
+	sc.wantKids(sand.ID, "Edges", "Paint")
+	sc.wantKids(reno.ID, "Prep", "Sand floor", "Trim", "Finish")
+	outdented := sc.one("outdent", "mv", paint.ID, "--outdent")
+	wantRow(t, outdented, "parent_id", reno.ID)
+	wantRow(t, outdented, "area_id", nil)
+	sc.wantKids(reno.ID, "Prep", "Sand floor", "Paint", "Trim", "Finish")
+	sc.fail("", exitUsage, "usage", "mv", prep.ID, "--indent")
+	sc.fail("", exitUsage, "usage", "mv", reno.ID, "--outdent")
+
+	// Move to another area, to the Inbox, and under another task.
+	moved := sc.one("area.move", "mv", call.ID, "--area", work.ID)
+	wantRow(t, moved, "area_id", work.ID)
+	wantRow(t, moved, "parent_id", nil)
+	sc.wantKids(work.ID, "Desk", "Call the plumber")
+	wantRow(t, sc.one("area.move", "mv", call.ID, "--inbox"), "area_id", nil)
+	wantRow(t, sc.one("area.move", "mv", reno.ID, "--area", work.ID, "--first"), "area_id", work.ID)
+	sc.wantKids(work.ID, "Renovate", "Desk")
+	sc.one("area.move", "mv", reno.ID, "--area", home.ID)
+	under := sc.one("move.under", "mv", call.ID, "--parent", trim.ID)
+	wantRow(t, under, "parent_id", trim.ID)
+	wantRow(t, under, "area_id", nil)
+	sc.wantKids(trim.ID, "Call the plumber")
+	if rs := sc.write("move.under", "mv", call.ID, "--parent", trim.ID); len(rs) != 0 {
+		t.Fatalf("a move to the current placement sends nothing: %+v", rs)
+	}
+
+	// Convert task ⇄ project.
+	solo := sc.one("task.create", "add", "task", "Solo")
+	wantRow(t, sc.one("convert.to_project", "set", solo.ID, "--kind", "project"), "kind", "project")
+	wantRow(t, sc.one("convert.to_task", "set", solo.ID, "--kind", "task"), "kind", "task")
+
+	// Complete, reopen, backlog.
+	rs := sc.write("complete", "done", trim.ID, edges.ID)
+	if len(rs) != 2 || rs[0].ID != trim.ID || rs[1].ID != edges.ID {
+		t.Fatalf("done of two ids: %+v", rs)
+	}
+	for _, r := range rs {
+		wantRow(t, r, "status", "done")
+		if r.Row["completed_at"] == nil {
+			t.Fatalf("done without completed_at: %v", r.Row)
+		}
+	}
+	reopened := sc.one("reopen", "reopen", trim.ID)
+	wantRow(t, reopened, "status", "open")
+	wantRow(t, reopened, "completed_at", nil)
+	wantRow(t, sc.one("backlog.send", "set", edges.ID, "--status", "backlog"), "status", "backlog")
+	wantRow(t, sc.one("backlog.restore", "set", edges.ID, "--status", "open"), "status", "open")
+	wantRow(t, sc.one("backlog.restore", "set", big.ID, "--status", "open"), "status", "open")
+
+	// Reads: the default tree, typed lists, show.
+	sc.one("complete", "done", finishID(sc, reno.ID))
+	tree := sc.run("", "", "ls")
+	if tree.code != 0 {
+		t.Fatal(tree)
+	}
+	wantLines := []string{"Inbox", "House  " + home.ID[:8], "  " + reno.ID[:8] + " [ ] Renovate  (project)  2026-12-24  @Ann B",
+		"    " + sand.ID[:8] + " [ ] Sand floor", "      " + edges.ID[:8] + " [ ] Edges",
+		"    " + trim.ID[:8] + " [ ] Trim", "      " + call.ID[:8] + " [ ] Call the plumber"}
+	for _, l := range wantLines {
+		if !slices.Contains(strings.Split(tree.stdout, "\n"), l) {
+			t.Fatalf("ls lacks line %q\n%s", l, tree.stdout)
+		}
+	}
+	if strings.Contains(tree.stdout, "Finish") || strings.Contains(tree.stdout, "Someday") {
+		t.Fatalf("ls lists done or backlog items by default\n%s", tree.stdout)
+	}
+	var items []M
+	sc.read("", &items, "ls")
+	if got := labels(items); !slices.Equal(got[:3], []string{"Garden", "Solo", "Renovate"}) || slices.Contains(got, "Finish") {
+		t.Fatalf("ls --json order %q", got)
+	}
+	sc.read("", &items, "ls", "tasks", "--status", "done")
+	if got := labels(items); !slices.Equal(got, []string{"Finish"}) {
+		t.Fatalf("ls tasks --status done: %q", got)
+	}
+	sc.read("", &items, "ls", "projects", "--all")
+	if got := labels(items); !slices.Equal(got, []string{"Garden", "Renovate"}) {
+		t.Fatalf("ls projects --all: %q", got)
+	}
+	sc.read("", &items, "ls", "--all", "--inbox")
+	if got := labels(items); !slices.Equal(got, []string{"Someday", "Garden", "Solo"}) {
+		t.Fatalf("ls --all --inbox: %q", got)
+	}
+	sc.read("", &items, "ls", "--assignee", ann.ID)
+	if got := labels(items); !slices.Equal(got, []string{"Renovate", "Paint", "Desk"}) {
+		t.Fatalf("ls --assignee: %q", got)
+	}
+	sc.read("", &items, "ls", "--date-from", "2026-12-24", "--date-to", "+99999")
+	if got := labels(items); !slices.Equal(got, []string{"Renovate", "Paint"}) {
+		t.Fatalf("ls --date-from --date-to: %q", got)
+	}
+	sc.read("", &items, "ls", "--parent", sand.ID)
+	if got := labels(items); !slices.Equal(got, []string{"Edges"}) {
+		t.Fatalf("ls --parent: %q", got)
+	}
+	var people, views []M
+	sc.read("", &people, "ls", "people")
+	sc.read("", &views, "ls", "views")
+	if !slices.Equal(labels(people), []string{"Ann B"}) || len(views) != 5 {
+		t.Fatalf("ls people %v, ls views %d rows", labels(people), len(views))
+	}
+	shownReno := sc.show("open", reno.ID[:6])
+	if shownReno.Table != "items" || sv(shownReno.Row["id"]) != reno.ID || len(shownReno.Children) != 5 {
+		t.Fatalf("show project: %+v", shownReno)
+	}
+	if shownHome := sc.show("open", home.ID); shownHome.Table != "areas" || !slices.Equal(labels(shownHome.Contents), []string{"Renovate"}) {
+		t.Fatalf("show area: %+v", shownHome)
+	}
+	if shownAnn := sc.show("open", ann.ID); shownAnn.Table != "people" || !slices.Equal(labels(shownAnn.Assigned), []string{"Renovate", "Paint", "Desk"}) {
+		t.Fatalf("show person: %+v", shownAnn)
+	}
+	if human := sc.run("open", "", "show", sand.ID); human.code != 0 || !strings.Contains(human.stdout, "title: Sand floor\n") ||
+		!strings.Contains(human.stdout, "children:\n  "+edges.ID[:8]+" [ ] Edges\n") {
+		t.Fatalf("show human output\n%s", human)
+	}
+
+	// Delete and restore, including an area with everything in it.
+	wantRow(t, sc.one("delete", "rm", trim.ID), "status", "open")
+	sc.read("", &items, "ls", "--all")
+	if got := labels(items); slices.Contains(got, "Trim") || slices.Contains(got, "Call the plumber") {
+		t.Fatalf("deleted task and its child still listed: %q", got)
+	}
+	if again := sc.write("delete", "rm", trim.ID); len(again) != 1 || again[0].Row != nil {
+		t.Fatalf("rm of a deleted row is a no-op with row null: %+v", again)
+	}
+	wantRow(t, sc.one("restore", "restore", trim.ID), "deleted_at", nil)
+	wantRow(t, sc.one("delete", "rm", work.ID), "name", "Work")
+	sc.read("", &items, "ls")
+	if slices.Contains(labels(items), "Desk") {
+		t.Fatal("items of a deleted area still listed")
+	}
+	var trash []struct {
+		Table string `json:"table"`
+		ID    string `json:"id"`
+		Row   M      `json:"row"`
+	}
+	sc.read("", &trash, "ls", "trash")
+	if len(trash) != 1 || trash[0].Table != "areas" || trash[0].ID != work.ID {
+		t.Fatalf("ls trash: %+v", trash)
+	}
+	wantRow(t, sc.one("restore", "restore", work.ID[:6]), "deleted_at", nil)
+	sc.read("", &items, "ls")
+	if !slices.Contains(labels(items), "Desk") {
+		t.Fatal("restoring the area did not bring back its items")
+	}
+	if rs := sc.write("restore", "restore", work.ID); len(rs) != 1 || rs[0].Row != nil {
+		t.Fatalf("restore of a live row is a no-op: %+v", rs)
+	}
+
+	// Idempotent retries apply once.
+	first := sc.one("task.create", "add", "task", "Keyed", "--idempotency-key", "retry-1")
+	again := sc.write("task.create", "add", "task", "Keyed", "--idempotency-key", "retry-1")
+	if len(again) != 1 || !again[0].Duplicate || again[0].ID != first.ID || again[0].Seq != first.Seq || sv(again[0].Row["title"]) != "Keyed" {
+		t.Fatalf("keyed retry: %+v, first %+v", again, first)
+	}
+	if n := sc.count("SELECT count(*) FROM items WHERE title = ?", "Keyed"); n != 1 {
+		t.Fatalf("keyed add applied %d times", n)
+	}
+	sc.one("reorder", "mv", prep.ID, "--last", "--idempotency-key", "retry-2")
+	sc.wantKids(reno.ID, "Sand floor", "Paint", "Trim", "Finish", "Prep")
+	sc.one("reorder", "mv", sand.ID, "--last")
+	reMv := sc.write("reorder", "mv", prep.ID, "--last", "--idempotency-key", "retry-2")
+	if len(reMv) != 1 || !reMv[0].Duplicate {
+		t.Fatalf("keyed mv retry: %+v", reMv)
+	}
+	sc.wantKids(reno.ID, "Paint", "Trim", "Finish", "Prep", "Sand floor")
+	if n := sc.count("SELECT count(*) FROM changes WHERE client_id = ?", `"cli:key:retry-2"`); n != 1 {
+		t.Fatalf("keyed mv logged %d changes", n)
+	}
+	multiKey := sc.write("complete", "done", trim.ID, prep.ID, "--idempotency-key", "retry-3")
+	reMulti := sc.write("complete", "done", trim.ID, prep.ID, "--idempotency-key", "retry-3")
+	if len(reMulti) != 2 || !reMulti[0].Duplicate || !reMulti[1].Duplicate || reMulti[1].Seq != multiKey[1].Seq {
+		t.Fatalf("keyed done retry: %+v", reMulti)
+	}
+	sc.fail("", exitReject, "seq_reused", "add", "task", "Other", "--idempotency-key", "retry-1")
+	sc.fail("", exitReject, "seq_reused", "done", trim.ID, "--idempotency-key", "retry-3")
+	sc.write("reopen", "reopen", trim.ID, prep.ID)
+
+	// Conflicts: applied, but a rule changed the outcome (exit 5).
+	sc.one("delete", "rm", sand.ID)
+	r := sc.fail("child.add", exitConflict, "placement_trashed", "add", "task", "Orphan", "--parent", sand.ID)
+	var doc writeDoc
+	decodeStrict(t, r, r.stdout, &doc)
+	if *doc.OK || len(doc.Results) != 1 || doc.Results[0].Row["parent_id"] != nil ||
+		len(doc.Results[0].Conflicts) != 1 || doc.Results[0].Conflicts[0]["rule"] != "placement_trashed" {
+		t.Fatalf("placement_trashed output: %+v", doc)
+	}
+	orphanConflict := sv(doc.Results[0].Conflicts[0]["id"])
+	sc.fail("convert.to_project", exitConflict, "convert_not_root", "set", paint.ID, "--kind", "project")
+	sc.fail("move.under", exitConflict, "project_not_nestable", "mv", reno.ID, "--parent", trim.ID)
+	sc.fail("move.under", exitConflict, "move_cycle", "mv", trim.ID, "--parent", call.ID)
+	sc.fail("rename", exitConflict, "edit_in_trash", "set", edges.ID, "--title", "Edges and corners")
+	human := sc.run("", "", "set", paint.ID, "--kind", "project")
+	if human.code != exitConflict || !strings.Contains(human.stdout, " convert_not_root: ") ||
+		human.stderr != "localaction: applied, but a conflict rule changed the outcome: convert_not_root\n" {
+		t.Fatalf("human conflict output\n%s", human)
+	}
+	var conflicts []M
+	sc.read("", &conflicts, "conflict", "ls")
+	rules := []string{}
+	for _, c := range conflicts {
+		rules = append(rules, sv(c["rule"]))
+	}
+	if !slices.Equal(rules, []string{"placement_trashed", "convert_not_root", "project_not_nestable", "move_cycle",
+		"edit_in_trash", "convert_not_root"}) {
+		t.Fatalf("conflict ls rules %q", rules)
+	}
+	sc.one("", "rm", orphanConflict)
+	sc.read("", &conflicts, "conflict", "ls")
+	var all []M
+	sc.read("", &all, "conflict", "ls", "--all")
+	if len(conflicts) != 5 || len(all) != 6 {
+		t.Fatalf("dismissed conflict: %d listed, %d with --all", len(conflicts), len(all))
+	}
+	sc.one("restore", "restore", sand.ID)
+
+	// Hard rejects (exit 4), not found (exit 3), usage errors (exit 2).
+	sc.fail("color.set", exitReject, "bad_value", "set", home.ID, "--color", "chartreuse")
+	sc.fail("date.set", exitReject, "bad_value", "set", paint.ID, "--date", "2026-02-30")
+	sc.fail("", exitReject, "bad_value", "set", paint.ID, "--status", "someday")
+	sc.fail("", exitNotFound, "not_found", "show", "no-such-row")
+	sc.fail("", exitNotFound, "not_found", "done", "abc")
+	sc.fail("", exitNotFound, "not_found", "add", "task", "X", "--parent", "nothing-here")
+	srv.push(t, M{"client_seq": 1, "op": "put", "table": "people", "id": "dupe-prefix-1", "values": M{"name": "One"}},
+		M{"client_seq": 2, "op": "put", "table": "people", "id": "dupe-prefix-2", "values": M{"name": "Two"}})
+	sc.fail("", exitNotFound, "ambiguous_id", "show", "dupe-prefix")
+	if exact := sc.show("", "dupe-prefix-2"); exact.Row["name"] != "Two" {
+		t.Fatalf("exact id: %+v", exact)
+	}
+	for _, args := range [][]string{
+		{"ls", "--bogus"}, {"add", "task"}, {"add", "widget", "x"}, {"set", paint.ID},
+		{"set", home.ID, "--date", "today"}, {"set", paint.ID, "--date", "next week"},
+		{"set", paint.ID, "--date", "today", "--no-date"}, {"mv", paint.ID, "--indent", "--outdent"},
+		{"mv", paint.ID}, {"mv", home.ID, "--inbox"}, {"mv", paint.ID, "--area", home.ID, "--up"},
+		{"add", "project", "P", "--parent", reno.ID}, {"ls", "people", "--status", "done"},
+		{"ls", "--status", "finished"}, {"show"}, {"log", "--limit", "0"}, {"query"},
+		{"show", "--idempotency-key", "k", reno.ID}, {"bogus-verb"},
+	} {
+		sc.fail("", exitUsage, "usage", args...)
+	}
+	if r := sc.run("", "", "ls", "--bogus"); r.code != exitUsage || r.stderr != "localaction: unknown flag --bogus\n" || r.stdout != "" {
+		t.Fatalf("human usage error\n%s", r)
+	}
+
+	// Auth and reachability.
+	r = cliIn(t, srv.home, "", []string{"LOCALACTION_SERVER=" + srv.base}, "ls", "--json", "--token", "wrong")
+	if r.code != exitUnauthorized || errorCode(t, r) != "unauthorized" {
+		t.Fatalf("wrong token\n%s", r)
+	}
+	r = cliIn(t, srv.home, "", nil, "--server", closedPortURL(t), "--token", srv.token, "ls", "--json")
+	if r.code != exitUnavailable || errorCode(t, r) != "unavailable" {
+		t.Fatalf("unreachable server\n%s", r)
+	}
+	r = cliIn(t, srv.home, "", nil, "--server", closedPortURL(t), "rm", reno.ID)
+	if r.code != exitUnavailable || !strings.HasPrefix(r.stderr, "localaction: server unreachable at ") {
+		t.Fatalf("unreachable server, human\n%s", r)
+	}
+	// Flags anywhere, the env-free --server/--token pair, and the default token file.
+	r = cliIn(t, srv.home, "", nil, "--json", "ls", "--server", srv.base, "areas", "--token", srv.token)
+	if r.code != 0 || !strings.HasPrefix(r.stdout, "[{") {
+		t.Fatalf("flags around the verb\n%s", r)
+	}
+	tokenFile := filepath.Join(srv.home, "xdg", "localaction", "token")
+	if err := os.MkdirAll(filepath.Dir(tokenFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tokenFile, []byte(srv.token+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r = cliIn(t, srv.home, "", []string{"LOCALACTION_SERVER=" + srv.base}, "ls", "people", "--json")
+	if r.code != 0 || !strings.Contains(r.stdout, `"Ann B"`) {
+		t.Fatalf("default token file\n%s", r)
+	}
+
+	// The change log: pages, human lines, and the live feed.
+	var page struct {
+		Changes []json.RawMessage `json:"changes"`
+		Cursor  int64             `json:"cursor"`
+		More    bool              `json:"more"`
+	}
+	sc.read("", &page, "log", "--limit", "2")
+	if len(page.Changes) != 2 || !page.More || page.Cursor != 2 {
+		t.Fatalf("log page: %d changes, cursor %d, more %v", len(page.Changes), page.Cursor, page.More)
+	}
+	var firstChange struct {
+		Seq     int64 `json:"seq"`
+		Command M     `json:"command"`
+	}
+	json.Unmarshal(page.Changes[0], &firstChange)
+	if firstChange.Seq != 1 || firstChange.Command["id"] != home.ID {
+		t.Fatalf("first change %+v", firstChange)
+	}
+	sc.read("", &page, "log", "--after", "1000000")
+	if len(page.Changes) != 0 || page.More || page.Cursor != 1000000 {
+		t.Fatalf("log past the end: %+v", page)
+	}
+	if lines := sc.run("", "", "log", "--after", "0", "--limit", "1"); lines.code != 0 ||
+		!strings.HasPrefix(lines.stdout, "1 ") || !strings.Contains(lines.stdout, " put areas "+home.ID) ||
+		!strings.Contains(lines.stdout, "more: localaction log --after 1\n") {
+		t.Fatalf("log human output\n%s", lines)
+	}
+	followLog(t, sc)
+
+	// query, schema, help.
+	var q struct {
+		Columns []string `json:"columns"`
+		Rows    [][]any  `json:"rows"`
+	}
+	r = sc.run("", "SELECT title FROM items WHERE id = ?", "query", "-", reno.ID, "--json")
+	if r.code != 0 || json.Unmarshal([]byte(r.stdout), &q) != nil || len(q.Rows) != 1 || q.Rows[0][0] != "Renovate" {
+		t.Fatalf("query -\n%s", r)
+	}
+	if r := sc.run("", "", "query", "SELECT ? AS a, ? AS b, ? AS c", "7", `"7"`, "null"); r.code != 0 || r.stdout != "a\tb\tc\n7\t7\tNULL\n" {
+		t.Fatalf("query human output\n%s", r)
+	}
+	sc.fail("", exitReject, "query_error", "query", "SELECT nope FROM nowhere")
+	var schema struct {
+		SchemaVersion int `json:"schema_version"`
+		Tables        []struct {
+			Name    string `json:"name"`
+			Columns []M    `json:"columns"`
+		} `json:"tables"`
+		Enums map[string][]string `json:"enums"`
+	}
+	sc.read("", &schema, "schema")
+	if schema.SchemaVersion != contract.SchemaVersion() || len(schema.Tables) == 0 || !slices.Equal(schema.Enums["kind"], []string{"project", "task"}) {
+		t.Fatalf("schema: %+v", schema)
+	}
+	for _, args := range [][]string{{"help"}, {"help", "mv"}, {"mv", "--help"}, {"add", "task", "-h"}, {"--help"}} {
+		r := sc.run("", "", args...)
+		if r.code != 0 || !strings.Contains(r.stdout, "$ localaction ") || r.stderr != "" {
+			t.Fatalf("help\n%s", r)
+		}
+	}
+
+	t.Run("every contract action has its CLI verb exercised", func(t *testing.T) {
+		for _, a := range contract.Get().Actions {
+			words, flags := parseActionCLI(a.CLI)
+			var matching [][]string
+			for _, inv := range sc.used[a.ID] {
+				if slices.Equal(inv[:min(len(words), len(inv))], words) {
+					matching = append(matching, inv)
+				}
+			}
+			if len(matching) == 0 {
+				t.Errorf("action %s (%q) was never run as `localaction %s`", a.ID, a.CLI, strings.Join(words, " "))
+				continue
+			}
+			for _, f := range flags {
+				if !slices.ContainsFunc(matching, func(inv []string) bool { return slices.Contains(inv, f) }) {
+					t.Errorf("action %s (%q): flag %s never exercised", a.ID, a.CLI, f)
+				}
+			}
+		}
+	})
+}
+
+// finishID returns the id of the project's child titled Finish.
+func finishID(sc *scenario, project string) string {
+	sc.t.Helper()
+	for _, c := range sc.show("", project).Children {
+		if c["title"] == "Finish" {
+			return sv(c["id"])
+		}
+	}
+	sc.t.Fatal("no Finish task")
+	return ""
+}
+
+// followLog runs `log --follow --json`, makes a write, reads it from the feed, and interrupts the
+// follower, which exits 0.
+func followLog(t *testing.T, sc *scenario) {
+	t.Helper()
+	var page struct {
+		Changes []json.RawMessage `json:"changes"`
+		Cursor  int64             `json:"cursor"`
+		More    bool              `json:"more"`
+	}
+	sc.read("", &page, "log", "--after", "0", "--limit", "1000")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, binary, "log", "--follow", "--json", "--after", jsonInt(page.Cursor-1))
+	cmd.Env = isolatedEnv(sc.srv.home, sc.srv.env()...)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	lines := bufio.NewScanner(stdout)
+	next := func() M {
+		t.Helper()
+		if !lines.Scan() {
+			t.Fatalf("follow ended early: %v", lines.Err())
+		}
+		var ch M
+		if err := json.Unmarshal(lines.Bytes(), &ch); err != nil {
+			t.Fatalf("follow line %q: %v", lines.Text(), err)
+		}
+		return ch
+	}
+	if ch := next(); ch["seq"] != float64(page.Cursor) {
+		t.Fatalf("follow backlog: %v, want seq %d", ch, page.Cursor)
+	}
+	added := sc.one("person.create", "add", "person", "Bo")
+	if ch := next(); ch["seq"] != float64(added.Seq) || ch["client_seq"] != float64(1) {
+		t.Fatalf("follow live: %v, want seq %d", ch, added.Seq)
+	}
+	cmd.Process.Signal(os.Interrupt)
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("follow after interrupt: %v", err)
+	}
+}
+
+func jsonInt(n int64) string {
+	data, _ := json.Marshal(n)
+	return string(data)
+}
+
+// parseActionCLI splits an action's `cli` text (contract.json) into its verb words and the flags
+// it names, e.g. "mv <id> --before|--after <id>" → [mv], [--before --after].
+func parseActionCLI(cli string) (words, flags []string) {
+	fields := strings.Fields(cli)
+	for len(fields) > 0 && !strings.HasPrefix(fields[0], "<") && !strings.HasPrefix(fields[0], "-") {
+		words, fields = append(words, fields[0]), fields[1:]
+	}
+	for _, f := range fields {
+		for _, part := range strings.FieldsFunc(f, func(r rune) bool { return r == '|' || r == '/' }) {
+			if strings.HasPrefix(part, "--") {
+				flags = append(flags, part)
+			}
+		}
+	}
+	return words, flags
+}
+
+// TestContractActionsHaveCLIVerbs checks every action in contract.json against the verb table: its
+// verb form exists and accepts every flag its `cli` text names, and its help documents them.
+func TestContractActionsHaveCLIVerbs(t *testing.T) {
+	if len(contract.Get().Actions) == 0 {
+		t.Fatal("contract.json lists no actions")
+	}
+	for _, a := range contract.Get().Actions {
+		words, flags := parseActionCLI(a.CLI)
+		if len(words) == 0 {
+			t.Errorf("action %s: no verb in %q", a.ID, a.CLI)
+			continue
+		}
+		cmd, rest := findCommand(words[0], words[1:])
+		if cmd == nil || len(rest) > 0 {
+			t.Errorf("action %s: no CLI verb %q", a.ID, strings.Join(words, " "))
+			continue
+		}
+		help := verbHelp(words[0])
+		for _, f := range flags {
+			if !slices.Contains(cmd.flags, f[2:]) {
+				t.Errorf("action %s: %s does not accept %s", a.ID, cmd.path, f)
+			}
+			if !strings.Contains(help, f) {
+				t.Errorf("action %s: help for %s does not document %s", a.ID, words[0], f)
+			}
+		}
+		if (a.Command == nil) == cmd.write {
+			t.Errorf("action %s: write verb %v, but the action's command is %v", a.ID, cmd.write, a.Command)
+		}
+	}
+}
+
+// TestHelpCoversEveryVerb requires help for every verb: each flag the verb takes, and an example
+// invocation with its output, JSON for client verbs.
+func TestHelpCoversEveryVerb(t *testing.T) {
+	for _, verb := range verbNames() {
+		e := helpFor(verb)
+		if e == nil {
+			t.Errorf("no help for %s", verb)
+			continue
+		}
+		help := verbHelp(verb)
+		if !strings.Contains(help, "$ localaction "+verb) {
+			t.Errorf("help %s has no example invocation", verb)
+		}
+		cmd := firstCommand(verb)
+		if cmd == nil {
+			continue
+		}
+		hasJSON := slices.ContainsFunc(e.examples, func(l string) bool {
+			return json.Valid([]byte(l)) && (strings.HasPrefix(l, "{") || strings.HasPrefix(l, "["))
+		})
+		if !hasJSON && verb != "help" {
+			t.Errorf("help %s shows no JSON output", verb)
+		}
+		for _, c := range commands() {
+			if strings.Fields(c.path)[0] != verb {
+				continue
+			}
+			for _, f := range c.flags {
+				if !strings.Contains(help, "--"+f) {
+					t.Errorf("help %s does not document --%s", verb, f)
+				}
+			}
+		}
+	}
+	if !strings.Contains(overviewHelp(), "Exit codes:") {
+		t.Error("overview help lacks the exit codes")
+	}
+}

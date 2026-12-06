@@ -159,6 +159,16 @@ Undo is one client-side mechanism: the inverse commands computed from the pre-ac
 undo stack, and undoing sends them as new commands. Delete is soft and always undoable, so nothing
 asks for confirmation.
 
+## UI (`web/src/ui/`)
+
+The Solid app reads only the engine's reactive tables. `app.ts` holds the app state: the hash route
+and the focused view it names, the one open dialog, the toast, and the single write path — every
+write (an action plan from the action layer, or view and conflict commands) is enqueued on the
+engine with its inverse pushed on the undo stack. Components evaluate the focused view with the view
+engine and render it with one outline renderer; the palette, the keyboard map (`shortcuts.ts`), and
+the row menu all list actions from the action layer's applicability checks, so the three paths never
+drift. What the user sees is described in [`ux.md`](./ux.md).
+
 ## PWA (`web/src/pwa/`, `web/vite-plugin-pwa.ts`)
 
 The build links the manifest (`web/public/manifest.webmanifest`) and icons into every page and

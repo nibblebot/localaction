@@ -53,6 +53,34 @@ try it on a throwaway database:
 bin/localaction serve --addr 127.0.0.1:0 --db /tmp/localaction-try/try.sqlite --token try
 ```
 
+## Using the app
+
+Every screen is one outline: the five seed views (Inbox, Today, This Week, Backlog, Trash), your own
+saved views, and any area, project, task, or person opened as the focused view. Titles edit in
+place, rows nest to any depth, and every action is reachable three ways — the command palette, a
+keyboard shortcut, and the row's actions menu (the touch path). Nothing asks for confirmation: every
+change shows a toast with **Undo**, and deleted rows wait in Trash.
+
+| Keys                | Does                                                   |
+| ------------------- | ------------------------------------------------------ |
+| `Mod+K`             | Command palette: actions, go to anything, add to Inbox |
+| `Q` / `N`           | Quick add to Inbox / new task in this view             |
+| `↑` / `↓`           | Move between rows                                      |
+| `Enter`             | Rename; `Enter` again starts the next row              |
+| `Tab` / `Shift+Tab` | Indent / outdent                                       |
+| `Alt+Shift+↑` / `↓` | Move up / down                                         |
+| `Space`             | Complete / reopen                                      |
+| `O` / `M`           | Open as the focused view / move to an area or item     |
+| `D` / `P` / `B`     | Date / assignee / backlog                              |
+| `Delete`            | Delete (to Trash)                                      |
+| `Mod+Z`             | Undo                                                   |
+| `?`                 | All shortcuts                                          |
+
+`Mod` is ⌘ on macOS and Ctrl elsewhere. Below 768px the navigation moves into a drawer and a bottom
+bar holds Menu, Search, and Quick add. The sync badge says whether changes are synced, pending, or
+offline, and holds any change the server rejected for retry or discard. The full tour:
+[docs/ux.md](docs/ux.md).
+
 ## CLI
 
 The same binary is an HTTP client of the server. It never prompts, accepts `--json` everywhere, and

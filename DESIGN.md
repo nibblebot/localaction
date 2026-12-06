@@ -71,9 +71,9 @@ layers that float above the page.
 or inputs. Depth is tonal. If a surface needs to stand out, step it up the ladder or give it a
 hairline, never a drop shadow.
 
-**The Float-Only Rule.** Only a layer that floats above the page — a dialog, menu, popover, the
-palette, the undo toast — casts the panel shadow, and only while it is shown. Nothing is dragged, so
-nothing lifts; a shadow on in-flow content is off-system.
+**The Float-Only Rule.** Only a layer that floats above the page — a dialog (the palette, a picker,
+a menu, a sheet) or the undo toast — casts the panel shadow, and only while it is shown. Nothing is
+dragged, so nothing lifts; a shadow on in-flow content is off-system.
 
 ## 5. Components
 
@@ -106,8 +106,9 @@ any depth; a project is always a root), and people, plus views and conflicts.
 - **Do** preserve the 2px accent `:focus-visible` outline everywhere; the keyboard is a first-class
   surface.
 - **Do** size in rem so the user's font-size and zoom settings rescale everything.
-- **Do** size icons with the four `--icon-*` tokens (button icons use `--icon-button-size` /
-  `--icon-button-control`); a new size outside the scale needs a new token, not a one-off px.
+- **Do** size icons with the `--icon-xs` / `--icon-sm` / `--icon-md` tokens (button icons use
+  `--icon-button-size` / `--icon-button-control`); a new size outside the scale needs a new token,
+  not a one-off px.
 
 ### Don't:
 

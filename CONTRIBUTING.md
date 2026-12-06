@@ -20,6 +20,16 @@ bin/localaction serve --addr 127.0.0.1:0 --db /tmp/localaction-dev/dev.sqlite --
 `serve` prints `listening <URL>` and `open <URL>#token=dev`; open the second. Use a throwaway `--db`
 while developing so experiments never touch your real data in `~/.local/share/localaction/`.
 
+To work on the UI with hot reload, keep that server running and start Vite against it from `web/`,
+using the port the server's `listening` line names and a free port of your choice for Vite:
+
+```sh
+cd web
+LOCALACTION_SERVER=http://127.0.0.1:<server port> bun run dev --port <free port> --strictPort
+```
+
+Vite proxies `/api` to the server; open `http://localhost:<vite port>/#token=dev`.
+
 The repo root holds the Go module; `web/` is a separate Bun package (SolidJS 2, Vite 8, TypeScript
 7). Run web tooling from `web/` (`bun run dev --port <free port> --strictPort`, `bun run test`, …);
 `make` targets install its dependencies for you.
@@ -47,7 +57,7 @@ Run these in order before opening a PR (see AGENTS.md, Verification order):
 
 1. `make gate` — Go format, vet, and tests; web typecheck, lint, format, tests, and build; Markdown
    format.
-2. `make e2e` — Playwright journeys, when UI behaviour changed.
+2. `make e2e` (or `cd web && bun run test:e2e`) — Playwright journeys, when UI behaviour changed.
 
 This repo installs no Git hooks; run the list above manually before pushing.
 

@@ -53,10 +53,11 @@ the binary embeds. [`docs/contract.md`](docs/contract.md) is the interface betwe
   `go vet ./...`, `go test ./...`), `web-gate` (in `web/`: `bun install --frozen-lockfile`,
   `typecheck`, `lint`, `format:check`, `test`, `build`), and `docs-gate` (oxfmt `--check` on the
   root `*.md` and `docs/`).
-- `make e2e` — Playwright journeys in `web/e2e/` on a desktop and an Android (Pixel 7) project. Its
-  global setup builds the web client and a binary embedding it into a temp dir; every test starts
-  its own server on an OS-allocated port with a throwaway database and token. Needs Playwright's
-  chromium once per machine: `cd web && bunx playwright install chromium`.
+- `make e2e` (= `cd web && bun run test:e2e`; extra arguments pass through to Playwright, e.g.
+  `bun run test:e2e e2e/offline.spec.ts`) — Playwright journeys in `web/e2e/` on a desktop and an
+  Android (Pixel 7) project. Its global setup builds the web client and a binary embedding it into a
+  temp dir; every test starts its own server on an OS-allocated port with a throwaway database and
+  token. Needs Playwright's chromium once per machine: `cd web && bunx playwright install chromium`.
 - `make build` — web build, then `go build -o bin/localaction ./cmd/localaction` (`bin/` is
   ignored).
 - `make fmt` — `gofmt -w`, `web/`'s oxfmt, and oxfmt on the root Markdown.
@@ -65,6 +66,13 @@ the binary embeds. [`docs/contract.md`](docs/contract.md) is the interface betwe
   a bare `bun test` loads Solid's non-reactive server build, so always go through `bun run test`
   (extra arguments pass through: `bun run test tests/sync`). The sync integration tests build
   `cmd/localaction` with `-tags noassets` and start it on a free port, so they need `go` on `PATH`.
+- Dev loop (UI with hot reload against a real server): build the binary (`make build`, or
+  `go build -tags noassets -o bin/localaction ./cmd/localaction`), start
+  `bin/localaction serve --addr 127.0.0.1:<free port A> --db <tmp>/dev.sqlite --token <t>`, then in
+  `web/` run
+  `LOCALACTION_SERVER=http://127.0.0.1:<port A> bun run dev --port <free port B> --strictPort`. Vite
+  proxies `/api` (the SSE feed included) to the server; open `http://localhost:<port B>/#token=<t>`.
+  Both ports are explicit free ports, never 7380 or 5180; stop both processes when done.
 - The binary embeds `web/dist` (`web/embed.go`), so every Go target that compiles the `web` package
   runs after the web build. Builds and tests that only need the API pass `-tags noassets`
   (`web/embed_noassets.go`; `/` then shows a "web assets not built" page), e.g.
@@ -95,8 +103,14 @@ the binary embeds. [`docs/contract.md`](docs/contract.md) is the interface betwe
   `web/src/actions/` — action planners and the undo stack (these three document their API in their
   `index.ts`); `web/src/pwa/` — the service worker and its registration (compiled by
   `web/vite-plugin-pwa.ts`).
-- `web/public/` — static assets copied into the build (manifest, icons); `web/dist/` is build
-  output, embedded into the binary; never hand-edit it.
+- `web/src/ui/` — the app: `App.tsx` (token, connect form) → `Shell.tsx` (navigation, main pane,
+  thumb bar, keyboard dispatcher); `app.ts` (routing, focused view, dialogs, toast, and the write
+  path with undo); `router.ts` (hash routes); `shortcuts.ts` (the keyboard map); components per
+  surface (`ViewPane`, `OutlineRow`, `ViewHeader`, `Palette`, `ActionMenu`, `Pickers`, `ViewEditor`,
+  `SyncBadge`, `Conflicts`, …); `styles/tokens.css` (design tokens) and `styles/app.css` (shell and
+  components). `docs/ux.md` describes the result.
+- `web/public/` — static assets copied into the build (manifest, PWA icons, the `icons.svg` sprite,
+  the DM Sans font); `web/dist/` is build output, embedded into the binary; never hand-edit it.
 - `web/tests/` — `bun test` suites per module plus `support/` (fake and real servers); `web/e2e/` —
   Playwright, one spec per user journey.
 - `docs/contract.md` (normative interface), `docs/architecture.md` (system shape), `docs/ux.md` (the
@@ -115,6 +129,18 @@ the binary embeds. [`docs/contract.md`](docs/contract.md) is the interface betwe
   preserved; Go files, `go.mod`, and the `Makefile` use tabs.
 - Pure layers: `web/src/views/`, `web/src/actions/`, and `web/src/model/` are plain TypeScript over
   the client's `Tables` (no Solid, no DOM); only the sync engine and the UI touch Solid reactivity.
+  Logic worth pinning in the UI lives in pure modules too (`router.ts`, `shortcuts.ts`, `rank.ts`,
+  `entries.ts`, `create.ts`), tested in `web/tests/ui/`; no DOM snapshot tests.
+- UI writes go through `web/src/ui/app.ts` (`perform`, `invoke`, `commitCommands`), which sends the
+  commands and pushes their inverse on the undo stack: never call `engine.enqueue` from a component,
+  and never add a confirm dialog — undo is the safety net.
+- Every action stays reachable three ways — palette, shortcut, and row menu — all built from the
+  action layer's applicability checks. Shortcuts live only in the `SHORTCUTS` table of
+  `web/src/ui/shortcuts.ts`, which the dispatcher, palette, row menu, and help sheet all read; no
+  shortcut may fire while a field is being edited.
+- Icons: add a `<symbol id="<name>-icon">` to `web/public/icons.svg` and the name to `IconName` in
+  `web/src/ui/Icon.tsx`, then render `<Icon name="…" />`; never inline an SVG. Make elements
+  reachable by role and accessible name — the Playwright journeys select them that way.
 - `bun test` shares one module registry across all files in a run — never `mock.module` app modules
   (registrations leak into later files). Inject fakes through option seams instead (e.g.
   `SyncEngineOptions` `fetch`, `indexedDB`, `clock`).
@@ -142,6 +168,6 @@ Behavioural rules; `DESIGN.md` stays normative for visual tokens.
 ## Verification order
 
 1. `make gate`
-2. `make e2e` — when UI behaviour changed.
+2. `make e2e` (or `cd web && bun run test:e2e`) — when UI behaviour changed.
 
 This repo installs no git hooks — run the list above manually before committing.

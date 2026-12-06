@@ -725,6 +725,11 @@ kbd {
   flex: 1 1 8rem;
 }
 
+/* A title too long for the row ends in an ellipsis; editing shows (and scrolls) the full text. */
+.row-title:not(:focus) {
+  text-overflow: ellipsis;
+}
+
 .row-title-text {
   flex: 1 1 8rem;
   min-width: 0;

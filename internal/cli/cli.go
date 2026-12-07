@@ -62,6 +62,7 @@ func commands() []*command {
 		{path: "conflict ls", summary: "list conflict-rule resolutions", flags: []string{"all"}, run: runConflictLs},
 		{path: "query", args: "<sql|-> [args…]", summary: "run read-only SQL", run: runQuery},
 		{path: "schema", summary: "show tables, columns, enums, schema version", run: runSchema},
+		{path: "export", summary: "export the whole database as JSON", run: runExport},
 	}
 }
 

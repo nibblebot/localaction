@@ -215,16 +215,17 @@ HTTP error codes: `unauthorized` (401), `bad_request` (400), `not_found` (404), 
 
 ### Endpoints
 
-| Method and path                       | Purpose                                                   |
-| ------------------------------------- | --------------------------------------------------------- |
-| `GET /api/v1/health`                  | `{"ok": true, "schema_version": N}`; no auth.             |
-| `GET /api/v1/snapshot`                | Bootstrap: every synced row plus cursor.                  |
-| `POST /api/v1/push`                   | Submit a batch of commands.                               |
-| `GET /api/v1/changes?after=N` (SSE)   | Live change feed from cursor `N`.                         |
-| `GET /api/v1/changes?after=N&limit=M` | Same feed as one JSON page (CLI `log`).                   |
-| `POST /api/v1/query`                  | Read-only SQL (CLI `query`).                              |
-| `GET /api/v1/schema`                  | Tables, columns, enums, schema version (CLI `schema`).    |
-| any other non-`/api/` path            | Web assets from `web/dist`; unknown paths → `index.html`. |
+| Method and path                       | Purpose                                                             |
+| ------------------------------------- | ------------------------------------------------------------------- |
+| `GET /api/v1/health`                  | `{"ok": true, "schema_version": N}`; no auth.                       |
+| `GET /api/v1/snapshot`                | Bootstrap: every synced row plus cursor.                            |
+| `POST /api/v1/push`                   | Submit a batch of commands.                                         |
+| `GET /api/v1/changes?after=N` (SSE)   | Live change feed from cursor `N`.                                   |
+| `GET /api/v1/changes?after=N&limit=M` | Same feed as one JSON page (CLI `log`).                             |
+| `POST /api/v1/query`                  | Read-only SQL (CLI `query`).                                        |
+| `GET /api/v1/schema`                  | Tables, columns, enums, schema version (CLI `schema`).              |
+| `GET /api/v1/export`                  | Every table and the change log as one JSON document (CLI `export`). |
+| any other non-`/api/` path            | Web assets from `web/dist`; unknown paths → `index.html`.           |
 
 **Snapshot** — read in one transaction:
 
@@ -238,6 +239,26 @@ HTTP error codes: `unauthorized` (401), `bad_request` (400), `not_found` (404), 
 ```
 
 `cursor` is the highest `seq` the snapshot includes; deleted rows are included.
+
+**Export** — the whole database as one document, read in one transaction:
+
+```json
+{
+  "schema_version": 1,
+  "server_id": "…",
+  "exported_at": "2026-12-07T17:00:00.000Z",
+  "cursor": 42,
+  "tables": { "areas": [], "items": [], "people": [], "views": [], "conflicts": [] },
+  "changes": [
+    { "seq": 1, "client_id": "…", "client_seq": 1, "created_at": "…", "command": {}, "rows": [] }
+  ]
+}
+```
+
+The snapshot's fields plus `exported_at`, the server's time when it read the export (§1 format), and
+`changes`: every change still in the log as a §4 change object, oldest first (`[]` when none). Rows,
+`cursor`, and `changes` come from one read transaction, so a non-empty `changes` ends at `cursor`.
+The log may have been trimmed from the front (§4), so the first `seq` may exceed 1.
 
 **Push** — at most 500 commands and 4 MiB per request.
 
@@ -570,6 +591,7 @@ verb.
 | `conflict ls`         | `--all` (include dismissed)                                                                                                                                                                         |
 | `query <sql> [args…]` | `-` reads SQL from stdin; read-only                                                                                                                                                                 |
 | `schema`              | Tables, columns, enums, schema version                                                                                                                                                              |
+| `export`              | The whole database as one JSON document (§5) on stdout                                                                                                                                              |
 | `serve`               | `--addr HOST:PORT` (default `127.0.0.1:7380`), `--db PATH`, `--token T`                                                                                                                             |
 | `help [verb]`         | Agent-oriented help with examples                                                                                                                                                                   |
 
@@ -599,7 +621,9 @@ result per applied command (re-spacing moves included), `row` the command's row 
 `ls` an array in outline order (`ls trash`: `{"table", "id", "row"}` entries, since they mix
 tables), `show` `{"table", "row"}` plus `children` (items), `contents` (areas), or `assigned`
 (people) arrays, `log` the JSON page (`{"changes", "cursor", "more"}`) or, with `--follow`, one
-change object per line, `query` the query response, `schema` the schema response.
+change object per line, `query` the query response, `schema` the schema response. `export` prints
+the export document (§5) as received, on one line, and nothing on failure; `--json` changes only its
+error format.
 
 **Errors and exit codes**: on failure stderr carries `{"error": {"code", "message"}}` with `--json`
 and `localaction: <message>` without. A write with a rejected command exits 4 even when another

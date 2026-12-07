@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/nibblebot/localaction/internal/command"
 	"github.com/nibblebot/localaction/internal/contract"
@@ -18,7 +19,8 @@ func TestAuth(t *testing.T) {
 	e := newEnv(t)
 	routes := [][2]string{
 		{"GET", "/api/v1/snapshot"}, {"POST", "/api/v1/push"}, {"GET", "/api/v1/changes?after=0"},
-		{"POST", "/api/v1/query"}, {"GET", "/api/v1/schema"}, {"GET", "/api/v1/nope"},
+		{"POST", "/api/v1/query"}, {"GET", "/api/v1/schema"}, {"GET", "/api/v1/export"},
+		{"GET", "/api/v1/nope"},
 	}
 	for _, r := range routes {
 		for _, token := range []string{"-", "wrong", testToken + "x", ""} {
@@ -159,6 +161,77 @@ func TestSnapshotShape(t *testing.T) {
 	view := tables["views"].([]any)[0].(M)
 	if _, ok := view["scope"].(M); !ok {
 		t.Fatalf("view scope travels as %T", view["scope"])
+	}
+}
+
+func TestExport(t *testing.T) {
+	e := newEnv(t)
+	e.push("c", areaPut(1, "a"), areaPut(2, "b"), M{"client_seq": 3, "op": "delete", "table": "areas", "id": "b"},
+		areaPut(4, "a")) // row_exists conflict
+	_, snap := e.get("/api/v1/snapshot")
+	_, page := e.get("/api/v1/changes?after=0&limit=1000")
+	export := func() M {
+		t.Helper()
+		status, exp := e.get("/api/v1/export")
+		if status != http.StatusOK {
+			t.Fatalf("export: %d %v", status, exp)
+		}
+		return exp
+	}
+	seqs := func(exp M) []float64 {
+		t.Helper()
+		changes, ok := exp["changes"].([]any)
+		if !ok {
+			t.Fatalf("changes %v is not an array", exp["changes"])
+		}
+		out := []float64{}
+		for _, c := range changes {
+			out = append(out, c.(M)["seq"].(float64))
+		}
+		return out
+	}
+
+	exp := export()
+	var keys []string
+	for k := range exp {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	if !slices.Equal(keys, []string{"changes", "cursor", "exported_at", "schema_version", "server_id", "tables"}) {
+		t.Fatalf("export keys %v", keys)
+	}
+	if exp["schema_version"] != float64(contract.SchemaVersion()) || exp["server_id"] != e.store.ServerID() ||
+		exp["cursor"] != float64(4) {
+		t.Fatalf("export header %v %v %v", exp["schema_version"], exp["server_id"], exp["cursor"])
+	}
+	if !reflect.DeepEqual(exp["tables"], snap["tables"]) {
+		t.Fatalf("export tables %v, snapshot tables %v", exp["tables"], snap["tables"])
+	}
+	if c := exp["tables"].(M)["conflicts"].([]any); len(c) != 1 || c[0].(M)["rule"] != "row_exists" {
+		t.Fatalf("conflicts %v", c)
+	}
+	if !slices.Equal(seqs(exp), []float64{1, 2, 3, 4}) || !reflect.DeepEqual(exp["changes"], page["changes"]) {
+		t.Fatalf("export changes %v, log %v", exp["changes"], page["changes"])
+	}
+	at, _ := exp["exported_at"].(string)
+	if ts, err := time.Parse(command.TimeLayout, at); err != nil || ts.Format(command.TimeLayout) != at {
+		t.Fatalf("exported_at %q: %v", at, err)
+	}
+
+	// The log may be trimmed from the front; the cursor stays the latest seq.
+	if err := e.store.TrimChangesBefore(t.Context(), 3); err != nil {
+		t.Fatal(err)
+	}
+	exp = export()
+	if exp["cursor"] != float64(4) || !slices.Equal(seqs(exp), []float64{3, 4}) ||
+		!reflect.DeepEqual(exp["changes"], page["changes"].([]any)[2:]) {
+		t.Fatalf("trimmed log: cursor %v, changes %v", exp["cursor"], exp["changes"])
+	}
+	if err := e.store.TrimChangesBefore(t.Context(), 5); err != nil {
+		t.Fatal(err)
+	}
+	if exp = export(); exp["cursor"] != float64(4) || !slices.Equal(seqs(exp), []float64{}) {
+		t.Fatalf("empty log: cursor %v, changes %v", exp["cursor"], exp["changes"])
 	}
 }
 

@@ -17,9 +17,9 @@ resulting rows back to every browser.
 │ outline, palette, menus   │  push │ /api/v1 (bearer token)       │ HTTP │ localaction <verb>     │
 │ actions + undo            │──────►│ validate, resolve conflicts, │◄─────│ add, ls, show, set,    │
 │ view engine               │       │ apply, log one change        │      │ mv, done, rm, restore, │
-│ sync engine               │◄──────│ change feed (SSE), snapshot  │      │ log, query, schema     │
-│ IndexedDB: cache, outbox  │  SSE  │ SQLite: tables + change log  │      └────────────────────────┘
-│ service worker: app shell │       │ embedded web app             │
+│ sync engine               │◄──────│ change feed (SSE), snapshot  │      │ log, query, schema,    │
+│ IndexedDB: cache, outbox  │  SSE  │ SQLite: tables + change log  │      │ export                 │
+│ service worker: app shell │       │ embedded web app             │      └────────────────────────┘
 └───────────────────────────┘       └──────────────────────────────┘
 ```
 
@@ -117,8 +117,12 @@ Call the plumber	open
 ```
 
 `localaction help` lists every verb (`add`, `ls`, `show`, `set`, `mv`, `done`, `reopen`, `rm`,
-`restore`, `log`, `conflict ls`, `query`, `schema`, `serve`) with flags, JSON output shapes, and
-exit codes; `--idempotency-key K` makes a write safe to retry.
+`restore`, `log`, `conflict ls`, `query`, `schema`, `export`, `serve`) with flags, JSON output
+shapes, and exit codes; `--idempotency-key K` makes a write safe to retry.
+
+`localaction export > localaction.json` saves the whole database as one JSON document for other
+tools: every row of every table (deleted rows included), the change log, the `cursor` (latest change
+seq), `schema_version`, `server_id`, and `exported_at`.
 
 ## Development
 

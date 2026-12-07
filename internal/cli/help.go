@@ -295,7 +295,28 @@ assignments) fail with read_only, exit 4. Human output is tab-separated with a h
 "enums":{…}}.`,
 			examples: []string{
 				"$ localaction schema --json",
-				`{"enums":{"color":["purple","…"],"kind":["project","task"],"…":["…"]},"schema_version":1,"tables":[{"name":"areas","columns":[{"name":"id","type":"TEXT","nullable":false},"…"]},"…"]}`,
+				`{"enums":{"color":["purple","…"],"status":["open","backlog","done"],"…":["…"]},"schema_version":1,"tables":[{"name":"areas","columns":[{"name":"id","type":"TEXT","nullable":false},"…"]},"…"]}`,
+			},
+		},
+		{
+			path:    "export",
+			summary: "export the whole database as one JSON document",
+			about: `localaction export
+
+Prints the whole database as one JSON document, read in one transaction. "tables" holds every
+row of every synced table (areas, items, people, views, conflicts), deleted rows included, with
+JSON columns as JSON values; "changes" is the change log the server still keeps, oldest first
+(once trimmed it starts above seq 1), each change as "localaction log --json" prints it;
+"cursor" is the latest seq, the state the rows are at; "schema_version" is the schema the rows
+follow, "server_id" names the server, and "exported_at" is the server time of the export.
+Nothing reaches stdout until the whole response arrived as valid JSON, so a failed export prints
+nothing. --json only changes how errors print.`,
+			examples: []string{
+				"$ localaction export > localaction.json",
+				"$ localaction export | jq '.tables.items | length'",
+				"12",
+				"$ localaction export",
+				`{"schema_version":1,"server_id":"…","exported_at":"2026-12-07T17:00:00.000Z","cursor":42,"tables":{"areas":[{"id":"` + exArea + `","name":"Home","…":"…"}],"items":[` + exTaskRow + `],"people":[],"views":[{"…":"…"}],"conflicts":[]},"changes":[{"seq":1,"client_id":"cli:1c0e…","client_seq":1,"created_at":"2026-12-06T09:00:00.000Z","command":{"id":"` + exArea + `","op":"put","table":"areas","values":{"…":"…"}},"rows":[{"table":"areas","id":"` + exArea + `","row":{"…":"…"}}]},"…"]}`,
 			},
 		},
 		{

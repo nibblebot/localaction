@@ -704,3 +704,23 @@ func runSchema(c *call) error {
 	}
 	return nil
 }
+
+// runExport prints the export document exactly as the server sent it, and only once the whole
+// response arrived as valid JSON: a failed export writes nothing to stdout.
+func runExport(c *call) error {
+	if err := c.argCount(0, 0); err != nil {
+		return err
+	}
+	api, err := c.client()
+	if err != nil {
+		return err
+	}
+	raw, err := api.Export(c.ctx)
+	if err != nil {
+		return err
+	}
+	if !json.Valid(raw) {
+		return errors.New("unexpected export response from server: not valid JSON")
+	}
+	return c.emitRaw(raw)
+}

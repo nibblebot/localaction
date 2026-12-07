@@ -7,11 +7,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	commandpkg "github.com/nibblebot/localaction/internal/command"
 	"github.com/nibblebot/localaction/internal/contract"
 )
 
@@ -208,9 +210,9 @@ func TestCLIScenario(t *testing.T) {
 	big := sc.one("task.create", "add", "task", "Garden", "--status", "backlog")
 	wantRow(t, big, "status", "backlog")
 	wantRow(t, big, "area_id", nil)
+	sc.one("task.create", "add", "task", "Solo")
 
 	// Assign, date, rename, notes, colour.
-	sc.one("task.create", "add", "task", "Solo")
 	wantRow(t, sc.one("assignee.set", "set", paint.ID, "--assignee", ann.ID[:6]), "assignee_id", ann.ID)
 	wantRow(t, sc.one("assignee.clear", "set", paint.ID, "--unassign"), "assignee_id", nil)
 	wantRow(t, sc.one("date.set", "set", paint.ID, "--date", "tomorrow"), "date", today(1))
@@ -483,7 +485,7 @@ func TestCLIScenario(t *testing.T) {
 		{"set", paint.ID, "--date", "today", "--no-date"}, {"mv", paint.ID, "--indent", "--outdent"},
 		{"mv", paint.ID}, {"mv", home.ID, "--inbox"}, {"mv", paint.ID, "--area", home.ID, "--up"},
 		{"ls", "people", "--status", "done"},
-		{"ls", "--status", "finished"}, {"show"}, {"log", "--limit", "0"}, {"query"},
+		{"ls", "--status", "finished"}, {"show"}, {"log", "--limit", "0"}, {"query"}, {"export", "extra"},
 		{"show", "--idempotency-key", "k", reno.ID}, {"bogus-verb"},
 	} {
 		sc.fail("", exitUsage, "usage", args...)
@@ -551,7 +553,7 @@ func TestCLIScenario(t *testing.T) {
 	}
 	followLog(t, sc)
 
-	// query, schema, help.
+	// query, schema, export, help.
 	var q struct {
 		Columns []string `json:"columns"`
 		Rows    [][]any  `json:"rows"`
@@ -576,6 +578,7 @@ func TestCLIScenario(t *testing.T) {
 	if schema.SchemaVersion != contract.SchemaVersion() || len(schema.Tables) == 0 || !slices.Equal(schema.Enums["status"], contract.Enum("status")) {
 		t.Fatalf("schema: %+v", schema)
 	}
+	exportDoc(t, sc, reno.ID)
 	for _, args := range [][]string{{"help"}, {"help", "mv"}, {"mv", "--help"}, {"add", "task", "-h"}, {"--help"}} {
 		r := sc.run("", "", args...)
 		if r.code != 0 || !strings.Contains(r.stdout, "$ localaction ") || r.stderr != "" {
@@ -660,6 +663,80 @@ func followLog(t *testing.T, sc *scenario) {
 	cmd.Process.Signal(os.Interrupt)
 	if err := cmd.Wait(); err != nil {
 		t.Fatalf("follow after interrupt: %v", err)
+	}
+}
+
+// exportDoc runs `export` and checks the document: the contract's fields, the snapshot's rows at
+// the same cursor, and the change log up to that cursor, oldest first. --json prints it the same.
+func exportDoc(t *testing.T, sc *scenario, itemID string) {
+	t.Helper()
+	r := sc.run("", "", "export")
+	if r.code != 0 || r.stderr != "" || !strings.HasSuffix(r.stdout, "}\n") {
+		t.Fatalf("export\n%s", r)
+	}
+	type exportChange struct {
+		Seq       int64  `json:"seq"`
+		ClientID  string `json:"client_id"`
+		ClientSeq int64  `json:"client_seq"`
+		CreatedAt string `json:"created_at"`
+		Command   M      `json:"command"`
+		Rows      []M    `json:"rows"`
+	}
+	var doc struct {
+		SchemaVersion int            `json:"schema_version"`
+		ServerID      string         `json:"server_id"`
+		ExportedAt    string         `json:"exported_at"`
+		Cursor        int64          `json:"cursor"`
+		Tables        map[string][]M `json:"tables"`
+		Changes       []exportChange `json:"changes"`
+	}
+	decodeStrict(t, r, r.stdout, &doc)
+	if doc.SchemaVersion != contract.SchemaVersion() || doc.ServerID == "" || doc.Cursor <= 0 {
+		t.Fatalf("export: schema_version %d, server_id %q, cursor %d", doc.SchemaVersion, doc.ServerID, doc.Cursor)
+	}
+	if at, err := time.Parse(commandpkg.TimeLayout, doc.ExportedAt); err != nil ||
+		at.Format(commandpkg.TimeLayout) != doc.ExportedAt || time.Since(at).Abs() > time.Minute {
+		t.Fatalf("export: exported_at %q", doc.ExportedAt)
+	}
+	if !slices.ContainsFunc(doc.Tables["items"], func(row M) bool { return row["id"] == itemID }) {
+		t.Fatalf("export: item %s missing from %d items", itemID, len(doc.Tables["items"]))
+	}
+	if !slices.ContainsFunc(doc.Tables["conflicts"], func(row M) bool { return row["deleted_at"] != nil }) {
+		t.Fatal("export: the dismissed conflict is missing")
+	}
+	var snap struct {
+		Cursor int64          `json:"cursor"`
+		Tables map[string][]M `json:"tables"`
+	}
+	if err := json.Unmarshal(sc.srv.snapshot(t), &snap); err != nil {
+		t.Fatal(err)
+	}
+	if snap.Cursor != doc.Cursor || !reflect.DeepEqual(snap.Tables, doc.Tables) {
+		t.Fatalf("export tables differ from the snapshot (cursor %d, snapshot cursor %d)", doc.Cursor, snap.Cursor)
+	}
+	if len(doc.Changes) == 0 || doc.Changes[len(doc.Changes)-1].Seq != doc.Cursor {
+		t.Fatalf("export: %d changes, want the log ending at cursor %d", len(doc.Changes), doc.Cursor)
+	}
+	for i := 1; i < len(doc.Changes); i++ {
+		if doc.Changes[i].Seq <= doc.Changes[i-1].Seq {
+			t.Fatalf("export: change seqs not ascending at %d: %d after %d", i, doc.Changes[i].Seq, doc.Changes[i-1].Seq)
+		}
+	}
+	var page struct {
+		Changes []exportChange `json:"changes"`
+		Cursor  int64          `json:"cursor"`
+		More    bool           `json:"more"`
+	}
+	sc.read("", &page, "log", "--after", jsonInt(doc.Changes[0].Seq-1), "--limit", "1000")
+	if page.More || !reflect.DeepEqual(page.Changes, doc.Changes) {
+		t.Fatalf("export changes differ from the log: %d exported, %d logged", len(doc.Changes), len(page.Changes))
+	}
+	var again struct {
+		Cursor int64 `json:"cursor"`
+	}
+	r = sc.run("", "", "export", "--json")
+	if r.code != 0 || r.stderr != "" || json.Unmarshal([]byte(r.stdout), &again) != nil || again.Cursor != doc.Cursor {
+		t.Fatalf("export --json\n%s", r)
 	}
 }
 

@@ -36,6 +36,16 @@ func (s *Server) snapshot(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, snap)
 }
 
+// export stamps the document with the clock that stamps applied commands, in the same format.
+func (s *Server) export(w http.ResponseWriter, r *http.Request) {
+	exp, err := s.store.Export(r.Context(), s.now().UTC().Format(command.TimeLayout))
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, exp)
+}
+
 func (s *Server) schema(w http.ResponseWriter, _ *http.Request) {
 	sch := s.store.Schema()
 	writeJSON(w, http.StatusOK, map[string]any{

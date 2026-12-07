@@ -269,6 +269,12 @@ func (c *Client) Schema(ctx context.Context) (json.RawMessage, error) {
 	return bytes.TrimSpace(data), err
 }
 
+// Export returns the export document (every synced row, the change log, the cursor) as sent.
+func (c *Client) Export(ctx context.Context) (json.RawMessage, error) {
+	data, err := c.do(ctx, http.MethodGet, "export", nil, nil)
+	return bytes.TrimSpace(data), err
+}
+
 // ChangesPage is one JSON page of the change feed.
 type ChangesPage struct {
 	Changes []json.RawMessage `json:"changes"`

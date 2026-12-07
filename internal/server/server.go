@@ -39,6 +39,7 @@ type Server struct {
 	store   *store.Store
 	engine  *command.Engine
 	hub     *hub
+	now     func() time.Time
 	token   []byte
 	assets  fs.FS
 	built   bool
@@ -55,14 +56,14 @@ func New(cfg Config) *Server {
 		store:  cfg.Store,
 		token:  []byte(cfg.Token),
 		assets: cfg.Assets,
+		now:    cfg.Now,
 		ping:   cfg.PingInterval,
 		log:    cfg.Logger,
 		mux:    http.NewServeMux(),
 		done:   make(chan struct{}),
 	}
-	now := cfg.Now
-	if now == nil {
-		now = time.Now
+	if s.now == nil {
+		s.now = time.Now
 	}
 	if s.ping <= 0 {
 		s.ping = 15 * time.Second
@@ -75,7 +76,7 @@ func New(cfg Config) *Server {
 		buffer = 1024
 	}
 	s.hub = newHub(buffer)
-	s.engine = command.NewEngine(cfg.Store, now, func(c store.Change) {
+	s.engine = command.NewEngine(cfg.Store, s.now, func(c store.Change) {
 		data, err := json.Marshal(c)
 		if err != nil {
 			s.log.Error("encode change", "seq", c.Seq, "err", err)
@@ -96,6 +97,7 @@ func New(cfg Config) *Server {
 	s.mux.Handle("GET /api/v1/changes", s.auth(s.changes))
 	s.mux.Handle("POST /api/v1/query", s.auth(s.query))
 	s.mux.Handle("GET /api/v1/schema", s.auth(s.schema))
+	s.mux.Handle("GET /api/v1/export", s.auth(s.export))
 	s.mux.Handle("/api/", s.auth(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, contract.ErrNotFound, "no route for "+r.Method+" "+r.URL.Path)
 	}))

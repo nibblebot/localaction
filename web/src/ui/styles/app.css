@@ -251,6 +251,19 @@ kbd {
   color: var(--text-muted);
 }
 
+/* Read by assistive technology, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ── Shell ───────────────────────────────────────────────────────────────────────────────── */
 
 .shell {
@@ -1406,10 +1419,11 @@ select[aria-invalid='true'] {
 
 /* ── Toast ───────────────────────────────────────────────────────────────────────────────── */
 
+/* A coach card near the bottom sets --coach-clearance; the toast then sits just above it. */
 .toast-region {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  bottom: max(calc(var(--space-5) + env(safe-area-inset-bottom, 0px)), var(--coach-clearance, 0px));
   transform: translateX(-50%);
   z-index: var(--z-toast);
   width: max-content;
@@ -1454,11 +1468,163 @@ select[aria-invalid='true'] {
   }
 }
 
+/* A shortcut tip takes its own line under the message and the toast's buttons. */
+.toast.has-tip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  row-gap: 0;
+}
+
+.toast-tip {
+  grid-column: 1 / -1;
+  padding: 0 var(--space-2) 4px 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;
     transform: translateY(6px);
   }
+}
+
+/* ── Onboarding: coach card, ring, Getting started ───────────────────────────────────────── */
+
+/* The coach floats beside its anchor (inline top/left from placeCard) or docks when it has none. */
+.coach {
+  position: fixed;
+  z-index: var(--z-coach);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(22rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+  animation: toast-in 0.18s ease-out;
+}
+
+.coach[hidden] {
+  display: none;
+}
+
+.coach.docked {
+  right: calc(env(safe-area-inset-right, 0px) + var(--space-5));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-5));
+}
+
+.coach-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.coach-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.coach-title {
+  overflow-wrap: anywhere;
+}
+
+.coach-title:focus {
+  outline: none;
+}
+
+.coach-head .icon-button {
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 0;
+}
+
+.coach-ring {
+  position: fixed;
+  z-index: var(--z-coach);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+
+.guide-group h3 {
+  margin-bottom: var(--space-1);
+}
+
+.guide-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.guide-item + .guide-item {
+  border-top: 1px solid var(--border);
+}
+
+/* Explored: a solid success ring with its check; not yet: a dashed empty ring. */
+.guide-mark {
+  display: grid;
+  place-items: center;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  margin-top: 2px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: transparent;
+}
+
+.guide-mark .icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+.guide-item.explored .guide-mark {
+  border-style: solid;
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.guide-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.guide-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.guide-item-title {
+  color: var(--text-h);
+  font-weight: 500;
+}
+
+.guide-item .button {
+  align-self: center;
+}
+
+.guide-footer .check-label {
+  margin-inline-end: auto;
 }
 
 /* ── Connect ─────────────────────────────────────────────────────────────────────────────── */
@@ -1567,6 +1733,17 @@ select[aria-invalid='true'] {
 }
 
 .shell.narrow .toast-region {
+  bottom: max(
+    calc(var(--thumbbar-h) + env(safe-area-inset-bottom, 0px) + var(--space-2)),
+    var(--coach-clearance, 0px)
+  );
+}
+
+/* Docked on narrow screens: centred just above the thumb bar. */
+.shell.narrow .coach.docked {
+  left: 0;
+  right: 0;
+  margin-inline: auto;
   bottom: calc(var(--thumbbar-h) + env(safe-area-inset-bottom, 0px) + var(--space-2));
 }
 
@@ -1630,5 +1807,15 @@ select[aria-invalid='true'] {
 
   .chip {
     min-height: 32px;
+  }
+
+  .coach .button,
+  .guide .button {
+    min-height: 44px;
+  }
+
+  .coach .icon-button {
+    width: 44px;
+    height: 44px;
   }
 }

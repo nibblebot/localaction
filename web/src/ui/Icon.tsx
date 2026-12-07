@@ -20,7 +20,8 @@ export type IconName =
   | 'inbox'
   | 'alert'
   | 'keyboard'
-  | 'view';
+  | 'view'
+  | 'guide';
 
 /** A decorative icon; the control around it carries the accessible name. */
 export default function Icon(props: { name: IconName; class?: string }) {

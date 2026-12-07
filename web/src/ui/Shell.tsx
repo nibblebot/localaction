@@ -3,6 +3,7 @@
 import { onSettled, Show, useContext } from 'solid-js';
 import { checkAction } from '../actions/index.ts';
 import { AppContext, rowElementRef, type App } from './app.ts';
+import Coach from './Coach.tsx';
 import Dialogs from './Dialogs.tsx';
 import { isEditing, outlineRows } from './dom.ts';
 import Icon from './Icon.tsx';
@@ -194,13 +195,20 @@ export default function Shell() {
       event.preventDefault();
       runShortcut(app, shortcut.id, row);
     };
+    // The guide tips shortcuts only for actions done with the pointer.
+    const onPointerInput = (): void => app.guide.setPointerInput(true);
+    const onKeyInput = (): void => app.guide.setPointerInput(false);
     window.addEventListener('hashchange', onHash);
     media.addEventListener('change', onMedia);
     document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointerInput, true);
+    document.addEventListener('keydown', onKeyInput, true);
     return () => {
       window.removeEventListener('hashchange', onHash);
       media.removeEventListener('change', onMedia);
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointerInput, true);
+      document.removeEventListener('keydown', onKeyInput, true);
       clearInterval(tick);
     };
   });
@@ -227,6 +235,7 @@ export default function Shell() {
             type="button"
             class="thumb-button"
             aria-haspopup="dialog"
+            data-guide="menu"
             onClick={() => app.openDialog({ type: 'drawer' })}
           >
             <Icon name="menu" />
@@ -236,6 +245,7 @@ export default function Shell() {
             type="button"
             class="thumb-button"
             aria-haspopup="dialog"
+            data-guide="search"
             onClick={() => app.openPalette()}
           >
             <Icon name="search" />
@@ -245,6 +255,7 @@ export default function Shell() {
             type="button"
             class="thumb-button primary"
             aria-haspopup="dialog"
+            data-guide="quick-add"
             onClick={() => app.openDialog({ type: 'quick-add' })}
           >
             <Icon name="add" />
@@ -254,6 +265,7 @@ export default function Shell() {
       </Show>
       <Dialogs />
       <Toast />
+      <Coach />
     </div>
   );
 }

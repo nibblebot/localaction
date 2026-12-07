@@ -1,7 +1,14 @@
 // App-wide state behind the shell: routing, the focused view, dialogs, the toast, and the one path
 // every write takes — an action plan (or view/conflict commands) sent through the sync engine with
 // its inverse pushed on the undo stack (contract §10, §11).
-import { createContext, createMemo, createSignal, flush, type Accessor } from 'solid-js';
+import {
+  createContext,
+  createEffect,
+  createMemo,
+  createSignal,
+  flush,
+  type Accessor,
+} from 'solid-js';
 import {
   checkAction,
   createUndoStack,
@@ -33,7 +40,25 @@ import { creationDefaults, defaultKind, viewPlacement } from './create.ts';
 import { focusRow, refocusAfter, rowNeighbours } from './dom.ts';
 import { siblingCreate, type ActionEntry } from './entries.ts';
 import { dayLabel, itemRef, itemTitle, refName, rowName } from './format.ts';
+import {
+  DEFAULT_PROGRESS,
+  endTour,
+  GUIDE_STORAGE_KEY,
+  isFreshDatabase,
+  markExplored,
+  markTipped,
+  parseProgress,
+  recordEvent,
+  serializeProgress,
+  startTour,
+  stepTour,
+  tipFor,
+  type FeatureId,
+  type GuideEvent,
+  type GuideProgress,
+} from './guide.ts';
 import { DEFAULT_ROUTE, entityRoute, formatRoute, parseRoute, type Route } from './router.ts';
+import type { ShortcutId } from './shortcuts.ts';
 import type { ViewForm } from './viewform.ts';
 
 /** The one modal surface open at a time (pickers, palette, menus, the mobile drawer). */
@@ -51,7 +76,8 @@ export type DialogState =
   | { type: 'move'; ref: EntityRef; area: boolean; under: boolean }
   | { type: 'note'; ref: EntityRef }
   | { type: 'menu'; ref: EntityRef; anchor: DOMRect | null }
-  | { type: 'view-editor'; viewId: string | null; form: ViewForm };
+  | { type: 'view-editor'; viewId: string | null; form: ViewForm }
+  | { type: 'guide' };
 
 /** What the main pane shows for the current route. */
 export type Focus =
@@ -67,6 +93,8 @@ export interface Toast {
   message: string;
   /** Offers the Undo button (the toast's action is the top of the undo stack). */
   undoable: boolean;
+  /** A one-time shortcut tip for an action just performed with the pointer. */
+  tip?: ShortcutId;
 }
 
 const REASONS: Record<NotApplicableReason, string> = {
@@ -206,6 +234,30 @@ export function refOfRow(
   return { type: table === 'areas' ? 'area' : 'person', id: row.id };
 }
 
+/** The onboarding guide: the welcome, the tour, Show me spotlights, and shortcut tips. */
+export interface Guide {
+  progress: Accessor<GuideProgress>;
+  /** The welcome card is offered (fresh database, not yet answered). */
+  welcome: Accessor<boolean>;
+  /** The feature a Show me spotlight shows, or null. */
+  spotlight: Accessor<FeatureId | null>;
+  /** Tips apply: wide layout and a fine pointer. */
+  keyboardLayout(): boolean;
+  /** Closes any dialog, ends a spotlight, goes to the default route, and shows tour step 1. */
+  startTour(): void;
+  stepTour(delta: 1 | -1): void;
+  endTour(): void;
+  /** "Not now": the welcome is answered, no tour. */
+  dismissWelcome(): void;
+  /** Closes any dialog, marks `id` explored, and spotlights it. */
+  show(id: FeatureId): void;
+  closeSpotlight(): void;
+  setTips(on: boolean): void;
+  /** Last input was a pointer (set by the shell's capture listeners). */
+  setPointerInput(pointer: boolean): void;
+  record(event: GuideEvent): void;
+}
+
 export interface AppOptions {
   engine: SyncEngine;
   /** Apple keyboard conventions (`Mod` = Command). */
@@ -262,6 +314,7 @@ export interface App {
   addRequest: Accessor<{ kind: Item['kind']; seq: number } | null>;
   /** Focuses the inline add of the focused view, or quick add where the view takes no rows. */
   requestAdd(kind: Item['kind']): void;
+  guide: Guide;
 }
 
 /** Builds the app state. Call inside a reactive owner (the root component). */
@@ -301,6 +354,7 @@ export function createApp(options: AppOptions): App {
       history.replaceState(history.state, '', formatRoute(DEFAULT_ROUTE));
     }
     setHash(location.hash);
+    record({ type: 'route', route: parseRoute(location.hash) ?? DEFAULT_ROUTE });
     if (focusTitleOnRoute) {
       focusTitleOnRoute = false;
       focusPaneTitle();
@@ -370,6 +424,7 @@ export function createApp(options: AppOptions): App {
       returnRow = row?.dataset.rowId ?? null;
     }
     setDialog(next);
+    record({ type: 'dialog', dialog: next.type });
   }
 
   function openPalette(): void {
@@ -390,15 +445,88 @@ export function createApp(options: AppOptions): App {
     else if (row) refocusAfter([row]);
   }
 
+  // ── Guide ───────────────────────────────────────────────────────────────────────────────────
+  /** Progress as last written; the signal mirrors it for rendering. */
+  let progressNow = loadProgress();
+  const [progress, setProgress] = createSignal<GuideProgress>(progressNow);
+  const [fresh, setFresh] = createSignal(false);
+  const [spotlight, setSpotlight] = createSignal<FeatureId | null>(null);
+  let pointerInput = false;
+
+  function loadProgress(): GuideProgress {
+    try {
+      return parseProgress(localStorage.getItem(GUIDE_STORAGE_KEY));
+    } catch {
+      return DEFAULT_PROGRESS;
+    }
+  }
+
+  /** Shows and persists `next` (a no-op when the pure update returned the same object). */
+  function updateProgress(next: GuideProgress): void {
+    if (next === progressNow) return;
+    progressNow = next;
+    setProgress(next);
+    try {
+      localStorage.setItem(GUIDE_STORAGE_KEY, serializeProgress(next));
+    } catch {
+      // Storage can be unavailable (private modes); progress then lasts until reload.
+    }
+  }
+
+  function record(event: GuideEvent): void {
+    updateProgress(recordEvent(progressNow, event));
+  }
+
+  // Once the engine has a base, offer the welcome on a fresh database; an existing one answers it.
+  createEffect(
+    () => status.cursor !== null && !progress().welcomed,
+    (unanswered) => {
+      if (!unanswered) return;
+      if (isFreshDatabase(engine.current())) setFresh(true);
+      else updateProgress({ ...progressNow, welcomed: true });
+    },
+  );
+
+  const keyboardLayout = (): boolean => !narrow() && window.matchMedia('(pointer: fine)').matches;
+
+  const guide: Guide = {
+    progress,
+    welcome: () => fresh() && !progress().welcomed,
+    spotlight,
+    keyboardLayout,
+    startTour: () => {
+      closeDialog();
+      setSpotlight(null);
+      navigate(DEFAULT_ROUTE);
+      updateProgress(startTour(progressNow));
+    },
+    stepTour: (delta) => updateProgress(stepTour(progressNow, delta)),
+    endTour: () => updateProgress(endTour(progressNow)),
+    dismissWelcome: () => updateProgress(endTour(progressNow)),
+    show: (id) => {
+      closeDialog();
+      updateProgress(markExplored(progressNow, id));
+      setSpotlight(id);
+    },
+    closeSpotlight: () => setSpotlight(null),
+    setTips: (on) => {
+      if (progressNow.tips !== on) updateProgress({ ...progressNow, tips: on });
+    },
+    setPointerInput: (pointer) => {
+      pointerInput = pointer;
+    },
+    record,
+  };
+
   // ── Toast and undo ──────────────────────────────────────────────────────────────────────────
   const [toast, setToast] = createSignal<Toast | null>(null);
   let toastSeq = 0;
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-  function notify(message: string, undoable = false): void {
+  function notify(message: string, undoable = false, tip?: ShortcutId): void {
     clearTimeout(toastTimer);
     const id = ++toastSeq;
-    setToast({ id, message, undoable });
+    setToast({ id, message, undoable, tip });
     toastTimer = setTimeout(() => {
       if (toast()?.id === id) setToast(null);
     }, 8000);
@@ -419,12 +547,17 @@ export function createApp(options: AppOptions): App {
     }
   }
 
-  /** Sends `commands` and records `undo` under `label` (also the toast). */
-  function commit(label: string, commands: readonly Command[], undo: readonly Command[]): void {
+  /** Sends `commands` and records `undo` under `label` (also the toast, with an optional tip). */
+  function commit(
+    label: string,
+    commands: readonly Command[],
+    undo: readonly Command[],
+    tip?: ShortcutId,
+  ): void {
     if (commands.length === 0) return;
     send(commands);
     setUndoStack((stack) => pushUndo(stack, { label, commands: undo }));
-    notify(label, true);
+    notify(label, true, tip);
   }
 
   /** Sends client-side writes that are not registry actions (views, conflicts), with their undo. */
@@ -441,6 +574,7 @@ export function createApp(options: AppOptions): App {
     setUndoStack(stack);
     send(entry.commands);
     notify(`Undid: ${entry.label}`);
+    record({ type: 'undo' });
   }
 
   // ── Actions ─────────────────────────────────────────────────────────────────────────────────
@@ -463,9 +597,15 @@ export function createApp(options: AppOptions): App {
     }
     if (plan.kind === 'navigate') {
       navigate(entityRoute(plan.target));
+      record({ type: 'action', id });
       return plan;
     }
-    commit(actionMessage(before, id, target, args), plan.commands, plan.undo);
+    // A pointer-performed action with a keyboard shortcut teaches the shortcut, once.
+    const tip =
+      pointerInput && plan.commands.length > 0 ? tipFor(progressNow, id, keyboardLayout()) : null;
+    commit(actionMessage(before, id, target, args), plan.commands, plan.undo, tip ?? undefined);
+    if (tip) updateProgress(markTipped(progressNow, tip));
+    record({ type: 'action', id });
     return plan;
   }
 
@@ -504,6 +644,7 @@ export function createApp(options: AppOptions): App {
       created,
       assigned,
     ]);
+    record({ type: 'action', id: 'assignee.set' });
   }
 
   /** Runs an action on a row and keeps keyboard focus on it or, if it left the view, nearby. */
@@ -669,6 +810,7 @@ export function createApp(options: AppOptions): App {
     addToInbox,
     addRequest,
     requestAdd,
+    guide,
   };
 }
 

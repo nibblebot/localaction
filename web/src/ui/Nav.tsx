@@ -19,11 +19,13 @@ function NavLink(props: {
   count?: number;
   icon?: JSX.Element;
   inDrawer: boolean;
+  /** Anchor name for the onboarding guide (`data-guide`). */
+  guide?: string;
 }) {
   const app = useContext(AppContext);
   const countId = createUniqueId();
   return (
-    <li>
+    <li data-guide={props.guide}>
       <a
         class={['nav-link', { active: sameRoute(app.route(), props.route) }]}
         href={formatRoute(props.route)}
@@ -154,6 +156,7 @@ export default function Nav(props: { inDrawer?: boolean }) {
           type="button"
           class="nav-search"
           aria-haspopup="dialog"
+          data-guide="search"
           onClick={() => app.openPalette()}
         >
           <Icon name="search" />
@@ -161,7 +164,7 @@ export default function Nav(props: { inDrawer?: boolean }) {
           <kbd>{formatCombo(shortcutById('palette').keys[0]!, app.mac)}</kbd>
         </button>
       </Show>
-      <section class="nav-section" aria-labelledby={ids.views}>
+      <section class="nav-section" aria-labelledby={ids.views} data-guide="views">
         <div class="nav-section-head">
           <h2 id={ids.views}>Views</h2>
         </div>
@@ -184,7 +187,7 @@ export default function Nav(props: { inDrawer?: boolean }) {
           </li>
         </ul>
       </section>
-      <section class="nav-section" aria-labelledby={ids.areas}>
+      <section class="nav-section" aria-labelledby={ids.areas} data-guide="areas">
         <div class="nav-section-head">
           <h2 id={ids.areas}>Areas</h2>
           <button
@@ -207,7 +210,7 @@ export default function Nav(props: { inDrawer?: boolean }) {
           </For>
         </ul>
       </section>
-      <section class="nav-section" aria-labelledby={ids.people}>
+      <section class="nav-section" aria-labelledby={ids.people} data-guide="people">
         <div class="nav-section-head">
           <h2 id={ids.people}>People</h2>
           <button
@@ -238,6 +241,7 @@ export default function Nav(props: { inDrawer?: boolean }) {
             count={conflicts()}
             icon={<Icon name="alert" />}
             inDrawer={inDrawer()}
+            guide="conflicts"
           />
         </ul>
       </section>
@@ -246,8 +250,18 @@ export default function Nav(props: { inDrawer?: boolean }) {
         <button
           type="button"
           class="icon-button"
+          aria-label="Getting started"
+          aria-haspopup="dialog"
+          onClick={() => app.openDialog({ type: 'guide' })}
+        >
+          <Icon name="guide" />
+        </button>
+        <button
+          type="button"
+          class="icon-button"
           aria-label="Keyboard shortcuts"
           aria-haspopup="dialog"
+          data-guide="help"
           onClick={() => app.openDialog({ type: 'help' })}
         >
           <Icon name="keyboard" />

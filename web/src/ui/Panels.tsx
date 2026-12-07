@@ -19,6 +19,11 @@ export function HelpSheet() {
         or on the open area, project, task, or person when no row has focus. None of them fire while
         you type in a field.
       </p>
+      <div class="dialog-actions-start">
+        <button type="button" class="button" onClick={() => app.openDialog({ type: 'guide' })}>
+          Getting started
+        </button>
+      </div>
       <div class="help-groups">
         <For each={GROUPS}>
           {(group) => (

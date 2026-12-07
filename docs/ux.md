@@ -1,7 +1,7 @@
 # UX
 
 The web app as built in `web/src/ui/`: shell, routes, the outline, the keyboard map, the palette,
-the row menu, undo, sync, conflicts, and Trash. Rules behind it live in
+the row menu, undo, sync, conflicts, Trash, and onboarding. Rules behind it live in
 [`contract.md`](./contract.md) (views §9, actions §10, undo §11), the system shape in
 [`architecture.md`](./architecture.md), vocabulary in [`glossary.md`](./glossary.md), and visuals in
 [`DESIGN.md`](../DESIGN.md).
@@ -28,7 +28,8 @@ The navigation lists, top to bottom:
 - **Areas** — colour dot, name, and open-item count; **+** creates an area.
 - **People** — by name, with the count of their open and backlog items; **+** creates a person.
 - **Conflicts** — with the count of undismissed conflicts.
-- A footer with the sync badge and a button for the keyboard shortcut sheet.
+- A footer with the sync badge and buttons for the Getting started sheet and the keyboard shortcut
+  sheet.
 
 Counts include nested rows. Done rows count only in views whose filter asks for `done`; Trash counts
 every row.
@@ -202,7 +203,8 @@ options, each shown with its shortcut. With an empty query it lists, in groups:
 - **Create** — new task or project in this view, quick add to Inbox, new area, new person;
 - **Views** — new view, plus edit, delete, and move for the focused saved view, or **Save as view…**
   for a focus view;
-- **General** — Undo (naming what it undoes), Keyboard shortcuts, Sync status.
+- **General** — Undo (naming what it undoes), Keyboard shortcuts, Sync status, **Getting started**
+  (the sheet), and **Take the tour**.
 
 Typing ranks entries by label (prefix, then word start, then substring) and keywords, ignoring case
 and accents, and adds every project and task (with its area › parent breadcrumb) as a **Go to**
@@ -249,7 +251,8 @@ After each write, one live-region toast says what happened ("Completed “Buy pa
 “Hallway” to Home") with **Undo** while it is the latest undoable step, and a dismiss button. It
 hides after 8 seconds. `Mod+Z` or the palette's **Undo** undo the newest step ("Undid: …"), one step
 at a time; with nothing left the toast says "Nothing to undo". The undo stack lives in the tab and
-is lost on reload.
+is lost on reload. On the keyboard layout the toast can also carry a one-time shortcut tip (see
+[Getting started](#getting-started)).
 
 ## Sync badge
 
@@ -279,6 +282,40 @@ The seed Trash view lists the rows deleted themselves — projects and tasks, th
 Trash with their area or ancestor stay out. Each row has **Restore** and the row menu; `R` restores
 the focused row. Restoring an area or item brings back everything in Trash with it. A focus view of
 a row in Trash (from a link or the conflicts list) shows the Trash notice. Trash takes no new rows.
+
+## Getting started
+
+Onboarding sits on top of the real UI. It never writes to the database: its progress lives in this
+browser's `localStorage` (`localaction.guide`) only — per device, never synced.
+
+**Welcome.** The first time a device opens a fresh database (no areas, items, or people, deleted
+ones included), a "Welcome to LocalAction" card offers **Start the tour** or **Not now**. A database
+that already has rows never shows it: the device counts the welcome as answered.
+
+**Tour.** Eight steps over the basics — adding a task, nesting rows, the row menu, search and
+commands, undo, saved views, areas, and sync — starting in Inbox. Each step is a non-modal card
+("Tour · N of 8") beside the element it is about, which gets an accent ring. The user does the thing
+for real and the card moves on by itself (adding a task, opening a row menu, opening the palette,
+undoing, …); **Back**, **Next**, and **End tour** (the card's close button, or Escape inside the
+card) are always there. The card hides while a modal dialog is open and takes focus only when focus
+was already in it; otherwise each step is announced. After the last step, "You're set" offers
+**Done** and **More to explore** (the sheet).
+
+**The sheet.** Getting started lists every feature in two groups: **Basics** (the tour's steps) and
+**Go further** (dates, backlog, people, notes, moving, projects, focus views, outliner typing,
+Trash, conflicts, every shortcut on wide screens, installing the app, and the command line). Each
+feature has an explored check, its shortcut on wide screens, one line of copy, and **Show me**,
+which closes the sheet and spotlights the feature where it lives with a single card (**Got it**). A
+feature counts as explored once it is used or shown; the sheet says "N of M explored". Below the
+groups, **Take the tour** restarts the tour at step 1 and **Show shortcut tips** switches tips on or
+off. The sheet opens from the navigation footer's **Getting started** button, the palette's
+**Getting started** (its **Take the tour** starts the tour directly), and the **Getting started**
+button in the keyboard shortcut sheet.
+
+**Shortcut tips.** On the keyboard layout (a wide screen with a fine pointer), the first time an
+action with a shortcut is done with the pointer, its toast adds a tip under the message — "Tip:
+press D on a focused row", or "from anywhere" for keys that work anywhere. Each shortcut is tipped
+once per device; renames, creates, and reordering never are.
 
 ## Layout and motion
 

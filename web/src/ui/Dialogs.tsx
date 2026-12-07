@@ -4,6 +4,7 @@ import ActionMenu from './ActionMenu.tsx';
 import { AppContext, type DialogState } from './app.ts';
 import Dialog from './Dialog.tsx';
 import { CreateDialog, NoteDialog, QuickAdd } from './Forms.tsx';
+import GuideSheet from './GuideSheet.tsx';
 import Nav from './Nav.tsx';
 import Palette from './Palette.tsx';
 import { HelpSheet, SyncDialog } from './Panels.tsx';
@@ -49,6 +50,9 @@ export default function Dialogs() {
       <Match when={of('note')}>{(d) => <NoteDialog target={d().ref} />}</Match>
       <Match when={of('view-editor')}>
         {(d) => <ViewEditor viewId={d().viewId} form={d().form} />}
+      </Match>
+      <Match when={of('guide')}>
+        <GuideSheet />
       </Match>
     </Switch>
   );

@@ -82,4 +82,8 @@
     <rect x="3.5" y="3.5" width="13" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
     <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M7 8 H13 M7 12 H11"/>
   </symbol>
+  <symbol id="guide-icon" viewBox="0 0 20 20">
+    <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M12.8 7.2 L11 11 L7.2 12.8 L9 9 Z"/>
+  </symbol>
 </svg>

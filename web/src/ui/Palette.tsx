@@ -243,6 +243,22 @@ export default function Palette(props: { target: EntityRef | null }) {
       keywords: 'offline pending rejected storage',
       run: then(() => app.openDialog({ type: 'sync' })),
     });
+    add({
+      id: 'guide',
+      label: 'Getting started',
+      group: 'General',
+      icon: 'guide',
+      keywords: 'help onboarding learn tips features',
+      run: then(() => app.openDialog({ type: 'guide' })),
+    });
+    add({
+      id: 'tour',
+      label: 'Take the tour',
+      group: 'General',
+      icon: 'guide',
+      keywords: 'onboarding walkthrough tutorial intro',
+      run: then(() => app.guide.startTour()),
+    });
     return entries;
   });
 

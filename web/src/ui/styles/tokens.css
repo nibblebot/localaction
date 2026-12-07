@@ -94,6 +94,8 @@
 
   --z-sticky: 20;
   --z-thumbbar: 50;
+  /* The onboarding coach card and ring: above the thumb bar, below the toast. */
+  --z-coach: 100;
   --z-toast: 110;
 
   font: 15px/1.5 var(--font-sans);

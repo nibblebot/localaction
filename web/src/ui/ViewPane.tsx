@@ -18,6 +18,7 @@ import {
 } from '../views/index.ts';
 import { AppContext, queryTitle, refOfRow } from './app.ts';
 import CodePreview, { codePreview } from './CodePreview.tsx';
+import { createCodeSuggest } from './CodeSuggest.tsx';
 import { viewPlacement } from './create.ts';
 import { itemTitle, nodesCount, rowName, timestampLabel } from './format.ts';
 import Icon from './Icon.tsx';
@@ -147,7 +148,8 @@ function TrashRow(props: { entry: EntityRow }) {
 
 /**
  * The dashed "add" field at the end of the view: adds where the view adds rows (`n`), or where its
- * `+area @person !date` codes say, previewed under the field.
+ * `+area @person !date` codes say, with the code being typed suggested and the codes previewed
+ * under the field.
  */
 function InlineAdd() {
   const app = useContext(AppContext);
@@ -159,6 +161,20 @@ function InlineAdd() {
     input.value = '';
     setText('');
   };
+  const suggest = createCodeSuggest({
+    text,
+    setText,
+    input: () => input,
+    tables: app.tables,
+    today: app.today,
+    onKeyDown: (event) => {
+      // Escape clears and leaves the field, unless it only closed the suggestions.
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      clear();
+      input.blur();
+    },
+  });
   // `n` focuses this field.
   createEffect(
     () => app.addRequest(),
@@ -186,6 +202,7 @@ function InlineAdd() {
         <Icon name="add" />
         <input
           ref={(el) => (input = el)}
+          {...suggest.field}
           id="inline-add"
           type="text"
           class="inline-add-input"
@@ -195,16 +212,9 @@ function InlineAdd() {
           placeholder="New task — +area @person !date"
           autocomplete="off"
           enterkeyhint="done"
-          onInput={(event) => setText(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              clear();
-              input.blur();
-            }
-          }}
         />
       </form>
+      <suggest.List />
       <CodePreview id={previewId} content={preview()} />
     </>
   );

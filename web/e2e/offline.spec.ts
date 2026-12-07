@@ -31,7 +31,7 @@ async function quickAdd(app: AppDriver, title: string): Promise<void> {
   if (app.mobile) await app.press(app.page.getByRole('button', { name: 'Quick add', exact: true }));
   else await app.page.keyboard.press('q');
   const dialog = app.dialog('Quick add to Inbox');
-  await dialog.getByRole('textbox', { name: 'Task' }).fill(title);
+  await dialog.getByRole('combobox', { name: 'Task' }).fill(title);
   await app.press(dialog.getByRole('button', { name: 'Add to Inbox' }));
   await expect(app.row(title)).toBeVisible();
 }

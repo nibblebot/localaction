@@ -121,8 +121,14 @@ defaults; the rest of those defaults still apply, wherever the row goes. As you 
 as chips under the field (the palette's option reads `Add “Buy milk” · Home · Dad · Tomorrow`), and
 a new top-level row's toast names the area or Inbox it went to. An unknown, ambiguous, or trashed
 name, a bad date, or a title made only of codes shows its error under the field instead; adding then
-creates nothing and keeps the text to fix. Renaming an outline row takes its text literally: codes
-work only when adding.
+creates nothing and keeps the text to fix. In quick add and the view's add field, a list under the
+field also offers what the code at the caret can name: `+` the areas and Inbox, `@` the people and
+Unassigned, and `!` the date words, each with the day it means today. Typing narrows it to the
+options with a word starting with what is typed (`+Ho` keeps Home, `@may` Aunt May); `↑` / `↓` move
+through it, and `Enter`, `Tab`, or a tap picks the highlighted option, completing the code with a
+space after it. When the code already names the highlighted option exactly, `Enter` adds the task
+instead. Escape closes just the list and keeps the text; typing or moving the caret opens it again.
+Renaming an outline row takes its text literally: codes work only when adding.
 
 **Opening.** Opening an area, task, or person (`o`, the palette, a breadcrumb, a navigation link)
 makes it the focused view. **Save as view** opens the view editor prefilled with that focus view.

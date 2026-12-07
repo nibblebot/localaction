@@ -62,7 +62,7 @@ const JOURNEYS: Record<ActionId, Journey> = {
       if (mobile) await app.press(page.getByRole('button', { name: 'Quick add', exact: true }));
       else await page.keyboard.press('q');
       const dialog = app.dialog('Quick add to Inbox');
-      await dialog.getByRole('textbox', { name: 'Task' }).fill('Buy stamps');
+      await dialog.getByRole('combobox', { name: 'Task' }).fill('Buy stamps');
       if (mobile) await app.press(dialog.getByRole('button', { name: 'Add to Inbox' }));
       else await page.keyboard.press('Enter');
       await expect(app.row('Buy stamps')).toHaveAttribute('data-row-type', 'task');

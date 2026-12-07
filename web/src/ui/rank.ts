@@ -52,6 +52,19 @@ export function matchScore(entry: Rankable, query: string): number {
 }
 
 /**
+ * True when every whitespace-separated token of `query` starts a word of the label or keywords
+ * (an empty query matches everything). Case- and diacritic-insensitive.
+ */
+export function startsWords(entry: Rankable, query: string): boolean {
+  const label = fold(entry.label);
+  const keywords = fold(entry.keywords ?? '');
+  return fold(query)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((token) => wordStarts(label, token) || wordStarts(keywords, token));
+}
+
+/**
  * The entries matching `query`, best first; equal scores keep their input order, so callers list
  * entries in their preferred order (current target's actions, then navigation, …). An empty query
  * keeps every entry in input order. At most `limit` entries.

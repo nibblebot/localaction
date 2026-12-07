@@ -47,7 +47,7 @@ test('a fresh database offers the tour, which moves on as the user does each ste
   // The tour starts in Inbox, at the add field; adding a task there is step 1 done.
   await expect(app.title).toHaveText('Inbox');
   let card = await expectStep(page, 1, 'Add a task');
-  const add = page.getByRole('textbox', { name: 'New task' });
+  const add = page.getByRole('combobox', { name: 'New task' });
   await add.fill('Buy milk');
   await add.press('Enter');
   await expect(app.row('Buy milk')).toBeVisible();

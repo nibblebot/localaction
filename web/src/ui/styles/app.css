@@ -894,7 +894,8 @@ kbd {
   overflow-wrap: anywhere;
 }
 
-.inline-add + .code-preview {
+.inline-add + .code-preview,
+.inline-add + .code-suggest + .code-preview {
   padding-inline: var(--space-2);
 }
 
@@ -905,6 +906,43 @@ kbd {
 .code-preview .chip {
   max-width: 100%;
   white-space: normal;
+}
+
+/* Suggestions for the code being typed into an add field: an in-flow list under the field, about
+   six options tall. Its options are buttons dressed as the palette's (`.combobox-option`). */
+.code-suggest {
+  flex: none;
+  max-height: calc(6.5 * (36px + var(--space-2)));
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.inline-add + .code-suggest {
+  margin-inline: var(--space-2);
+}
+
+.code-suggest-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.code-suggest-option {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  touch-action: manipulation;
+}
+
+.code-suggest-option:active {
+  background: var(--surface-active);
 }
 
 /* ── Dialogs ─────────────────────────────────────────────────────────────────────────────── */

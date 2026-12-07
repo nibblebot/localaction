@@ -13,7 +13,7 @@ test('primary flows work from the keyboard alone with a visible focus ring', asy
 
   // Add from the view's add field.
   await key('n');
-  const add = page.getByRole('textbox', { name: 'New task' });
+  const add = page.getByRole('combobox', { name: 'New task' });
   await app.expectFocusRing(add);
   await page.keyboard.type('Gamma');
   await key('Enter');
@@ -71,7 +71,7 @@ test('primary flows work from the keyboard alone with a visible focus ring', asy
   await app.expectFocusRing(app.row('Beta later'));
   await key('q');
   await app.expectFocusRing(
-    app.dialog('Quick add to Inbox').getByRole('textbox', { name: 'Task' }),
+    app.dialog('Quick add to Inbox').getByRole('combobox', { name: 'Task' }),
   );
   await page.keyboard.type('Delta');
   await key('Enter');

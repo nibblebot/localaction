@@ -3,6 +3,7 @@ import { createMemo, createSignal, createUniqueId, Show, useContext } from 'soli
 import type { EntityRef } from '../actions/index.ts';
 import { AppContext } from './app.ts';
 import CodePreview, { codePreview } from './CodePreview.tsx';
+import { createCodeSuggest } from './CodeSuggest.tsx';
 import Dialog, { DialogHeader } from './Dialog.tsx';
 import { refName } from './format.ts';
 import { NoteView } from './Note.tsx';
@@ -82,7 +83,8 @@ export function NoteDialog(props: { target: EntityRef }) {
 
 /**
  * Quick add (contract §10): one task into Inbox, or into the area a `+area` code names, with the
- * typed codes previewed under the field. A text with bad codes stays, with its error, to fix.
+ * code being typed suggested and the typed codes previewed under the field. A text with bad codes
+ * stays, with its error, to fix.
  */
 export function QuickAdd() {
   const app = useContext(AppContext);
@@ -90,6 +92,13 @@ export function QuickAdd() {
   const preview = createMemo(() => codePreview(title(), app.tables, app.today()));
   const previewId = createUniqueId();
   let input!: HTMLInputElement;
+  const suggest = createCodeSuggest({
+    text: title,
+    setText: setTitle,
+    input: () => input,
+    tables: app.tables,
+    today: app.today,
+  });
   return (
     <Dialog label="Quick add to Inbox" class="sheet small" onClose={() => app.closeDialog()}>
       <DialogHeader title="Quick add to Inbox" onClose={() => app.closeDialog()} />
@@ -110,19 +119,20 @@ export function QuickAdd() {
           <span>Task</span>
           <input
             ref={(el) => (input = el)}
+            {...suggest.field}
             type="text"
             aria-label="Task"
             aria-invalid={preview()?.error ? 'true' : 'false'}
             aria-describedby={preview() ? previewId : undefined}
             placeholder="Title +area @person !date"
             value={title()}
-            onInput={(event) => setTitle(event.currentTarget.value)}
             autocomplete="off"
             enterkeyhint="done"
             required
             autofocus
           />
         </label>
+        <suggest.List />
         <CodePreview id={previewId} content={preview()} />
         <div class="dialog-actions">
           <button type="submit" class="button primary">

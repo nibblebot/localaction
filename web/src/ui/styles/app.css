@@ -1849,15 +1849,27 @@ select[aria-invalid='true'] {
   touch-action: manipulation;
 }
 
+/* Quiet at rest (DESIGN.md: quiet controls that wake under the hand): a faint border on the canvas
+   and muted text; hover lifts the border, focus gives the field a surface and full ink. */
 .query-input {
   width: 100%;
   min-width: 0;
   min-height: var(--icon-button-control);
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text-h);
+  background: transparent;
+  color: var(--text-muted);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+@media (hover: hover) {
+  .query-input:hover {
+    border-color: var(--border-strong);
+  }
 }
 
 .query-input::placeholder {
@@ -1869,6 +1881,8 @@ select[aria-invalid='true'] {
   border-color: var(--accent);
   outline: 2px solid var(--accent);
   outline-offset: 0;
+  background: var(--surface);
+  color: var(--text-h);
 }
 
 .query-input[aria-invalid='true'] {
@@ -1900,22 +1914,39 @@ select[aria-invalid='true'] {
   max-width: 100%;
   min-height: var(--icon-button-control);
   padding: 0 var(--space-2);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text-h);
+  background: transparent;
+  color: var(--text-muted);
   font-size: var(--text-sm);
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+/* Only the closed select is quiet; its open list keeps full ink on a surface of its own. */
+.query-select option {
+  background: var(--surface);
+  color: var(--text-h);
 }
 
 @media (hover: hover) {
   .query-select:hover {
+    border-color: var(--border-strong);
     background: var(--surface-hover);
+    color: var(--text-h);
   }
+}
+
+.query-select:focus-visible {
+  color: var(--text-h);
 }
 
 .query-select:active {
   background: var(--surface-active);
+  color: var(--text-h);
 }
 
 /* Narrow screens: the selects share a row beneath the field; the buttons wrap below them. */

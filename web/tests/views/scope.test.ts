@@ -14,7 +14,7 @@ const world = tables({
   people: [person('ann'), person('bob')],
   items: [
     item('note', { position: 'a0' }),
-    item('launch', { kind: 'project', area_id: 'work', position: 'a0' }),
+    item('launch', { area_id: 'work', position: 'a0' }),
     item('spec', { parent_id: 'launch', position: 'a0', assignee_id: 'ann' }),
     item('review', { parent_id: 'spec', position: 'a0', assignee_id: 'ann' }),
     item('slides', { parent_id: 'launch', position: 'a1', assignee_id: 'bob' }),

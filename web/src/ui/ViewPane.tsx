@@ -9,7 +9,6 @@ import {
   Show,
   useContext,
 } from 'solid-js';
-import type { Kind } from '../contract.ts';
 import {
   evaluateView,
   type EntityRow,
@@ -17,7 +16,8 @@ import {
   type ViewDef,
   type ViewGroup,
 } from '../views/index.ts';
-import { AppContext, refOfRow } from './app.ts';
+import { AppContext, queryTitle, refOfRow } from './app.ts';
+import CodePreview, { codePreview } from './CodePreview.tsx';
 import { viewPlacement } from './create.ts';
 import { itemTitle, nodesCount, rowName, timestampLabel } from './format.ts';
 import Icon from './Icon.tsx';
@@ -67,7 +67,7 @@ function OutlineGroup(props: {
 
 const TRASH_TYPE: Record<EntityRow['table'], string> = {
   areas: 'Area',
-  items: 'Item',
+  items: 'Task',
   people: 'Person',
 };
 
@@ -77,12 +77,6 @@ function TrashRow(props: { entry: EntityRow }) {
   const ref = () => refOfRow(props.entry.table, props.entry.row);
   const name = (): string =>
     props.entry.table === 'items' ? itemTitle(props.entry.row) : rowName(props.entry.row);
-  const typeLabel = (): string =>
-    props.entry.table === 'items'
-      ? props.entry.row.kind === 'project'
-        ? 'Project'
-        : 'Task'
-      : TRASH_TYPE[props.entry.table];
   const metaId = createUniqueId();
   return (
     <li
@@ -102,15 +96,13 @@ function TrashRow(props: { entry: EntityRow }) {
               ? 'area'
               : props.entry.table === 'people'
                 ? 'person'
-                : props.entry.row.kind === 'project'
-                  ? 'project'
-                  : 'check'
+                : 'check'
           }
           class="kind-icon"
         />
         <span class="row-title-text">{name()}</span>
         <span class="row-meta" id={metaId}>
-          <span class="chip quiet">{typeLabel()}</span>
+          <span class="chip quiet">{TRASH_TYPE[props.entry.table]}</span>
           <Show when={props.entry.row.deleted_at}>
             {(at) => <span class="muted">Deleted {timestampLabel(at())}</span>}
           </Show>
@@ -153,65 +145,68 @@ function TrashRow(props: { entry: EntityRow }) {
   );
 }
 
-/** The dashed "add" field at the end of the view: adds where the view adds rows (`n`). */
-function InlineAdd(props: { def: ViewDef }) {
+/**
+ * The dashed "add" field at the end of the view: adds where the view adds rows (`n`), or where its
+ * `+area @person !date` codes say, previewed under the field.
+ */
+function InlineAdd() {
   const app = useContext(AppContext);
-  const [kind, setKind] = createSignal<Kind>('task');
+  const [text, setText] = createSignal('');
+  const preview = createMemo(() => codePreview(text(), app.tables, app.today()));
+  const previewId = createUniqueId();
   let input!: HTMLInputElement;
-  // Projects are roots: an item's view adds subtasks only.
-  const canProject = (): boolean => viewPlacement(props.def)?.parent_id === null;
-  const effectiveKind = (): Kind => (canProject() ? kind() : 'task');
-  // `n` / `Shift+N` focus this field with the kind they ask for.
+  const clear = (): void => {
+    input.value = '';
+    setText('');
+  };
+  // `n` focuses this field.
   createEffect(
     () => app.addRequest(),
     (request) => {
-      if (!request) return;
-      setKind(request.kind);
-      input.focus();
+      if (request) input.focus();
     },
     { defer: true },
   );
   return (
-    <form
-      class="inline-add"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const title = input.value.trim();
-        if (title === '') return;
-        app.addToView(title, effectiveKind());
-        input.value = '';
-      }}
-    >
-      <Icon name="add" />
-      <input
-        ref={(el) => (input = el)}
-        id="inline-add"
-        type="text"
-        class="inline-add-input"
-        aria-label={effectiveKind() === 'project' ? 'New project' : 'New task'}
-        placeholder={effectiveKind() === 'project' ? 'New project' : 'New task'}
-        autocomplete="off"
-        enterkeyhint="done"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            input.value = '';
-            setKind('task');
-            input.blur();
+    <>
+      <form
+        class="inline-add"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const typed = input.value.trim();
+          if (typed === '') return;
+          // Bad codes create nothing: the text and its error stay to fix.
+          if (app.addToView(typed) === null) {
+            input.focus();
+            return;
           }
+          clear();
         }}
-      />
-      <Show when={canProject()}>
-        <button
-          type="button"
-          class={['chip', 'toggle', { active: kind() === 'project' }]}
-          aria-pressed={kind() === 'project' ? 'true' : 'false'}
-          onClick={() => setKind(kind() === 'project' ? 'task' : 'project')}
-        >
-          Project
-        </button>
-      </Show>
-    </form>
+      >
+        <Icon name="add" />
+        <input
+          ref={(el) => (input = el)}
+          id="inline-add"
+          type="text"
+          class="inline-add-input"
+          aria-label="New task"
+          aria-invalid={preview()?.error ? 'true' : 'false'}
+          aria-describedby={preview() ? previewId : undefined}
+          placeholder="New task — +area @person !date"
+          autocomplete="off"
+          enterkeyhint="done"
+          onInput={(event) => setText(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              clear();
+              input.blur();
+            }
+          }}
+        />
+      </form>
+      <CodePreview id={previewId} content={preview()} />
+    </>
   );
 }
 
@@ -287,6 +282,8 @@ export default function ViewPane() {
         return itemTitle(f.item);
       case 'person':
         return rowName(f.person);
+      case 'query':
+        return queryTitle(app.tables, f.base);
       default:
         return '';
     }
@@ -314,7 +311,7 @@ export default function ViewPane() {
                     fallback={
                       <p class="empty">
                         Nothing here yet.
-                        <Show when={viewPlacement(d())}> Press N to add a task.</Show>
+                        <Show when={viewPlacement(d())}> Press n to add a task.</Show>
                       </p>
                     }
                   >
@@ -336,7 +333,7 @@ export default function ViewPane() {
             </div>
           </OutlineContext>
           <Show when={viewPlacement(d())}>
-            <InlineAdd def={d()} />
+            <InlineAdd />
           </Show>
         </section>
       )}

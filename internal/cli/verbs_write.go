@@ -30,9 +30,8 @@ func runAddPerson(c *call) error {
 	return c.write([]*planned{{cmd: putCmd("people", c.newID(1), map[string]any{"name": strings.Join(c.args, " ")})}})
 }
 
-// runAddItem serves `add project` and `add task`.
-func runAddItem(c *call) error {
-	kind := strings.Fields(c.cmd.path)[1]
+// runAddTask serves `add task`.
+func runAddTask(c *call) error {
 	if err := c.argCount(1, -1); err != nil {
 		return err
 	}
@@ -44,7 +43,7 @@ func runAddItem(c *call) error {
 	if err != nil {
 		return err
 	}
-	values := map[string]any{"kind": kind, "title": strings.Join(c.args, " "), "parent_id": nil, "area_id": nil}
+	values := map[string]any{"title": strings.Join(c.args, " "), "parent_id": nil, "area_id": nil}
 	p := &planned{cmd: putCmd("items", c.newID(1), values)}
 	if c.p.has("status") {
 		values["status"] = c.p.get("status")
@@ -82,7 +81,7 @@ func runAddItem(c *call) error {
 	var at placement
 	switch where {
 	case "parent":
-		t, err := st.resolveIn(c.p.get("parent"), "--parent", "project", "task")
+		t, err := st.resolveIn(c.p.get("parent"), "--parent", "task")
 		if err != nil {
 			return err
 		}
@@ -100,7 +99,7 @@ func runAddItem(c *call) error {
 	}
 
 	// --before/--after: a key next to the sibling, in its placement unless one was given.
-	sib, err := st.resolveIn(c.p.get(order), "--"+order, "project", "task")
+	sib, err := st.resolveIn(c.p.get(order), "--"+order, "task")
 	if err != nil {
 		return err
 	}
@@ -111,11 +110,8 @@ func runAddItem(c *call) error {
 	p.extends = true
 	p.fill = func(cmd map[string]any) ([]map[string]any, error) {
 		sibAt := placementOf(sib.row)
-		switch {
-		case where != "" && sibAt != at:
+		if where != "" && sibAt != at {
 			return nil, usageErr("--%s %s is not in the placement --%s names", order, sib.id, where)
-		case kind == "project" && sibAt.parent != "":
-			return nil, usageErr("a project is always a root; --%s %s is a subtask", order, sib.id)
 		}
 		ordered := keysOf(st.liveSiblings(sibAt, ""))
 		index := slices.IndexFunc(ordered, func(k keyed) bool { return k.id == sib.id })
@@ -134,18 +130,17 @@ func runAddItem(c *call) error {
 	return c.write([]*planned{p})
 }
 
-// setFlags lists the kinds each `set` flag applies to.
+// setFlags lists the row types each `set` flag applies to.
 var setFlags = []struct {
 	flags []string
-	kinds []string
+	types []string
 }{
-	{[]string{"title", "name"}, []string{"area", "project", "task", "person", "view"}},
-	{[]string{"body"}, []string{"area", "project", "task"}},
+	{[]string{"title", "name"}, []string{"area", "task", "person", "view"}},
+	{[]string{"body"}, []string{"area", "task"}},
 	{[]string{"color", "no-color"}, []string{"area"}},
-	{[]string{"date", "no-date"}, []string{"project", "task"}},
-	{[]string{"assignee", "unassign"}, []string{"project", "task"}},
-	{[]string{"status"}, []string{"project", "task"}},
-	{[]string{"kind"}, []string{"project", "task"}},
+	{[]string{"date", "no-date"}, []string{"task"}},
+	{[]string{"assignee", "unassign"}, []string{"task"}},
+	{[]string{"status"}, []string{"task"}},
 }
 
 func runSet(c *call) error {
@@ -164,7 +159,7 @@ func runSet(c *call) error {
 	}
 	if given == 0 {
 		return usageErr("set needs at least one of --title/--name, --body, --color/--no-color, " +
-			"--date/--no-date, --assignee/--unassign, --status, --kind")
+			"--date/--no-date, --assignee/--unassign, --status")
 	}
 	st, err := c.state()
 	if err != nil {
@@ -174,11 +169,11 @@ func runSet(c *call) error {
 	if err != nil {
 		return err
 	}
-	kind := singular(t.table, t.row)
+	typ := singular(t.table)
 	for _, g := range setFlags {
 		for _, f := range g.flags {
-			if c.p.has(f) && !slices.Contains(g.kinds, kind) {
-				return usageErr("--%s applies to a %s; %s is a %s", f, strings.Join(g.kinds, ", "), t.id, kind)
+			if c.p.has(f) && !slices.Contains(g.types, typ) {
+				return usageErr("--%s applies to a %s; %s is a %s", f, strings.Join(g.types, ", "), t.id, typ)
 			}
 		}
 	}
@@ -229,9 +224,6 @@ func runSet(c *call) error {
 	if c.p.has("status") {
 		values["status"] = c.p.get("status")
 	}
-	if c.p.has("kind") {
-		values["kind"] = c.p.get("kind")
-	}
 	return c.write([]*planned{p})
 }
 
@@ -247,7 +239,7 @@ func runStatus(status string) func(c *call) error {
 		}
 		var plans []*planned
 		for _, arg := range c.args {
-			t, err := st.resolveIn(arg, "", "project", "task")
+			t, err := st.resolveIn(arg, "", "task")
 			if err != nil {
 				return err
 			}
@@ -316,12 +308,12 @@ func runMv(c *call) error {
 	case "areas", "views":
 		if where != "" || shift != "" {
 			return usageErr("a %s has no placement; reorder it with --before, --after, --first, --last, --up, or --down",
-				singular(t.table, t.row))
+				singular(t.table))
 		}
 		return c.mvFlat(st, t, order)
 	case "items":
 	default:
-		return usageErr("a %s cannot be moved", singular(t.table, t.row))
+		return usageErr("a %s cannot be moved", singular(t.table))
 	}
 	switch shift {
 	case "indent":
@@ -341,7 +333,7 @@ func runMv(c *call) error {
 		}
 		at.area = area.id
 	case "parent":
-		parent, err := st.resolveIn(c.p.get("parent"), "--parent", "project", "task")
+		parent, err := st.resolveIn(c.p.get("parent"), "--parent", "task")
 		if err != nil {
 			return err
 		}
@@ -354,7 +346,7 @@ func runMv(c *call) error {
 	}
 	var sib target
 	if order == "before" || order == "after" {
-		if sib, err = st.resolveIn(c.p.get(order), "--"+order, "project", "task"); err != nil {
+		if sib, err = st.resolveIn(c.p.get(order), "--"+order, "task"); err != nil {
 			return err
 		}
 		if sib.id == t.id {
@@ -442,7 +434,7 @@ func (c *call) mvFlat(st *state, t target, order string) error {
 	var sib target
 	if order == "before" || order == "after" {
 		var err error
-		if sib, err = st.resolveIn(c.p.get(order), "--"+order, singular(t.table, t.row)); err != nil {
+		if sib, err = st.resolveIn(c.p.get(order), "--"+order, singular(t.table)); err != nil {
 			return err
 		}
 		if sib.id == t.id {

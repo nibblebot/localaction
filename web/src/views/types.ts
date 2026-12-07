@@ -32,10 +32,9 @@ export interface ViewGroup<R> {
    * - `none`: `all`
    * - `status`: `open`, `backlog`, `done`
    * - `area`: `inbox`, `area:<area id>`
-   * - `date`: `overdue`, `today`, `tomorrow`, the `YYYY-MM-DD` of each remaining weekday, `later`,
-   *   `none`
+   * - `date`: `overdue`, `today`, `tomorrow`, the `YYYY-MM-DD` of each day from `today+2` through
+   *   `today+6`, `later` (after `today+6`), `none`
    * - `assignee`: `unassigned`, `person:<person id>`
-   * - `kind`: `project`, `task`
    *
    * Trash results add `areas` and `people` (unless `group_by` is `none`).
    */

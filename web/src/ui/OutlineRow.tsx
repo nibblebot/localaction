@@ -41,19 +41,10 @@ export default function OutlineRow(props: { node: OutlineNode; level: number }) 
       aria-describedby={metaId}
       tabindex={outline.tabStop() === item().id ? 0 : -1}
       data-row-id={item().id}
-      data-row-type={item().kind}
+      data-row-type="task"
       class="row-item"
     >
-      <div
-        class={[
-          'row',
-          {
-            done: done(),
-            backlog: item().status === 'backlog',
-            project: item().kind === 'project',
-          },
-        ]}
-      >
+      <div class={['row', { done: done(), backlog: item().status === 'backlog' }]}>
         <input
           type="checkbox"
           class="check"
@@ -67,9 +58,6 @@ export default function OutlineRow(props: { node: OutlineNode; level: number }) 
             event.currentTarget.checked = app.engine.current().items[item().id]?.status === 'done';
           }}
         />
-        <Show when={item().kind === 'project'}>
-          <Icon name="project" class="kind-icon" />
-        </Show>
         <InlineText
           class="row-title"
           value={item().title}
@@ -79,12 +67,20 @@ export default function OutlineRow(props: { node: OutlineNode; level: number }) 
           tabindex={-1}
           onCommit={(text) => app.perform('rename', ref(), { text })}
           onEnter={(input) => {
-            // Enter on an empty row stops editing; otherwise it starts the next row.
-            if (input.value.trim() === '') row.focus();
-            else app.addSibling(item());
+            // On a row just added, Enter starts the next one, so new rows chain; a rename (or an
+            // empty title) only saves and returns to the row.
+            if (input.value.trim() !== '' && app.addingRow() === item().id) {
+              app.addSibling(item());
+              return;
+            }
+            app.setAddingRow(null);
+            row.focus();
           }}
           escapeSaves
-          onEscape={() => row.focus()}
+          onEscape={() => {
+            app.setAddingRow(null);
+            row.focus();
+          }}
           onKeyDown={(event, input, commit) => {
             if (event.key === 'Tab') {
               // As on the row: indent / outdent where that applies, else Tab moves on.
@@ -107,6 +103,9 @@ export default function OutlineRow(props: { node: OutlineNode; level: number }) 
               const rows = outlineRows();
               const above = rows[rows.indexOf(row) - 1]?.dataset.rowId;
               const neighbours = rowNeighbours(item().id);
+              // Removing the row being added keeps the run going from the row above only when that
+              // row was added in the same run; an existing row above is a rename, so Enter saves.
+              if (app.addingRow() === item().id) app.setAddingRow(above ?? null);
               app.perform('delete', ref(), {});
               if (above) focusRow(above, true);
               else refocusAfter(neighbours);

@@ -167,7 +167,7 @@ func TestCLIScenario(t *testing.T) {
 	srv := startServer(t)
 	sc := &scenario{t: t, srv: srv, used: map[string][][]string{}}
 
-	// Areas, a person, a project, and nested tasks.
+	// Areas, a person, a root task, and nested tasks.
 	home := sc.one("area.create", "add", "area", "Home", "--color", "blue")
 	wantRow(t, home, "name", "Home")
 	wantRow(t, home, "color", "blue")
@@ -176,16 +176,15 @@ func TestCLIScenario(t *testing.T) {
 	wantRow(t, work, "body", "Desk things\n")
 	ann := sc.one("person.create", "add", "person", "Ann")
 	wantRow(t, ann, "name", "Ann")
-	reno := sc.one("project.create", "add", "project", "Renovate", "--area", home.ID[:8], "--date", "2026-12-24",
+	reno := sc.one("task.create", "add", "task", "Renovate", "--area", home.ID[:8], "--date", "2026-12-24",
 		"--assignee", ann.ID, "--body", "big job")
-	for col, want := range map[string]any{"kind": "project", "area_id": home.ID, "parent_id": nil,
+	for col, want := range map[string]any{"area_id": home.ID, "parent_id": nil,
 		"date": "2026-12-24", "assignee_id": ann.ID, "body": "big job", "status": "open"} {
 		wantRow(t, reno, col, want)
 	}
 	sand := sc.one("child.add", "add", "task", "Sand floor", "--parent", reno.ID)
 	wantRow(t, sand, "parent_id", reno.ID)
 	wantRow(t, sand, "area_id", nil)
-	wantRow(t, sand, "kind", "task")
 	paint := sc.one("child.add", "add", "task", "Paint", "--parent", reno.ID)
 	trim := sc.one("child.add", "add", "task", "Trim", "--parent", reno.ID)
 	edges := sc.one("child.add", "add", "task", "Edges", "--parent", sand.ID)
@@ -206,11 +205,12 @@ func TestCLIScenario(t *testing.T) {
 	wantRow(t, desk, "date", today(0))
 	wantRow(t, desk, "assignee_id", ann.ID)
 	wantRow(t, sc.one("date.set", "set", desk.ID, "--date", "2026-01-15"), "date", "2026-01-15")
-	big := sc.one("project.create", "add", "project", "Garden", "--status", "backlog")
+	big := sc.one("task.create", "add", "task", "Garden", "--status", "backlog")
 	wantRow(t, big, "status", "backlog")
 	wantRow(t, big, "area_id", nil)
 
 	// Assign, date, rename, notes, colour.
+	sc.one("task.create", "add", "task", "Solo")
 	wantRow(t, sc.one("assignee.set", "set", paint.ID, "--assignee", ann.ID[:6]), "assignee_id", ann.ID)
 	wantRow(t, sc.one("assignee.clear", "set", paint.ID, "--unassign"), "assignee_id", nil)
 	wantRow(t, sc.one("date.set", "set", paint.ID, "--date", "tomorrow"), "date", today(1))
@@ -286,11 +286,6 @@ func TestCLIScenario(t *testing.T) {
 		t.Fatalf("a move to the current placement sends nothing: %+v", rs)
 	}
 
-	// Convert task ⇄ project.
-	solo := sc.one("task.create", "add", "task", "Solo")
-	wantRow(t, sc.one("convert.to_project", "set", solo.ID, "--kind", "project"), "kind", "project")
-	wantRow(t, sc.one("convert.to_task", "set", solo.ID, "--kind", "task"), "kind", "task")
-
 	// Complete, reopen, backlog.
 	rs := sc.write("complete", "done", trim.ID, edges.ID)
 	if len(rs) != 2 || rs[0].ID != trim.ID || rs[1].ID != edges.ID {
@@ -315,7 +310,7 @@ func TestCLIScenario(t *testing.T) {
 	if tree.code != 0 {
 		t.Fatal(tree)
 	}
-	wantLines := []string{"Inbox", "House  " + home.ID[:8], "  " + reno.ID[:8] + " [ ] Renovate  (project)  2026-12-24  @Ann B",
+	wantLines := []string{"Inbox", "House  " + home.ID[:8], "  " + reno.ID[:8] + " [ ] Renovate  2026-12-24  @Ann B",
 		"    " + sand.ID[:8] + " [ ] Sand floor", "      " + edges.ID[:8] + " [ ] Edges",
 		"    " + trim.ID[:8] + " [ ] Trim", "      " + call.ID[:8] + " [ ] Call the plumber"}
 	for _, l := range wantLines {
@@ -334,10 +329,6 @@ func TestCLIScenario(t *testing.T) {
 	sc.read("", &items, "ls", "tasks", "--status", "done")
 	if got := labels(items); !slices.Equal(got, []string{"Finish"}) {
 		t.Fatalf("ls tasks --status done: %q", got)
-	}
-	sc.read("", &items, "ls", "projects", "--all")
-	if got := labels(items); !slices.Equal(got, []string{"Garden", "Renovate"}) {
-		t.Fatalf("ls projects --all: %q", got)
 	}
 	sc.read("", &items, "ls", "--all", "--inbox")
 	if got := labels(items); !slices.Equal(got, []string{"Someday", "Garden", "Solo"}) {
@@ -363,7 +354,7 @@ func TestCLIScenario(t *testing.T) {
 	}
 	shownReno := sc.show("open", reno.ID[:6])
 	if shownReno.Table != "items" || sv(shownReno.Row["id"]) != reno.ID || len(shownReno.Children) != 5 {
-		t.Fatalf("show project: %+v", shownReno)
+		t.Fatalf("show task: %+v", shownReno)
 	}
 	if shownHome := sc.show("open", home.ID); shownHome.Table != "areas" || !slices.Equal(labels(shownHome.Contents), []string{"Renovate"}) {
 		t.Fatalf("show area: %+v", shownHome)
@@ -448,13 +439,11 @@ func TestCLIScenario(t *testing.T) {
 		t.Fatalf("placement_trashed output: %+v", doc)
 	}
 	orphanConflict := sv(doc.Results[0].Conflicts[0]["id"])
-	sc.fail("convert.to_project", exitConflict, "convert_not_root", "set", paint.ID, "--kind", "project")
-	sc.fail("move.under", exitConflict, "project_not_nestable", "mv", reno.ID, "--parent", trim.ID)
 	sc.fail("move.under", exitConflict, "move_cycle", "mv", trim.ID, "--parent", call.ID)
 	sc.fail("rename", exitConflict, "edit_in_trash", "set", edges.ID, "--title", "Edges and corners")
-	human := sc.run("", "", "set", paint.ID, "--kind", "project")
-	if human.code != exitConflict || !strings.Contains(human.stdout, " convert_not_root: ") ||
-		human.stderr != "localaction: applied, but a conflict rule changed the outcome: convert_not_root\n" {
+	human := sc.run("", "", "mv", trim.ID, "--parent", call.ID)
+	if human.code != exitConflict || !strings.Contains(human.stdout, " move_cycle: ") ||
+		human.stderr != "localaction: applied, but a conflict rule changed the outcome: move_cycle\n" {
 		t.Fatalf("human conflict output\n%s", human)
 	}
 	var conflicts []M
@@ -463,15 +452,14 @@ func TestCLIScenario(t *testing.T) {
 	for _, c := range conflicts {
 		rules = append(rules, sv(c["rule"]))
 	}
-	if !slices.Equal(rules, []string{"placement_trashed", "convert_not_root", "project_not_nestable", "move_cycle",
-		"edit_in_trash", "convert_not_root"}) {
+	if !slices.Equal(rules, []string{"placement_trashed", "move_cycle", "edit_in_trash", "move_cycle"}) {
 		t.Fatalf("conflict ls rules %q", rules)
 	}
 	sc.one("", "rm", orphanConflict)
 	sc.read("", &conflicts, "conflict", "ls")
 	var all []M
 	sc.read("", &all, "conflict", "ls", "--all")
-	if len(conflicts) != 5 || len(all) != 6 {
+	if len(conflicts) != 3 || len(all) != 4 {
 		t.Fatalf("dismissed conflict: %d listed, %d with --all", len(conflicts), len(all))
 	}
 	sc.one("restore", "restore", sand.ID)
@@ -494,7 +482,7 @@ func TestCLIScenario(t *testing.T) {
 		{"set", home.ID, "--date", "today"}, {"set", paint.ID, "--date", "next week"},
 		{"set", paint.ID, "--date", "today", "--no-date"}, {"mv", paint.ID, "--indent", "--outdent"},
 		{"mv", paint.ID}, {"mv", home.ID, "--inbox"}, {"mv", paint.ID, "--area", home.ID, "--up"},
-		{"add", "project", "P", "--parent", reno.ID}, {"ls", "people", "--status", "done"},
+		{"ls", "people", "--status", "done"},
 		{"ls", "--status", "finished"}, {"show"}, {"log", "--limit", "0"}, {"query"},
 		{"show", "--idempotency-key", "k", reno.ID}, {"bogus-verb"},
 	} {
@@ -585,7 +573,7 @@ func TestCLIScenario(t *testing.T) {
 		Enums map[string][]string `json:"enums"`
 	}
 	sc.read("", &schema, "schema")
-	if schema.SchemaVersion != contract.SchemaVersion() || len(schema.Tables) == 0 || !slices.Equal(schema.Enums["kind"], []string{"project", "task"}) {
+	if schema.SchemaVersion != contract.SchemaVersion() || len(schema.Tables) == 0 || !slices.Equal(schema.Enums["status"], contract.Enum("status")) {
 		t.Fatalf("schema: %+v", schema)
 	}
 	for _, args := range [][]string{{"help"}, {"help", "mv"}, {"mv", "--help"}, {"add", "task", "-h"}, {"--help"}} {
@@ -617,10 +605,10 @@ func TestCLIScenario(t *testing.T) {
 	})
 }
 
-// finishID returns the id of the project's child titled Finish.
-func finishID(sc *scenario, project string) string {
+// finishID returns the id of the task's child titled Finish.
+func finishID(sc *scenario, parent string) string {
 	sc.t.Helper()
-	for _, c := range sc.show("", project).Children {
+	for _, c := range sc.show("", parent).Children {
 		if c["title"] == "Finish" {
 			return sv(c["id"])
 		}

@@ -1,4 +1,5 @@
-// The main pane: one focused view (saved view, area, project, task, person), or the conflicts list.
+// The main pane: one focused view (saved view, area, task, person, or a query), or the conflicts
+// list.
 import { Match, Switch, useContext } from 'solid-js';
 import { AppContext } from './app.ts';
 import Conflicts from './Conflicts.tsx';
@@ -8,7 +9,7 @@ export default function MainPane() {
   const app = useContext(AppContext);
   const missingLabel = (): string => {
     const f = app.focus();
-    if (f.kind !== 'missing' || f.route.type === 'conflicts') return '';
+    if (f.kind !== 'missing') return '';
     return { view: 'view', area: 'area', item: 'item', person: 'person' }[f.route.type];
   };
   return (

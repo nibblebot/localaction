@@ -83,6 +83,63 @@ test('primary flows work from the keyboard alone with a visible focus ring', asy
   await expect(app.row('Delta')).toHaveCount(0);
 });
 
+test('Enter on a renamed row only saves; on rows being added it chains', async ({
+  app,
+  page,
+  server,
+}) => {
+  await server.seed(new Seed().task('Alpha').commands);
+  await app.open();
+  const titles = () =>
+    page
+      .getByRole('treeitem')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')));
+
+  // Renaming an existing row: Enter saves and returns to the row, adding nothing.
+  await app.rowKey('Alpha', 'Enter');
+  await expect(app.row('Alpha').getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await page.keyboard.type(' one');
+  await page.keyboard.press('Enter');
+  await expect(app.row('Alpha one')).toBeFocused();
+  await expect.poll(titles).toEqual(['Alpha one']);
+
+  // Adding rows: each Enter starts the next one, and Enter on the empty last row ends the run.
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('Beta');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Gamma');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect.poll(titles).toEqual(['Alpha one', 'Beta', 'Gamma', 'Untitled']);
+
+  // Renaming one of the new rows later saves only.
+  await app.rowKey('Beta', 'F2');
+  await page.keyboard.type('!');
+  await page.keyboard.press('Enter');
+  await expect(app.row('Beta!')).toBeFocused();
+  await expect.poll(titles).toEqual(['Alpha one', 'Beta!', 'Gamma', 'Untitled']);
+
+  // Backspace on an emptied new row lands in the row above: an existing row there is a rename, so
+  // Enter only saves.
+  await app.rowKey('Gamma', 'Shift+Enter');
+  await page.keyboard.press('Backspace');
+  await expect(app.row('Gamma').getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(app.row('Gamma')).toBeFocused();
+  await expect.poll(titles).toEqual(['Alpha one', 'Beta!', 'Gamma', 'Untitled']);
+
+  // A row added in the same run keeps the run going.
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('Delta');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Backspace');
+  await expect(app.row('Delta').getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect
+    .poll(titles)
+    .toEqual(['Alpha one', 'Beta!', 'Gamma', 'Delta', 'Untitled', 'Untitled']);
+});
+
 test('every Tab stop shows a visible focus ring', async ({ app, page, server }) => {
   await server.seed(new Seed().area('Home').person('Ada').task('Alpha').task('Beta').commands);
   await app.open();

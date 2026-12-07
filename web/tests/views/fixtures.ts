@@ -19,11 +19,10 @@ export function area(id: string, fields: Partial<Area> = {}): Area {
   };
 }
 
-/** A task by default; `status: 'done'` also stamps `completed_at` unless given. */
+/** An item; `status: 'done'` also stamps `completed_at` unless given. */
 export function item(id: string, fields: Partial<Item> = {}): Item {
   return {
     id,
-    kind: 'task',
     title: id,
     body: '',
     position: 'a0',

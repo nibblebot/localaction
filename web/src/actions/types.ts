@@ -2,8 +2,8 @@
 import type { ColorId, Command } from '../contract.ts';
 import type { Placement, Tables } from '../model/tree.ts';
 
-/** Entity types a target names; `project` and `task` must match the item's `kind`. */
-export type EntityType = 'area' | 'project' | 'task' | 'person';
+/** Entity types a target names; every item is a `task`. */
+export type EntityType = 'area' | 'task' | 'person';
 
 /** An existing row an action operates on. */
 export interface EntityRef {
@@ -17,15 +17,15 @@ export interface AreaCreateTarget {
 }
 
 /**
- * Where `project.create` / `task.create` put the new item: a placement as in a `move` command
- * (`parent_id` set = child of that item; else a root in `area_id`, null = Inbox), right after the
- * non-trashed sibling `after` (outliner Enter), else last.
+ * Where `task.create` puts the new task: a placement as in a `move` command (`parent_id` set =
+ * child of that item; else a root in `area_id`, null = Inbox), right after the non-trashed sibling
+ * `after` (outliner Enter), else last.
  */
 export interface ItemCreateTarget extends Placement {
   after?: string;
 }
 
-/** Columns a project or task can be created with; omitted ones take the server defaults. */
+/** Columns a task can be created with; omitted ones take the server defaults. */
 export interface ItemCreateArgs {
   title: string;
   body?: string;
@@ -49,7 +49,6 @@ export interface ActionSignatures {
     target: AreaCreateTarget;
     args: { name: string; body?: string; color?: ColorId | null };
   };
-  'project.create': { target: ItemCreateTarget; args: ItemCreateArgs };
   'task.create': { target: ItemCreateTarget; args: ItemCreateArgs };
   'person.create': { target: null; args: { name: string } };
   /** `text` becomes `name` (areas, people) or `title` (items). */
@@ -75,14 +74,12 @@ export interface ActionSignatures {
   'move.under': { target: EntityRef; args: { parent_id: string } };
   /** The new task goes right after the non-trashed child `after`, else last. */
   'child.add': { target: EntityRef; args: { title: string; after?: string } };
-  'convert.to_project': { target: EntityRef; args: NoArgs };
-  'convert.to_task': { target: EntityRef; args: NoArgs };
 }
 
 /** A registry action id (`contract.json` → `actions[].id`). */
 export type ActionId = keyof ActionSignatures;
 /** Actions that create a row; their target is a placement, not an existing row. */
-export type CreateActionId = 'area.create' | 'project.create' | 'task.create' | 'person.create';
+export type CreateActionId = 'area.create' | 'task.create' | 'person.create';
 /** Actions on an existing row, targeted by {@link EntityRef}. */
 export type EntityActionId = Exclude<ActionId, CreateActionId>;
 
@@ -116,7 +113,7 @@ export interface NavigatePlan {
 export type NotApplicableReason =
   /** The target row is not in the tables. */
   | 'missing'
-  /** The action does not apply to this entity type, or the item's kind differs from the ref. */
+  /** The action does not apply to this entity type. */
   | 'wrong_type'
   /** A root-task-only action on a nested task. */
   | 'not_root'
@@ -146,7 +143,7 @@ export type NotApplicableReason =
   | 'target_missing'
   /** A referenced parent, area, or person is in Trash. */
   | 'target_in_trash'
-  /** A create placement the server would reject: project with a parent, or parent and area. */
+  /** A create placement the server would reject: parent and area both set. */
   | 'invalid_placement'
   /** A malformed argument value (a `date` that is not a real YYYY-MM-DD day). */
   | 'invalid_value';

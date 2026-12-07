@@ -9,7 +9,6 @@ const NOW = '2026-12-06T10:00:00.000Z';
 function item(id: string, fields: Partial<Item> = {}): Item {
   return {
     id,
-    kind: 'task',
     title: id,
     body: '',
     position: 'a0',
@@ -86,11 +85,10 @@ describe('put', () => {
       op: 'put',
       table: 'items',
       id: 'n',
-      values: { kind: 'task', title: 'New' },
+      values: { title: 'New' },
     });
     expect(next.items.n).toEqual({
       id: 'n',
-      kind: 'task',
       title: 'New',
       body: '',
       position: 'a6',
@@ -113,7 +111,7 @@ describe('put', () => {
       op: 'put',
       table: 'items',
       id: 'n',
-      values: { kind: 'task', title: '' },
+      values: { title: '' },
     });
     expect(t).toEqual(before);
     expect(next.areas).toBe(t.areas);
@@ -126,7 +124,7 @@ describe('put', () => {
       op: 'put',
       table: 'items',
       id: 'n',
-      values: { kind: 'task', title: 'Done already', status: 'done' },
+      values: { title: 'Done already', status: 'done' },
     });
     expect(next.items.n?.completed_at).toBe(NOW);
   });
@@ -142,8 +140,7 @@ describe('put', () => {
       ],
     });
     const put = (id: string, values: Record<string, unknown>): Item | undefined =>
-      apply(t, { op: 'put', table: 'items', id, values: { kind: 'task', title: id, ...values } })
-        .items[id];
+      apply(t, { op: 'put', table: 'items', id, values: { title: id, ...values } }).items[id];
     // Parent deleted, parent's area deleted, ancestor deleted, parent missing, area deleted.
     for (const [id, values] of [
       ['a', { parent_id: 'P' }],
@@ -166,7 +163,7 @@ describe('put', () => {
         op: 'put',
         table: 'items',
         id,
-        values: { kind: 'task', title: id, assignee_id: assignee },
+        values: { title: id, assignee_id: assignee },
       }).items[id]?.assignee_id;
     expect(put('a', 'alive')).toBe('alive');
     expect(put('b', 'gone')).toBeNull();
@@ -179,7 +176,7 @@ describe('put', () => {
       op: 'put',
       table: 'items',
       id: 'x',
-      values: { kind: 'task', title: 'New' },
+      values: { title: 'New' },
     });
     expect(next.items).toBe(t.items);
   });
@@ -221,19 +218,6 @@ describe('patch', () => {
     expect(open.items.x).toMatchObject({ status: 'open', completed_at: null });
   });
 
-  test('convert_not_root drops kind and applies the rest', () => {
-    const t = tables({ items: [item('root'), item('child', { parent_id: 'root' })] });
-    const next = apply(t, {
-      op: 'patch',
-      table: 'items',
-      id: 'child',
-      values: { kind: 'project', title: 'Renamed' },
-    });
-    expect(next.items.child).toMatchObject({ kind: 'task', title: 'Renamed' });
-    const root = apply(t, { op: 'patch', table: 'items', id: 'root', values: { kind: 'project' } });
-    expect(root.items.root?.kind).toBe('project');
-  });
-
   test('assignee_unavailable drops only that column', () => {
     const t = tables({
       items: [item('x', { assignee_id: null })],
@@ -263,7 +247,6 @@ describe('move', () => {
   const t = tables({
     areas: [area('A'), area('gone', { deleted_at: T0 })],
     items: [
-      item('p', { kind: 'project', position: 'a0' }),
       item('a', { position: 'a1' }),
       item('a1', { parent_id: 'a', position: 'a0' }),
       item('a2', { parent_id: 'a1', position: 'a0' }),
@@ -301,7 +284,6 @@ describe('move', () => {
     expect(move('a', 'trashed', null)).toBe(t.items); // move_target_trashed
     expect(move('a', 'missing', null)).toBe(t.items); // move_target_missing
     expect(move('a', null, 'gone')).toBe(t.items); // move_target_trashed (area)
-    expect(move('p', 'a', null)).toBe(t.items); // project_not_nestable
     expect(move('missing', null, null)).toBe(t.items); // missing_row
   });
 
@@ -374,8 +356,8 @@ describe('delete and restore', () => {
 describe('validation', () => {
   test('malformed commands are hard rejects and apply nothing', () => {
     const cases: [unknown, RejectCode][] = [
-      [{ op: 'put', table: 'items', id: 'x', values: { kind: 'task', title: 42 } }, 'bad_value'],
-      [{ op: 'put', table: 'items', id: 'x', values: { kind: 'task' } }, 'missing_value'],
+      [{ op: 'put', table: 'items', id: 'x', values: { title: 42 } }, 'bad_value'],
+      [{ op: 'put', table: 'items', id: 'x', values: {} }, 'missing_value'],
       [{ op: 'nuke', table: 'items', id: 'x' }, 'unknown_op'],
       [{ op: 'delete', table: 'tasks', id: 'x' }, 'unknown_table'],
       [{ op: 'delete', table: 'items', id: 'bad id!' }, 'bad_id'],
@@ -386,7 +368,7 @@ describe('validation', () => {
           op: 'put',
           table: 'items',
           id: 'x',
-          values: { kind: 'project', title: 'P', parent_id: 'y' },
+          values: { title: 'P', parent_id: 'y', area_id: 'z' },
         },
         'invalid_placement',
       ],
@@ -417,7 +399,7 @@ describe('validation', () => {
         op: 'put',
         table: 'items',
         id: 'x',
-        values: { kind: 'task', title: '', date: '2028-02-29' },
+        values: { title: '', date: '2028-02-29' },
       },
       { op: 'patch', table: 'areas', id: 'x', values: { color: 'purple', body: 'b' } },
       { op: 'move', table: 'items', id: 'x', parent_id: null, area_id: null },

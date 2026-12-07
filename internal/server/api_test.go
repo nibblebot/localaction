@@ -35,7 +35,7 @@ func TestAuth(t *testing.T) {
 	}
 
 	status, body := e.do("GET", "/api/v1/health", nil, "-")
-	if status != http.StatusOK || !reflect.DeepEqual(body, M{"ok": true, "schema_version": float64(1)}) {
+	if status != http.StatusOK || !reflect.DeepEqual(body, M{"ok": true, "schema_version": float64(contract.SchemaVersion())}) {
 		t.Fatalf("health: %d %v", status, body)
 	}
 	if status, _ := e.do("GET", "/api/v1/schema", nil, testToken); status != http.StatusOK {
@@ -59,7 +59,7 @@ func TestPushEnvelopeErrors(t *testing.T) {
 		"commands not array": `{"client_id":"c","schema_version":1,"commands":"x"}`,
 		"bad client_seq":     `{"client_id":"c","schema_version":1,"commands":[{"client_seq":0}]}`,
 		"repeated seq":       `{"client_id":"c","schema_version":1,"commands":[{"client_seq":1},{"client_seq":1}]}`,
-		"newer schema":       `{"client_id":"c","schema_version":2,"commands":[]}`,
+		"newer schema":       `{"client_id":"c","schema_version":` + strconv.Itoa(contract.SchemaVersion()+1) + `,"commands":[]}`,
 	} {
 		status, resp := e.do("POST", "/api/v1/push", body, testToken)
 		if status != http.StatusBadRequest || errorCode(t, resp) != "bad_request" {
@@ -91,7 +91,7 @@ func TestPushResults(t *testing.T) {
 		areaPut(7, "a"),
 		{"client_seq": 8, "op": "put", "table": "areas", "id": "b", "values": M{"name": 1}},
 	}}, testToken)
-	if status != http.StatusOK || body["schema_version"] != float64(1) {
+	if status != http.StatusOK || body["schema_version"] != float64(contract.SchemaVersion()) {
 		t.Fatalf("push: %d %v", status, body)
 	}
 	results := body["results"].([]any)
@@ -137,7 +137,7 @@ func TestSnapshotShape(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatal(status)
 	}
-	if snap["server_id"] != e.store.ServerID() || snap["schema_version"] != float64(1) || snap["cursor"] != float64(2) {
+	if snap["server_id"] != e.store.ServerID() || snap["schema_version"] != float64(contract.SchemaVersion()) || snap["cursor"] != float64(2) {
 		t.Fatalf("snapshot header %v", snap)
 	}
 	tables := snap["tables"].(M)
@@ -236,7 +236,7 @@ func TestQueryEndpoint(t *testing.T) {
 func TestSchemaEndpoint(t *testing.T) {
 	e := newEnv(t)
 	status, body := e.get("/api/v1/schema")
-	if status != http.StatusOK || body["schema_version"] != float64(1) {
+	if status != http.StatusOK || body["schema_version"] != float64(contract.SchemaVersion()) {
 		t.Fatalf("%d %v", status, body)
 	}
 	var items M
@@ -250,11 +250,11 @@ func TestSchemaEndpoint(t *testing.T) {
 		cols[c.(M)["name"].(string)] = c.(M)
 	}
 	if !reflect.DeepEqual(cols["title"], M{"name": "title", "type": "TEXT", "nullable": false}) ||
-		!reflect.DeepEqual(cols["date"], M{"name": "date", "type": "TEXT", "nullable": true}) || len(cols) != 14 {
+		!reflect.DeepEqual(cols["date"], M{"name": "date", "type": "TEXT", "nullable": true}) || len(cols) != 13 {
 		t.Fatalf("items columns %v", cols)
 	}
 	enums := body["enums"].(M)
-	for _, name := range []string{"kind", "status", "color", "group_by", "sort"} {
+	for _, name := range []string{"status", "color", "group_by", "sort"} {
 		var got []string
 		for _, v := range enums[name].([]any) {
 			got = append(got, v.(string))

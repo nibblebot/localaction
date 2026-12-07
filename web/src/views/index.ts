@@ -23,3 +23,8 @@ export { areaFocusView, itemFocusView, personFocusView } from './focus.ts';
 export { parseSort } from './sort.ts';
 export type { ViewDefError, ViewDefErrorCode, ViewDefValidation } from './validate.ts';
 export { validateViewDef } from './validate.ts';
+export type { CodeError } from '../model/codes.ts';
+export type { QueryParse } from './query.ts';
+export { formatQuery, parseQuery, sameViewDef } from './query.ts';
+export type { AreaChoice, PersonChoice } from './refine.ts';
+export { areaChoice, personChoice, withArea, withPerson } from './refine.ts';

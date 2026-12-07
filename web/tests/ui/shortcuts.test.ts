@@ -125,6 +125,10 @@ describe('the shortcut map', () => {
     expect(comboKeys('Alt+Shift+ArrowUp', false)).toEqual(['Alt', 'Shift', '↑']);
     expect(comboKeys('Alt+Shift+ArrowUp', true)).toEqual(['⌥', '⇧', '↑']);
     expect(comboKeys('?', false)).toEqual(['?']);
+    // A bare letter must not read as Shift+letter, which is a different shortcut.
+    expect(comboKeys('d', false)).toEqual(['d']);
+    expect(comboKeys('Shift+d', false)).toEqual(['Shift', 'D']);
+    expect(comboKeys('Shift+d', true)).toEqual(['⇧', 'D']);
   });
 
   test('platform detection', () => {

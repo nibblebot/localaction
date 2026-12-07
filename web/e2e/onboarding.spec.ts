@@ -149,8 +149,8 @@ test('a pointer action teaches its shortcut once, and not with tips off', async 
   await app.rowMenu('Dentist', 'Set date…');
   await app.press(app.dialog('Set date').getByRole('button', { name: /^Today/ }));
   await expect(app.toast).toHaveText('Set “Dentist” to Today');
-  await expect(tip).toHaveText('Tip: press D on a focused row');
-  await expect(tip.locator('kbd')).toHaveText(['D']);
+  await expect(tip).toHaveText('Tip: press d on a focused row');
+  await expect(tip.locator('kbd')).toHaveText(['d']);
 
   // Once per shortcut.
   await app.rowMenu('Taxes', 'Set date…');

@@ -19,9 +19,8 @@ func TestConstantsMatchContractJSON(t *testing.T) {
 	c := Get()
 	rules := []string{
 		RulePlacementTrashed, RulePlacementMissing, RuleMoveTargetTrashed, RuleMoveTargetMissing,
-		RuleMoveCycle, RuleProjectNotNestable, RuleConvertNotRoot, RuleAssigneeUnavail,
-		RuleEditInTrash, RuleRestoreToInbox, RuleMissingRow, RuleRowExists, RuleUnknownTable,
-		RuleUnknownColumn,
+		RuleMoveCycle, RuleAssigneeUnavail, RuleEditInTrash, RuleRestoreToInbox, RuleMissingRow,
+		RuleRowExists, RuleUnknownTable, RuleUnknownColumn,
 	}
 	if got := ids(c.ConflictRules); !slices.Equal(got, rules) {
 		t.Errorf("conflict rules: contract.json %v, Go %v", got, rules)
@@ -77,7 +76,7 @@ func TestEnumsCoverPaletteAndSeedValues(t *testing.T) {
 	if !slices.Equal(Enum("color"), palette) {
 		t.Errorf("color enum %v differs from palette %v", Enum("color"), palette)
 	}
-	for _, name := range []string{"kind", "status", "color", "scope", "group_by", "sort"} {
+	for _, name := range []string{"status", "color", "scope", "group_by", "sort"} {
 		if len(Enum(name)) == 0 {
 			t.Errorf("enum %s is empty", name)
 		}

@@ -24,12 +24,17 @@ function NavLink(props: {
 }) {
   const app = useContext(AppContext);
   const countId = createUniqueId();
+  // A draft (query route) keeps the link of the view it edits highlighted.
+  const active = (): boolean => {
+    const route = app.route();
+    return sameRoute(route.type === 'query' && route.base ? route.base : route, props.route);
+  };
   return (
     <li data-guide={props.guide}>
       <a
-        class={['nav-link', { active: sameRoute(app.route(), props.route) }]}
+        class={['nav-link', { active: active() }]}
         href={formatRoute(props.route)}
-        aria-current={sameRoute(app.route(), props.route) ? 'page' : undefined}
+        aria-current={active() ? 'page' : undefined}
         aria-describedby={props.count ? countId : undefined}
         onClick={(event) => {
           // In the drawer, close it as the link navigates.

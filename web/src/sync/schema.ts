@@ -4,9 +4,8 @@
 import { generateKeyBetween } from 'fractional-indexing';
 import { COLORS, TABLES, type ApiError, type RejectCode, type TableName } from '../contract.ts';
 
-export const KINDS = ['project', 'task'] as const;
 export const STATUSES = ['open', 'backlog', 'done'] as const;
-export const GROUP_BYS = ['none', 'status', 'area', 'date', 'assignee', 'kind'] as const;
+export const GROUP_BYS = ['none', 'status', 'area', 'date', 'assignee'] as const;
 export const SORT_KEYS = [
   'position',
   'date',
@@ -25,7 +24,6 @@ export const COLUMNS: { readonly [T in TableName]: readonly string[] } = {
   areas: ['id', 'name', 'body', 'position', 'color', 'created_at', 'updated_at', 'deleted_at'],
   items: [
     'id',
-    'kind',
     'title',
     'body',
     'position',
@@ -86,7 +84,6 @@ const RULES: { readonly [T in TableName]: TableRules } = {
   },
   items: {
     put: {
-      kind: true,
       title: true,
       body: false,
       status: false,
@@ -96,7 +93,7 @@ const RULES: { readonly [T in TableName]: TableRules } = {
       area_id: false,
       position: false,
     },
-    patch: ['title', 'body', 'status', 'date', 'assignee_id', 'kind'],
+    patch: ['title', 'body', 'status', 'date', 'assignee_id'],
     move: ['parent_id', 'area_id', 'position'],
     softDelete: true,
   },
@@ -178,9 +175,6 @@ function isFilter(value: unknown): boolean {
       case 'status':
         if (!Array.isArray(v) || !v.every((s) => isEnum(STATUSES, s))) return false;
         break;
-      case 'kind':
-        if (!Array.isArray(v) || !v.every((k) => isEnum(KINDS, k))) return false;
-        break;
       case 'date':
         if (v === 'none' || v === 'any') break;
         if (!isPlainObject(v)) return false;
@@ -212,7 +206,6 @@ const VALUE_RULES: Record<string, (v: unknown) => boolean> = {
   name: (v) => typeof v === 'string',
   title: (v) => typeof v === 'string',
   body: (v) => typeof v === 'string',
-  kind: (v) => isEnum(KINDS, v),
   status: (v) => isEnum(STATUSES, v),
   color: nullable((v) => typeof v === 'string' && COLOR_IDS.has(v)),
   date: nullable(isValidDate),
@@ -279,9 +272,6 @@ export function validateCommand(command: unknown): (ApiError & { code: RejectCod
         const area = values.area_id ?? null;
         if (parent !== null && area !== null) {
           return reject('invalid_placement', 'parent_id and area_id are both set');
-        }
-        if (values.kind === 'project' && parent !== null) {
-          return reject('invalid_placement', 'a project cannot have a parent');
         }
       }
       break;

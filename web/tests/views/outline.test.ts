@@ -5,7 +5,7 @@ import { item, lines, tables } from './fixtures.ts';
 
 const tree = tables({
   items: [
-    item('trip', { kind: 'project', title: 'Trip', position: 'a0' }),
+    item('trip', { title: 'Trip', position: 'a0' }),
     item('book', { parent_id: 'trip', title: 'Book flights', position: 'a0', date: '2026-12-20' }),
     item('pack', { parent_id: 'trip', title: 'Pack', position: 'a1', status: 'done' }),
     item('bag', { parent_id: 'pack', title: 'Find bag', position: 'a0', date: '2026-12-11' }),

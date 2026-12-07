@@ -32,7 +32,6 @@ function commands<A extends ActionId>(
 }
 
 const task = (id: string): EntityRef => ({ type: 'task', id });
-const project = (id: string): EntityRef => ({ type: 'project', id });
 const areaRef = (id: string): EntityRef => ({ type: 'area', id });
 const personRef = (id: string): EntityRef => ({ type: 'person', id });
 
@@ -41,7 +40,7 @@ describe('patch actions undo only the changed columns', () => {
     ['rename', task('i1'), { text: 'Buy paint' }, 'items', { title: 'Buy paint' }, { title: 'i1' }],
     ['rename', areaRef('home'), { text: 'House' }, 'areas', { name: 'House' }, { name: 'home' }],
     ['rename', personRef('ann'), { text: 'Ann' }, 'people', { name: 'Ann' }, { name: 'ann' }],
-    ['note.edit', project('p1'), { body: 'Plan' }, 'items', { body: 'Plan' }, { body: '' }],
+    ['note.edit', task('p1'), { body: 'Plan' }, 'items', { body: 'Plan' }, { body: '' }],
     ['note.edit', areaRef('work'), { body: 'Desk' }, 'areas', { body: 'Desk' }, { body: '' }],
     [
       'color.set',
@@ -74,8 +73,6 @@ describe('patch actions undo only the changed columns', () => {
     ['reopen', task('t1'), {}, 'items', { status: 'open' }, { status: 'done' }],
     ['backlog.send', task('i1'), {}, 'items', { status: 'backlog' }, { status: 'open' }],
     ['backlog.restore', task('i2'), {}, 'items', { status: 'open' }, { status: 'backlog' }],
-    ['convert.to_project', task('t1'), {}, 'items', { kind: 'project' }, { kind: 'task' }],
-    ['convert.to_task', project('p2'), {}, 'items', { kind: 'task' }, { kind: 'project' }],
   ];
   for (const [id, ref, args, table, values, previous] of cases) {
     test(`${id} ${ref.id} ${JSON.stringify(args)}`, () => {
@@ -130,10 +127,10 @@ describe('delete and restore', () => {
 });
 
 test('open navigates without commands', () => {
-  expect(planAction(ctx(), 'open', project('p1'), {})).toEqual({
+  expect(planAction(ctx(), 'open', task('p1'), {})).toEqual({
     ok: true,
     kind: 'navigate',
-    target: { type: 'project', id: 'p1' },
+    target: { type: 'task', id: 'p1' },
   });
   expect(planAction(ctx(), 'open', personRef('ann'), {})).toEqual({
     ok: true,
@@ -161,10 +158,10 @@ describe('creates', () => {
     expect(areaOrder(apply(t, after.commands))).toEqual(['home', 'new1', 'work']);
   });
 
-  test('project.create with optional columns', () => {
+  test('task.create with optional columns', () => {
     const plan = commands(
       ctx(),
-      'project.create',
+      'task.create',
       { parent_id: null, area_id: 'work' },
       { title: 'Launch', status: 'backlog', date: '2026-12-31', assignee_id: 'ann', body: 'Go' },
     );
@@ -174,7 +171,6 @@ describe('creates', () => {
         table: 'items',
         id: 'new1',
         values: {
-          kind: 'project',
           title: 'Launch',
           parent_id: null,
           area_id: 'work',
@@ -202,7 +198,7 @@ describe('creates', () => {
         op: 'put',
         table: 'items',
         id: 'new1',
-        values: { kind: 'task', title: 'Milk', parent_id: null, area_id: null, position: 'a2' },
+        values: { title: 'Milk', parent_id: null, area_id: null, position: 'a2' },
       },
     ]);
     expect(order(apply(t, plan.commands), { parent_id: null, area_id: null })).toEqual([
@@ -248,18 +244,18 @@ describe('creates', () => {
         op: 'put',
         table: 'items',
         id: 'new1',
-        values: { kind: 'task', title: 'Sand', parent_id: 'c1', area_id: null, position: 'a0' },
+        values: { title: 'Sand', parent_id: 'c1', area_id: null, position: 'a0' },
       },
     ]);
     expect(plan.undo).toEqual([{ op: 'delete', table: 'items', id: 'new1' }]);
 
-    const after = commands(ctx(t), 'child.add', project('p1'), { title: 'Tape', after: 'c1' });
+    const after = commands(ctx(t), 'child.add', task('p1'), { title: 'Tape', after: 'c1' });
     expect(order(apply(t, after.commands), { parent_id: 'p1', area_id: null })).toEqual([
       'c1',
       'new1',
       'c3',
     ]);
-    expect(planAction(ctx(t), 'child.add', project('p1'), { title: 'x', after: 'g1' })).toEqual({
+    expect(planAction(ctx(t), 'child.add', task('p1'), { title: 'x', after: 'g1' })).toEqual({
       ok: false,
       reason: 'not_sibling',
     });
@@ -269,7 +265,7 @@ describe('creates', () => {
 describe('moves', () => {
   test('area.move to Inbox appends after the Inbox roots; undo moves it back', () => {
     const t = world();
-    const plan = commands(ctx(t), 'area.move', project('p1'), { area_id: null });
+    const plan = commands(ctx(t), 'area.move', task('p1'), { area_id: null });
     expect(plan.commands).toEqual([
       { op: 'move', table: 'items', id: 'p1', parent_id: null, area_id: null, position: 'a2' },
     ]);
@@ -329,7 +325,7 @@ describe('moves', () => {
     ]);
   });
 
-  test('outdent of a project child becomes a root in the area, between the project and the next root', () => {
+  test('outdent of a child of a root lands in the area between that root and the next root', () => {
     const t = world();
     const plan = commands(ctx(t), 'outdent', task('c1'), {});
     expect(plan.commands).toEqual([

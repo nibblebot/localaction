@@ -1,5 +1,5 @@
 // View evaluation (contract §9): scope → filter → status hiding → rendering forest → groups → sort.
-import type { Item, Kind, Status, ViewFilter, ViewScope } from '../contract.ts';
+import type { Item, Status, ViewFilter, ViewScope } from '../contract.ts';
 import {
   ancestors,
   effectiveAreaId,
@@ -25,7 +25,7 @@ import type { EntityRow, OutlineNode, ViewContext, ViewDef, ViewResult } from '.
  *   `group_by` partitions top-level rows; empty groups are omitted. `sort` orders top-level rows
  *   within a group and the children of every row.
  * - `trash` lists the rows of `areas`, `items`, and `people` whose own `deleted_at` is set, flat,
- *   without status hiding. Filter keys an area or person lacks (`status`, `kind`) exclude it;
+ *   without status hiding. An area or person has no status, so a `status` key excludes it;
  *   `date` and `assignee` treat it as having none; `text` searches an area's name and body and a
  *   person's name. Items group per `group_by`; areas and people follow in `Areas` and `People`
  *   groups.
@@ -147,7 +147,6 @@ function hiddenByStatus(
 /** A filter with its date range resolved and its lists turned into sets; null = key absent. */
 interface CompiledFilter {
   status: ReadonlySet<Status> | null;
-  kind: ReadonlySet<Kind> | null;
   date: ((date: string | null) => boolean) | null;
   assignee: ((assigneeId: string | null) => boolean) | null;
   text: ((texts: string[]) => boolean) | null;
@@ -157,7 +156,6 @@ function compileFilter(filter: ViewFilter, today: string): CompiledFilter {
   const needle = filter.text?.toLowerCase();
   return {
     status: filter.status ? new Set(filter.status) : null,
-    kind: filter.kind ? new Set(filter.kind) : null,
     date: compileDate(filter.date, today),
     assignee: compileAssignee(filter.assignee),
     text:
@@ -193,18 +191,16 @@ function compileAssignee(
 function matchesItem(filter: CompiledFilter, item: Item): boolean {
   return (
     (filter.status === null || filter.status.has(item.status)) &&
-    (filter.kind === null || filter.kind.has(item.kind)) &&
     (filter.date === null || filter.date(item.date)) &&
     (filter.assignee === null || filter.assignee(item.assignee_id)) &&
     (filter.text === null || filter.text([item.title, item.body]))
   );
 }
 
-/** Trash areas and people: no status or kind, no date, no assignee. */
+/** Trash areas and people: no status, no date, no assignee. */
 function matchesOther(filter: CompiledFilter, texts: string[]): boolean {
   return (
     filter.status === null &&
-    filter.kind === null &&
     (filter.date === null || filter.date(null)) &&
     (filter.assignee === null || filter.assignee(null)) &&
     (filter.text === null || filter.text(texts))

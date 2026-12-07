@@ -1,5 +1,5 @@
 // One journey per registry action (contract §10): seeded server state, the action performed
-// through the UI the way the project's user reaches it, what the user then sees, and — checked
+// through the UI the way its user reaches it, what the user then sees, and — checked
 // against the registry entry — the command that reached the server.
 //
 // Desktop goes through shortcuts, the palette, and the row menu (pointer or Shift+F10); the
@@ -54,25 +54,6 @@ const JOURNEYS: Record<ActionId, Journey> = {
       else await page.keyboard.press('Enter');
       await expect(page.getByRole('textbox', { name: 'Area name' })).toHaveValue('Garden');
       return { values: { name: 'Garden' } };
-    },
-  },
-  'project.create': {
-    via: 'Shift+N into the add field, or its Project toggle',
-    async run({ app, page, mobile }) {
-      if (mobile) {
-        await app.press(page.getByRole('button', { name: 'Project', exact: true }));
-        const field = page.getByRole('textbox', { name: 'New project' });
-        await app.press(field);
-        await field.fill('Launch plan');
-        await field.press('Enter');
-      } else {
-        await page.keyboard.press('Shift+N');
-        await expect(page.getByRole('textbox', { name: 'New project' })).toBeFocused();
-        await page.keyboard.type('Launch plan');
-        await page.keyboard.press('Enter');
-      }
-      await expect(app.row('Launch plan')).toHaveAttribute('data-row-type', 'project');
-      return { values: { title: 'Launch plan', parent_id: null, area_id: null } };
     },
   },
   'task.create': {
@@ -368,7 +349,7 @@ const JOURNEYS: Record<ActionId, Journey> = {
   },
   'move.under': {
     via: 'the palette and the move picker, or Move under… in the row menu',
-    seed: (s) => void s.project('Errands').task('Stamps'),
+    seed: (s) => void s.task('Errands').task('Stamps'),
     async run({ app, page, mobile, seed }) {
       if (mobile) {
         await app.rowMenu('Stamps', 'Move under…');
@@ -390,7 +371,7 @@ const JOURNEYS: Record<ActionId, Journey> = {
   },
   'child.add': {
     via: 'A, type, Escape; or Add child task in the row menu',
-    seed: (s) => void s.project('Garden'),
+    seed: (s) => void s.task('Garden'),
     async run({ app, page, mobile, seed }) {
       if (mobile) await app.rowMenu('Garden', 'Add child task');
       else await app.rowKey('Garden', 'a');
@@ -408,30 +389,6 @@ const JOURNEYS: Record<ActionId, Journey> = {
       await expect(added).toHaveAttribute('aria-level', '2');
       if (!mobile) await expect(added).toBeFocused();
       return { values: { parent_id: seed.id('Garden'), area_id: null } };
-    },
-  },
-  'convert.to_project': {
-    via: 'T, or Convert to project in the row menu',
-    seed: (s) => void s.task('Renovate'),
-    async run({ app, mobile, seed }) {
-      if (mobile) await app.rowMenu('Renovate', 'Convert to project');
-      else await app.rowKey('Renovate', 't');
-      await expect(app.row('Renovate')).toHaveAttribute('data-row-type', 'project');
-      return { id: seed.id('Renovate') };
-    },
-  },
-  'convert.to_task': {
-    via: 'the palette on the row, or the row menu',
-    seed: (s) => void s.project('Renovate'),
-    async run({ app, mobile, seed }) {
-      if (mobile) {
-        await app.rowMenu('Renovate', 'Convert to task');
-      } else {
-        await app.focusRow('Renovate');
-        await app.palette('convert to task', 'Convert to task');
-      }
-      await expect(app.row('Renovate')).toHaveAttribute('data-row-type', 'task');
-      return { id: seed.id('Renovate') };
     },
   },
 };

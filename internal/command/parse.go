@@ -267,8 +267,6 @@ func parse(rc RawCommand, batchVersion int, cat Catalog, specs map[string]*table
 			return nil, reject(contract.RejectInvalidPlacement, "parent_id and area_id cannot both be set")
 		case parent != nil && parent == cmd.ID:
 			return nil, reject(contract.RejectInvalidPlacement, "an item cannot be its own parent")
-		case op == OpPut && parent != nil && cmd.Values["kind"] == "project":
-			return nil, reject(contract.RejectInvalidPlacement, "a project is always a root")
 		}
 	}
 	return cmd, nil

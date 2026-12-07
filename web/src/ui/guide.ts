@@ -23,7 +23,6 @@ export type FeatureId =
   | 'people'
   | 'notes'
   | 'move'
-  | 'convert'
   | 'focus'
   | 'outliner'
   | 'trash'
@@ -77,8 +76,8 @@ export const FEATURES: readonly Feature[] = [
     tier: 'basics',
     title: 'Add a task',
     body:
-      'Type a task in the add field and press [Enter]. {new-task} jumps here from anywhere, ' +
-      '{new-project} starts a project, and {quick-add} drops a thought into Inbox from any view.',
+      'Type a task in the add field and press [Enter]. {new-task} jumps here from anywhere, and ' +
+      '{quick-add} drops a thought into Inbox from any view.',
     touch:
       'Type a task in the add field and press Enter. Quick add, on the bar below, drops a ' +
       'thought into Inbox from any view.',
@@ -118,9 +117,9 @@ export const FEATURES: readonly Feature[] = [
     tier: 'basics',
     title: 'Search and commands',
     body:
-      '{palette} finds any view, area, project, task, or person, and runs any action by name. ' +
-      'Type a few letters and press [Enter].',
-    touch: 'Search finds any view, area, project, task, or person, and runs any action by name.',
+      '{palette} finds any view, area, task, or person, and runs any action by name. Type a few ' +
+      'letters and press [Enter].',
+    touch: 'Search finds any view, area, task, or person, and runs any action by name.',
     shortcut: 'palette',
     anchors: everywhere(SEARCH),
   },
@@ -156,11 +155,11 @@ export const FEATURES: readonly Feature[] = [
     tier: 'basics',
     title: 'Areas',
     body:
-      'Areas are the ongoing parts of your life — Home, Work, Health. Projects and tasks live ' +
-      'inside them. {new-area} creates one; open it to see everything in it.',
+      'Areas are the ongoing parts of your life — Home, Work, Health. Tasks live inside them. ' +
+      '{new-area} creates one; open it to see everything in it.',
     touch:
-      'Areas are the ongoing parts of your life — Home, Work, Health. Projects and tasks live ' +
-      'inside them. Create one from Menu.',
+      'Areas are the ongoing parts of your life — Home, Work, Health. Tasks live inside them. ' +
+      'Create one from Menu.',
     shortcut: 'new-area',
     anchors: sidebar('[data-guide="areas"]'),
   },
@@ -207,7 +206,7 @@ export const FEATURES: readonly Feature[] = [
     id: 'notes',
     tier: 'more',
     title: 'Notes',
-    body: 'Every area, project, and task has room for a Markdown note.',
+    body: 'Every area and task has room for a Markdown note.',
     shortcut: 'note',
     anchors: everywhere(ROW),
   },
@@ -215,27 +214,17 @@ export const FEATURES: readonly Feature[] = [
     id: 'move',
     tier: 'more',
     title: 'Move',
-    body: 'Move rows between areas, back to Inbox, or under another project or task.',
+    body: 'Move rows between areas, back to Inbox, or under another task.',
     shortcut: 'move-to',
-    anchors: everywhere(ROW),
-  },
-  {
-    id: 'convert',
-    tier: 'more',
-    title: 'Projects',
-    body: 'A task that grows can become a project, and back.',
-    shortcut: 'convert',
     anchors: everywhere(ROW),
   },
   {
     id: 'focus',
     tier: 'more',
     title: 'Focus',
-    body:
-      'Open any area, project, task, or person as the whole view. Save as view keeps it in your ' +
-      'views.',
+    body: 'Open any area, task, or person as the whole view. Save as view keeps it in your views.',
     touch:
-      'Open any area, project, task, or person from its actions menu to make it the whole view. ' +
+      'Open any area, task, or person from its actions menu to make it the whole view. ' +
       'Save as view keeps it in your views.',
     shortcut: 'open',
     anchors: everywhere(ROW),
@@ -245,11 +234,11 @@ export const FEATURES: readonly Feature[] = [
     tier: 'more',
     title: 'Outliner typing',
     body:
-      'While you edit a title, [Enter] starts a new row below, [Tab] and [Shift+Tab] indent and ' +
+      'While you add rows, [Enter] starts the next one, [Tab] and [Shift+Tab] indent and ' +
       'outdent, and [Backspace] on an empty title removes the row.',
     touch:
-      'While you edit a title, Enter starts a new row below, and Backspace on an empty title ' +
-      'removes the row.',
+      'While you add rows, Enter starts the next one, and Backspace on an empty title removes ' +
+      'the row.',
     anchors: everywhere(ROW),
   },
   {
@@ -331,7 +320,6 @@ export type GuideEvent =
 
 const BY_ACTION: Partial<Record<ActionId, FeatureId>> = {
   'task.create': 'capture',
-  'project.create': 'capture',
   indent: 'nest',
   outdent: 'nest',
   'child.add': 'nest',
@@ -344,8 +332,6 @@ const BY_ACTION: Partial<Record<ActionId, FeatureId>> = {
   'note.edit': 'notes',
   'area.move': 'move',
   'move.under': 'move',
-  'convert.to_project': 'convert',
-  'convert.to_task': 'convert',
   open: 'focus',
   restore: 'trash',
 };
@@ -513,7 +499,7 @@ export function isFreshDatabase(tables: Tables): boolean {
  * Actions never tipped: their shortcut is ambiguous (creates map to several keys, `reorder` to Move
  * up and Move down) or the click is the natural path (rename).
  */
-export const NO_TIP: readonly ActionId[] = ['rename', 'task.create', 'project.create', 'reorder'];
+export const NO_TIP: readonly ActionId[] = ['rename', 'task.create', 'reorder'];
 
 /**
  * The shortcut to tip after a pointer-performed action, or null: tips on, keyboard layout,

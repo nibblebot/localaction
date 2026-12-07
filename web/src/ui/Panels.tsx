@@ -16,8 +16,8 @@ export function HelpSheet() {
       <DialogHeader title="Keyboard shortcuts" onClose={() => app.closeDialog()} />
       <p class="muted">
         Row keys work on the focused row (Up and Down move between rows, Escape leaves the outline),
-        or on the open area, project, task, or person when no row has focus. None of them fire while
-        you type in a field.
+        or on the open area, task, or person when no row has focus. None of them fire while you type
+        in a field.
       </p>
       <div class="dialog-actions-start">
         <button type="button" class="button" onClick={() => app.openDialog({ type: 'guide' })}>

@@ -16,7 +16,7 @@ const putTask = (id: string, title = id): Command => ({
   op: 'put',
   table: 'items',
   id,
-  values: { kind: 'task', title },
+  values: { title },
 });
 
 function connect(server: FakeServer, options: Parameters<typeof makeEngine>[0] = {}) {

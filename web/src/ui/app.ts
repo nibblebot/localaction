@@ -21,6 +21,7 @@ import {
   type CommandPlan,
   type EntityActionId,
   type EntityRef,
+  type ItemCreateTarget,
   type NotApplicableReason,
   type PlanOf,
   type ReorderArgs,
@@ -34,9 +35,10 @@ import {
   itemFocusView,
   localDay,
   personFocusView,
+  sameViewDef,
   type ViewDef,
 } from '../views/index.ts';
-import { creationDefaults, defaultKind, viewPlacement } from './create.ts';
+import { creationDefaults, quickAddCreate, viewPlacement } from './create.ts';
 import { focusRow, refocusAfter, rowNeighbours } from './dom.ts';
 import { siblingCreate, type ActionEntry } from './entries.ts';
 import { dayLabel, itemRef, itemTitle, refName, rowName } from './format.ts';
@@ -57,9 +59,17 @@ import {
   type GuideEvent,
   type GuideProgress,
 } from './guide.ts';
-import { DEFAULT_ROUTE, entityRoute, formatRoute, parseRoute, type Route } from './router.ts';
+import { parseQuickAdd } from './quickadd.ts';
+import {
+  DEFAULT_ROUTE,
+  entityRoute,
+  formatRoute,
+  parseRoute,
+  type BaseRoute,
+  type Route,
+} from './router.ts';
 import type { ShortcutId } from './shortcuts.ts';
-import type { ViewForm } from './viewform.ts';
+import { patchViewCommand, type ViewForm } from './viewform.ts';
 
 /** The one modal surface open at a time (pickers, palette, menus, the mobile drawer). */
 export type DialogState =
@@ -85,8 +95,10 @@ export type Focus =
   | { kind: 'area'; area: Area; def: ViewDef; ref: EntityRef }
   | { kind: 'item'; item: Item; def: ViewDef; ref: EntityRef }
   | { kind: 'person'; person: Person; def: ViewDef; ref: EntityRef }
+  /** A query route: the draft `def` shows even when the row of its `base` is gone. */
+  | { kind: 'query'; def: ViewDef; base: BaseRoute | null }
   | { kind: 'conflicts' }
-  | { kind: 'missing'; route: Route };
+  | { kind: 'missing'; route: BaseRoute };
 
 export interface Toast {
   id: number;
@@ -120,7 +132,6 @@ const REASONS: Record<NotApplicableReason, string> = {
 
 const LABELS: Record<ActionId, string> = {
   'area.create': 'add the area',
-  'project.create': 'add the project',
   'task.create': 'add the task',
   'person.create': 'add the person',
   rename: 'rename',
@@ -143,9 +154,20 @@ const LABELS: Record<ActionId, string> = {
   outdent: 'outdent',
   'move.under': 'move',
   'child.add': 'add a subtask',
-  'convert.to_project': 'convert to a project',
-  'convert.to_task': 'convert to a task',
 };
+
+/**
+ * Where a new root row went, for its toast (" to Home", " to Inbox"): quick add and typed `+area`
+ * codes can put it outside the focused view. A row added beside another (outliner Enter) or under
+ * an item shows up where it was asked for, so it gets no suffix.
+ */
+function destination(tables: Tables, target: unknown): string {
+  const t = target as ItemCreateTarget;
+  if (t.parent_id !== null || t.after !== undefined) return '';
+  if (t.area_id === null) return ' to Inbox';
+  const area = tables.areas[t.area_id];
+  return ` to ${area ? rowName(area) : 'an area'}`;
+}
 
 /** The toast for a performed action, worded from the state before it. */
 function actionMessage(tables: Tables, id: ActionId, target: unknown, args: unknown): string {
@@ -156,10 +178,8 @@ function actionMessage(tables: Tables, id: ActionId, target: unknown, args: unkn
   switch (id) {
     case 'area.create':
       return `Added area ${quoted(a.name)}`;
-    case 'project.create':
-      return `Added project ${quoted(a.title)}`;
     case 'task.create':
-      return `Added ${quoted(a.title)}`;
+      return `Added ${quoted(a.title)}${destination(tables, target)}`;
     case 'person.create':
       return `Added ${quoted(a.name)}`;
     case 'rename':
@@ -208,10 +228,6 @@ function actionMessage(tables: Tables, id: ActionId, target: unknown, args: unkn
     }
     case 'child.add':
       return `Added a subtask to ${name()}`;
-    case 'convert.to_project':
-      return `Converted ${name()} to a project`;
-    case 'convert.to_task':
-      return `Converted ${name()} to a task`;
   }
 }
 
@@ -219,7 +235,7 @@ function actionMessage(tables: Tables, id: ActionId, target: unknown, args: unkn
 export function rowElementRef(row: HTMLElement): EntityRef | null {
   const id = row.dataset.rowId;
   const type = row.dataset.rowType;
-  if (!id || (type !== 'area' && type !== 'project' && type !== 'task' && type !== 'person')) {
+  if (!id || (type !== 'area' && type !== 'task' && type !== 'person')) {
     return null;
   }
   return { type, id };
@@ -232,6 +248,37 @@ export function refOfRow(
 ): EntityRef {
   if (table === 'items') return itemRef(row as Item);
   return { type: table === 'areas' ? 'area' : 'person', id: row.id };
+}
+
+/**
+ * The name of the view a base route shows: the saved view's, or the area's, item's, or person's.
+ * Null when that row is not on the device (or the saved view was deleted).
+ */
+export function baseName(tables: Tables, base: BaseRoute): string | null {
+  switch (base.type) {
+    case 'view': {
+      const view = tables.views[base.id];
+      if (!view || view.deleted_at !== null) return null;
+      return view.name.trim() === '' ? 'Untitled view' : view.name;
+    }
+    case 'area': {
+      const area = tables.areas[base.id];
+      return area ? rowName(area) : null;
+    }
+    case 'item': {
+      const item = tables.items[base.id];
+      return item ? itemTitle(item) : null;
+    }
+    case 'person': {
+      const person = tables.people[base.id];
+      return person ? rowName(person) : null;
+    }
+  }
+}
+
+/** The title of a query route's pane: the name of the view it edits, else "Query". */
+export function queryTitle(tables: Tables, base: BaseRoute | null): string {
+  return (base && baseName(tables, base)) ?? 'Query';
 }
 
 /** The onboarding guide: the welcome, the tour, Show me spotlights, and shortcut tips. */
@@ -284,6 +331,18 @@ export interface App {
   syncHash(): void;
   focus: Accessor<Focus>;
   focusDef(): ViewDef | null;
+  /**
+   * Shows `def` from the query bar: the view the focused query edits (a draft's base, else the
+   * focused route) when `def` is that view's own definition, else a draft of it (a query route; no
+   * base on Conflicts). Focus stays on the query bar.
+   */
+  applyDef(def: ViewDef): void;
+  /** Saves the focused draft into the saved view it edits (undoable), then shows that view. */
+  saveDraft(): void;
+  /** Leaves the focused draft for the view it edits. */
+  resetDraft(): void;
+  /** Focuses and selects the focused view's query field, where the pane shows one. */
+  focusQuery(): void;
   headerRef(): EntityRef | null;
   dialog: Accessor<DialogState | null>;
   openDialog(next: DialogState): void;
@@ -306,14 +365,29 @@ export interface App {
   performOnRow(run: () => unknown, rowId: string | null): void;
   /** Creates an empty row after `item` and starts editing it (outliner Enter). */
   addSibling(item: Item): void;
+  /**
+   * The row being titled right after it was added (`Shift+Enter`, `a`, or a chained Enter): Enter
+   * there starts the next row; on any other row Enter only saves. Null when no row is being added.
+   */
+  addingRow(): string | null;
+  /**
+   * Moves the adding mark back to `id` when that row was added in the current run (Backspace on an
+   * emptied new row); for any other row, or null, ends the run, so Enter there only saves.
+   */
+  setAddingRow(id: string | null): void;
   /** Runs a row menu or palette entry on `ref`. */
   runEntry(entry: ActionEntry, ref: EntityRef): void;
-  addToView(title: string, kind?: Item['kind']): string | null;
-  addToInbox(title: string): string | null;
-  /** The latest request to focus the view's inline add (`n`, `Shift+N`). */
-  addRequest: Accessor<{ kind: Item['kind']; seq: number } | null>;
+  /**
+   * Adds a row from typed `text` (a title plus `+area @person !date` codes) where the focused view
+   * adds rows; returns its id, or null when it created nothing (bad codes: the toast says why).
+   */
+  addToView(text: string): string | null;
+  /** Quick add: like {@link App.addToView}, but into Inbox unless a `+area` code says otherwise. */
+  addToInbox(text: string): string | null;
+  /** The latest request to focus the view's inline add (`n`). */
+  addRequest: Accessor<{ seq: number } | null>;
   /** Focuses the inline add of the focused view, or quick add where the view takes no rows. */
-  requestAdd(kind: Item['kind']): void;
+  requestAdd(): void;
   guide: Guide;
 }
 
@@ -332,6 +406,8 @@ export function createApp(options: AppOptions): App {
   const route = createMemo<Route>(() => parseRoute(hash()) ?? DEFAULT_ROUTE);
 
   let focusTitleOnRoute = false;
+  /** The id of the query bar control to refocus once the next route shows (it may re-render). */
+  let refocusOnRoute: string | null = null;
 
   function navigate(next: Route, focusTitle = false): void {
     const target = formatRoute(next);
@@ -358,12 +434,37 @@ export function createApp(options: AppOptions): App {
     if (focusTitleOnRoute) {
       focusTitleOnRoute = false;
       focusPaneTitle();
+    } else if (refocusOnRoute !== null) {
+      const id = refocusOnRoute;
+      refocusOnRoute = null;
+      flush();
+      const control = document.getElementById(id) ?? document.getElementById('view-query');
+      if (control && control !== document.activeElement) {
+        control.focus();
+        if (control instanceof HTMLInputElement) {
+          control.setSelectionRange(control.value.length, control.value.length);
+        }
+      }
     }
+  }
+
+  /**
+   * Goes to `next` from the query bar. Its field or select keeps focus once the pane re-renders
+   * (it may be a new element); from its buttons, focus moves to the new pane's title.
+   */
+  function navigateFromQueryBar(next: Route): void {
+    if (location.hash === formatRoute(next)) return;
+    const active = document.activeElement;
+    const control = active instanceof HTMLElement && active.closest('.query-bar') ? active : null;
+    navigate(next, control !== null && control.id === '');
+    refocusOnRoute = control && control.id !== '' ? control.id : null;
   }
 
   const focus = createMemo<Focus>(() => {
     const r = route();
     switch (r.type) {
+      case 'query':
+        return { kind: 'query', def: r.def, base: r.base };
       case 'conflicts':
         return { kind: 'conflicts' };
       case 'view': {
@@ -408,6 +509,65 @@ export function createApp(options: AppOptions): App {
   function focusDef(): ViewDef | null {
     const f = focus();
     return f.kind === 'conflicts' || f.kind === 'missing' ? null : f.def;
+  }
+
+  /** The view the focused route's query edits: a draft's base, else the route itself. */
+  function queryBase(): BaseRoute | null {
+    const r = route();
+    if (r.type === 'query') return r.base;
+    return r.type === 'conflicts' ? null : r;
+  }
+
+  /** The definition base route `base` shows; null when its saved view is gone. */
+  function baseDef(base: BaseRoute): ViewDef | null {
+    switch (base.type) {
+      case 'view': {
+        const view = engine.current().views[base.id];
+        return view && view.deleted_at === null ? view : null;
+      }
+      case 'area':
+        return areaFocusView(base.id);
+      case 'item':
+        return itemFocusView(base.id);
+      case 'person':
+        return personFocusView(base.id);
+    }
+  }
+
+  function applyDef(def: ViewDef): void {
+    const base = queryBase();
+    const own = base ? baseDef(base) : null;
+    navigateFromQueryBar(
+      base && own && sameViewDef(def, own) ? base : { type: 'query', def, base },
+    );
+  }
+
+  function saveDraft(): void {
+    const r = route();
+    if (r.type !== 'query') return;
+    const base = r.base;
+    if (base?.type !== 'view') return;
+    const view = engine.current().views[base.id];
+    if (!view || view.deleted_at !== null) {
+      notify("Can't save: the view no longer exists");
+      return;
+    }
+    const name = view.name.trim() === '' ? 'Untitled view' : view.name;
+    const command = patchViewCommand(view, view.name, r.def);
+    if (command) commitCommands(`Updated view “${name}”`, [command]);
+    navigateFromQueryBar(base);
+  }
+
+  function resetDraft(): void {
+    const r = route();
+    if (r.type === 'query' && r.base) navigateFromQueryBar(r.base);
+  }
+
+  function focusQuery(): void {
+    const field = document.getElementById('view-query');
+    if (!(field instanceof HTMLInputElement)) return;
+    field.focus();
+    field.select();
   }
 
   // ── Dialogs ─────────────────────────────────────────────────────────────────────────────────
@@ -654,17 +814,34 @@ export function createApp(options: AppOptions): App {
     if (rowId) refocusAfter(neighbours);
   }
 
+  /** The row {@link App.addingRow} names, and every row added in its run; plain state. */
+  let addingRowId: string | null = null;
+  let addingRun: string[] = [];
+
+  /** Starts editing row `id`, just created, as the row being added (continuing a run). */
+  function editNewRow(id: string): void {
+    if (addingRowId === null) addingRun = [];
+    addingRun.push(id);
+    addingRowId = id;
+    focusRow(id, true);
+  }
+
+  function setAddingRow(id: string | null): void {
+    addingRowId = id !== null && addingRun.includes(id) ? id : null;
+    if (addingRowId === null) addingRun = [];
+  }
+
   /** Creates an empty item after row `item` (outliner Enter) and starts editing it. */
   function addSibling(item: Item): void {
     const def = focusDef();
     const { action, target } = siblingCreate(item);
     const args = { title: '', ...(def ? creationDefaults(def, today()) : {}) };
     const plan = perform(action, target, args);
-    if (plan) focusRow(plan.commands[0]!.id, true);
+    if (plan) editNewRow(plan.commands[0]!.id);
   }
 
   function runEntry(entry: ActionEntry, ref: EntityRef): void {
-    if (entry.action === 'task.create' || entry.action === 'project.create') {
+    if (entry.action === 'task.create') {
       const item = engine.current().items[ref.id];
       if (item) addSibling(item);
       return;
@@ -672,23 +849,27 @@ export function createApp(options: AppOptions): App {
     invoke(entry.action, ref, entry.reorder);
   }
 
-  /** Adds an item with `title` where the focused view adds rows (its inline add). */
-  function addToView(title: string, kind?: Item['kind']): string | null {
-    const def = focusDef();
-    const placement = def ? viewPlacement(def) : { parent_id: null, area_id: null };
-    if (!def || !placement) return addToInbox(title);
-    const chosen = kind ?? defaultKind(def, placement);
-    const args = { title, ...creationDefaults(def, today()) };
-    const plan =
-      chosen === 'project' && placement.parent_id === null
-        ? perform('project.create', placement, args)
-        : perform('task.create', placement, args);
-    return plan ? plan.commands[0]!.id : null;
+  /**
+   * Adds an item from typed `text` where the focused view adds rows (its inline add): the title,
+   * plus `+area`, `@person`, and `!date` codes. Bad codes create nothing; the toast says why.
+   */
+  function addToView(text: string): string | null {
+    return addTyped(text, focusDef());
   }
 
-  /** Quick add (contract §10): a task in Inbox. */
-  function addToInbox(title: string): string | null {
-    const plan = perform('task.create', { parent_id: null, area_id: null }, { title });
+  /** Quick add (contract §10): a task in Inbox, unless a `+area` code says otherwise. */
+  function addToInbox(text: string): string | null {
+    return addTyped(text, null);
+  }
+
+  function addTyped(text: string, def: ViewDef | null): string | null {
+    const parsed = parseQuickAdd(text, engine.current(), today());
+    if (!parsed.ok) {
+      notify(parsed.errors[0]?.message ?? 'Add a title');
+      return null;
+    }
+    const { action, target, args } = quickAddCreate(parsed, def, today());
+    const plan = perform(action, target, args);
     return plan ? plan.commands[0]!.id : null;
   }
 
@@ -705,9 +886,10 @@ export function createApp(options: AppOptions): App {
       notify(`Can't ${LABELS[id]}: ${REASONS[check.reason]}`);
       return;
     }
-    const rowId = ref.type === 'project' || ref.type === 'task' ? ref.id : null;
+    const rowId = ref.type === 'task' ? ref.id : null;
     switch (id) {
       case 'rename':
+        setAddingRow(null);
         focusRow(ref.id, true);
         return;
       case 'note.edit':
@@ -731,7 +913,7 @@ export function createApp(options: AppOptions): App {
         return;
       case 'child.add': {
         const plan = perform('child.add', ref, { title: '' });
-        if (plan) focusRow(plan.commands[0]!.id, true);
+        if (plan) editNewRow(plan.commands[0]!.id);
         return;
       }
       case 'reorder':
@@ -742,20 +924,18 @@ export function createApp(options: AppOptions): App {
     }
   }
 
-  const [addRequest, setAddRequest] = createSignal<{ kind: Item['kind']; seq: number } | null>(
-    null,
-  );
+  const [addRequest, setAddRequest] = createSignal<{ seq: number } | null>(null);
   let addSeq = 0;
 
-  function requestAdd(kind: Item['kind']): void {
+  function requestAdd(): void {
     const def = focusDef();
-    if (def && viewPlacement(def)) setAddRequest({ kind, seq: ++addSeq });
+    if (def && viewPlacement(def)) setAddRequest({ seq: ++addSeq });
     else openDialog({ type: 'quick-add' });
   }
 
   function finish<A extends EntityActionId>(id: A, ref: EntityRef, args: ArgsOf<A>): void {
     closeDialog();
-    const rowId = ref.type === 'project' || ref.type === 'task' ? ref.id : null;
+    const rowId = ref.type === 'task' ? ref.id : null;
     performOnRow(() => perform(id, ref, args), rowId);
   }
 
@@ -786,6 +966,10 @@ export function createApp(options: AppOptions): App {
     syncHash,
     focus,
     focusDef,
+    applyDef,
+    saveDraft,
+    resetDraft,
+    focusQuery,
     headerRef,
     dialog,
     openDialog,
@@ -805,6 +989,8 @@ export function createApp(options: AppOptions): App {
     assignNewPerson,
     performOnRow,
     addSibling,
+    addingRow: () => addingRowId,
+    setAddingRow,
     runEntry,
     addToView,
     addToInbox,

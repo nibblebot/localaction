@@ -1,17 +1,16 @@
-// The five seed views, read from the migration itself, behave as contract §9 describes.
+// The five seed views, read from the initial migration, behave as contract §9 describes.
 import { describe, expect, test } from 'bun:test';
 import { evaluateView, validateViewDef, type ViewDef } from '../../src/views/index.ts';
 import { area, item, lines, person, tables } from './fixtures.ts';
 
-const migration = await Bun.file(
-  new URL('../../../internal/store/migrations/0001_init.sql', import.meta.url),
-).text();
+const migrations = new URL('../../../internal/store/migrations/', import.meta.url);
+const init = await Bun.file(new URL('0001_init.sql', migrations)).text();
 
 const SEED_ROW = /\('(\w+)', '[^']*', '\w+', '([^']*)', '([^']*)',\s*'(\w+)',\s*'(-?\w+)',/g;
 
 function seedViews(): Map<string, ViewDef> {
   const views = new Map<string, ViewDef>();
-  for (const [, id, scope, filter, groupBy, sort] of migration.matchAll(SEED_ROW)) {
+  for (const [, id, scope, filter, groupBy, sort] of init.matchAll(SEED_ROW)) {
     const checked = validateViewDef({
       scope: JSON.parse(scope ?? ''),
       filter: JSON.parse(filter ?? ''),
@@ -52,19 +51,21 @@ const world = tables({
     item('call', { position: 'a4', date: '2026-12-09' }),
     item('trashed', { position: 'a5', date: '2026-12-09', deleted_at: at(5) }),
     // Work
-    item('launch', { kind: 'project', area_id: 'work', position: 'a0', date: '2026-12-11' }),
+    item('launch', { area_id: 'work', position: 'a0', date: '2026-12-11' }),
     item('spec', { parent_id: 'launch', position: 'a0', date: '2026-12-09' }),
     item('ideas', { parent_id: 'launch', position: 'a1', status: 'backlog' }),
-    item('shipped', { kind: 'project', area_id: 'work', position: 'a1', status: 'done' }),
+    item('shipped', { area_id: 'work', position: 'a1', status: 'done' }),
     item('leftover', { parent_id: 'shipped', position: 'a0', date: '2026-12-09' }),
     item('stale', { parent_id: 'shipped', position: 'a1', status: 'backlog' }),
     // Home
     item('water', { area_id: 'home', position: 'a2', date: '2026-12-09' }),
     item('paint', { area_id: 'home', position: 'a3', date: '2026-12-13' }),
     item('garden', { area_id: 'home', position: 'a4', date: '2026-12-20' }),
-    item('someday', { kind: 'project', area_id: 'home', position: 'a5', status: 'backlog' }),
+    item('someday', { area_id: 'home', position: 'a5', status: 'backlog' }),
     item('sketch', { parent_id: 'someday', position: 'a0', status: 'backlog' }),
     item('plan', { parent_id: 'someday', position: 'a1' }),
+    item('tile', { area_id: 'home', position: 'a6', date: '2026-12-15' }),
+    item('fence', { area_id: 'home', position: 'a7', date: '2026-12-16' }),
     // In the deleted area
     item('ghost', { area_id: 'old', date: '2026-12-09' }),
   ],
@@ -74,7 +75,7 @@ function show(id: string): string[] {
   return lines(evaluateView(seed(id), world, { today: TODAY }));
 }
 
-describe('seed views from 0001_init.sql', () => {
+describe('seed views from the migrations', () => {
   test('all five are present and valid', () => {
     expect([...seeds.keys()]).toEqual(['inbox', 'today', 'week', 'backlog', 'trash']);
   });
@@ -94,7 +95,7 @@ describe('seed views from 0001_init.sql', () => {
   });
 
   test('Today: open items due today or overdue, by area, by date', () => {
-    // "leftover" is due but hidden by its done project; "ghost" and "trashed" are in Trash;
+    // "leftover" is due but hidden by its done parent; "ghost" and "trashed" are in Trash;
     // "launch" is due Friday, so its due child "spec" is a top-level row.
     expect(show('today')).toEqual([
       '# Inbox',
@@ -107,8 +108,9 @@ describe('seed views from 0001_init.sql', () => {
     ]);
   });
 
-  test('This Week: open items due by Sunday, in date groups', () => {
-    // Ties on date fall back to position: "water" (a2) before "call" (a4).
+  test('This Week: open items due by today+6, in date groups', () => {
+    // Ties on date fall back to position: "water" (a2) before "call" (a4). "fence" and "garden"
+    // are due after next Tuesday.
     expect(show('week')).toEqual([
       '# Overdue',
       'in-open',
@@ -120,11 +122,32 @@ describe('seed views from 0001_init.sql', () => {
       '  spec',
       '# Sunday',
       'paint',
+      '# Tuesday',
+      'tile',
     ]);
   });
 
-  test('Backlog: backlog items by area; a backlog child of an open project is a top-level row', () => {
-    // "stale" is hidden by its done project.
+  test('This Week on a Sunday runs on to Saturday', () => {
+    const days = tables({
+      items: [
+        item('sun', { position: 'a0', date: '2026-12-06' }),
+        item('mon', { position: 'a1', date: '2026-12-07' }),
+        item('sat', { position: 'a2', date: '2026-12-12' }),
+        item('next-sun', { position: 'a3', date: '2026-12-13' }),
+      ],
+    });
+    expect(lines(evaluateView(seed('week'), days, { today: '2026-12-06' }))).toEqual([
+      '# Today',
+      'sun',
+      '# Tomorrow',
+      'mon',
+      '# Saturday',
+      'sat',
+    ]);
+  });
+
+  test('Backlog: backlog items by area; a backlog child of an open task is a top-level row', () => {
+    // "stale" is hidden by its done parent.
     expect(show('backlog')).toEqual([
       '# Inbox',
       'in-backlog',

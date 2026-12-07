@@ -107,7 +107,7 @@ describe('sort', () => {
   test('siblings are sorted with the same key', () => {
     const tree = tables({
       items: [
-        item('root', { kind: 'project' }),
+        item('root'),
         item('k1', { parent_id: 'root', position: 'a0', date: '2026-12-11' }),
         item('k2', { parent_id: 'root', position: 'a1', date: null }),
         item('k3', { parent_id: 'root', position: 'a2', date: '2026-12-10' }),

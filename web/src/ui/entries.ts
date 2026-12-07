@@ -12,16 +12,16 @@ import { ACTIONS, type Item } from '../contract.ts';
 import type { Tables } from '../model/tree.ts';
 import { shortcutById, shortcutForAction } from './shortcuts.ts';
 
-/** The outliner's "new row below": a project after a project root, else a task. */
+/** The outliner's "new row below": a task in the same placement. */
 export interface SiblingCreate {
-  action: 'project.create' | 'task.create';
+  action: 'task.create';
   target: ItemCreateTarget;
 }
 
 /** How to create a row right after `item`, among its siblings. */
 export function siblingCreate(item: Item): SiblingCreate {
   return {
-    action: item.parent_id === null && item.kind === 'project' ? 'project.create' : 'task.create',
+    action: 'task.create',
     target:
       item.parent_id === null
         ? { parent_id: null, area_id: item.area_id, after: item.id }
@@ -86,13 +86,13 @@ export function offeredActions(tables: Tables, ref: EntityRef): EntityActionId[]
  */
 export function actionEntries(tables: Tables, ref: EntityRef): ActionEntry[] {
   const out: ActionEntry[] = [];
-  const item = ref.type === 'project' || ref.type === 'task' ? tables.items[ref.id] : undefined;
+  const item = ref.type === 'task' ? tables.items[ref.id] : undefined;
   if (item) {
     const create = siblingCreate(item);
     if (checkAction(tables, create.action, create.target).ok) {
       out.push({
         key: 'add-below',
-        label: create.action === 'project.create' ? 'New project below' : 'New task below',
+        label: 'New task below',
         action: create.action,
         combo: shortcutById('add-below').keys[0],
       });

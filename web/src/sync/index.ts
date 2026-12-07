@@ -16,7 +16,7 @@
  * const engine = new SyncEngine({ token, onReloadRequired: () => location.reload() });
  * await engine.ready; // cached base + outbox are visible from here, online or not
  * const id = crypto.randomUUID();
- * void engine.enqueue({ op: 'put', table: 'items', id, values: { kind: 'task', title: 'Paint' } });
+ * void engine.enqueue({ op: 'put', table: 'items', id, values: { title: 'Paint' } });
  * engine.tables.items[id]?.title; // 'Paint' (after Solid's flush); synced in the background
  * engine.status.phase; // 'connecting' | 'live' | 'offline' | 'unauthorized' | 'server_outdated'
  * ```

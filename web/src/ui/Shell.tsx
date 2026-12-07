@@ -47,14 +47,14 @@ function runShortcut(app: App, id: ShortcutId, row: HTMLElement | null): void {
     case 'help':
       app.openDialog({ type: 'help' });
       return;
+    case 'query':
+      app.focusQuery();
+      return;
     case 'quick-add':
       app.openDialog({ type: 'quick-add' });
       return;
     case 'new-task':
-      app.requestAdd('task');
-      return;
-    case 'new-project':
-      app.requestAdd('project');
+      app.requestAdd();
       return;
     case 'new-area':
       app.openDialog({ type: 'new-area' });
@@ -135,14 +135,6 @@ function runShortcut(app: App, id: ShortcutId, row: HTMLElement | null): void {
       return;
     case 'child-add':
       app.invoke('child.add', ref);
-      return;
-    case 'convert':
-      app.invoke(
-        checkAction(tables, 'convert.to_project', ref).ok
-          ? 'convert.to_project'
-          : 'convert.to_task',
-        ref,
-      );
       return;
     case 'delete':
       app.invoke('delete', ref);

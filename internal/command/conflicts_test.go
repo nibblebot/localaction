@@ -36,10 +36,10 @@ func TestPlacementTrashed(t *testing.T) {
 	}
 
 	h.apply(del("areas", "ar"))
-	cmd = put("items", "pr", M{"kind": "project", "title": "P", "area_id": "ar"})
+	cmd = task("q", "Q", M{"area_id": "ar"})
 	res = h.apply(cmd)
 	h.wantConflict(res, cmd, "placement_trashed", M{"area_id": "ar"})
-	if r := h.row("items", "pr"); r["area_id"] != nil || r["position"] != "a4" {
+	if r := h.row("items", "q"); r["area_id"] != nil || r["position"] != "a4" {
 		t.Fatalf("created %v, want an Inbox root appended after a3", r)
 	}
 
@@ -68,7 +68,6 @@ func TestMoveRulesAreNoOps(t *testing.T) {
 	h := newHarness(t)
 	h.apply(put("areas", "dar", M{"name": "Gone"}))
 	h.apply(del("areas", "dar"))
-	h.apply(put("items", "pr", M{"kind": "project", "title": "P"}))
 	h.apply(task("a", "A", nil))
 	h.apply(task("b", "B", M{"parent_id": "a"}))
 	h.apply(task("c", "C", M{"parent_id": "b"}))
@@ -88,7 +87,6 @@ func TestMoveRulesAreNoOps(t *testing.T) {
 		{moveItem("t", nil, "ghost"), "move_target_missing", M{"parent_id": nil, "area_id": "ghost"}},
 		{moveItem("a", "c", nil), "move_cycle", M{"parent_id": "c", "area_id": nil}},
 		{moveItem("a", "b", nil, "a1"), "move_cycle", M{"parent_id": "b", "area_id": nil, "position": "a1"}},
-		{moveItem("pr", "t", nil), "project_not_nestable", M{"parent_id": "t", "area_id": nil}},
 	}
 	for _, c := range cases {
 		id := c.cmd["id"].(string)
@@ -101,32 +99,6 @@ func TestMoveRulesAreNoOps(t *testing.T) {
 		if !reflect.DeepEqual(h.row("items", id), before) {
 			t.Errorf("%v changed the item", c.cmd)
 		}
-	}
-
-	// A project may move between roots.
-	if got := rulesOf(t, h.apply(moveItem("pr", nil, nil))); len(got) != 0 {
-		t.Fatalf("project to Inbox: %v", got)
-	}
-}
-
-func TestConvertNotRoot(t *testing.T) {
-	h := newHarness(t)
-	h.apply(task("p", "P", nil))
-	h.apply(task("c", "C", M{"parent_id": "p"}))
-	cmd := patch("items", "c", M{"kind": "project", "title": "C2"})
-	res := h.apply(cmd)
-	h.wantConflict(res, cmd, "convert_not_root", M{"kind": "project"})
-	if got := writes(t, res); !reflect.DeepEqual(got, []string{"items/c", conflictID(res, 0)}) {
-		t.Fatalf("writes %v", got)
-	}
-	if r := h.row("items", "c"); r["kind"] != "task" || r["title"] != "C2" {
-		t.Fatalf("row %v: kind must stay, title must apply", r)
-	}
-	if got := rulesOf(t, h.apply(patch("items", "p", M{"kind": "project"}))); len(got) != 0 {
-		t.Fatalf("root conversion: %v", got)
-	}
-	if h.row("items", "p")["kind"] != "project" {
-		t.Fatal("root task did not convert")
 	}
 }
 
@@ -286,24 +258,20 @@ func TestConflictPrecedence(t *testing.T) {
 	h.apply(task("x", "X", nil))
 	h.apply(task("y", "Y", M{"parent_id": "x"}))
 	h.apply(del("items", "x"))
-	h.apply(put("items", "pr", M{"kind": "project", "title": "PR"}))
 
 	cases := []struct {
 		name  string
 		cmd   M
 		rules []string
 	}{
-		{"missing_row ends evaluation", patch("items", "ghost", M{"kind": "project", "assignee_id": "nobody"}),
+		{"missing_row ends evaluation", patch("items", "ghost", M{"title": "x", "assignee_id": "nobody"}),
 			[]string{"missing_row"}},
 		{"row_exists ends evaluation", task("c", "C", M{"parent_id": "ghost", "assignee_id": "nobody"}),
 			[]string{"row_exists"}},
 		{"placement before assignee", task("n", "N", M{"parent_id": "p", "assignee_id": "nobody"}),
 			[]string{"placement_trashed", "assignee_unavailable"}},
-		{"convert and assignee before edit_in_trash",
-			patch("items", "c", M{"kind": "project", "assignee_id": "nobody", "title": "C2"}),
-			[]string{"convert_not_root", "assignee_unavailable", "edit_in_trash"}},
-		{"project_not_nestable before missing target", moveItem("pr", "ghost", nil),
-			[]string{"project_not_nestable"}},
+		{"assignee before edit_in_trash", patch("items", "c", M{"assignee_id": "nobody", "title": "C2"}),
+			[]string{"assignee_unavailable", "edit_in_trash"}},
 		{"cycle before trashed target", moveItem("x", "y", nil), []string{"move_cycle"}},
 	}
 	for _, c := range cases {

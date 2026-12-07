@@ -18,16 +18,16 @@ type helpEntry struct {
 
 // Example ids shared by the help texts.
 const (
-	exArea    = "0b6c1d2e-7f80-4a91-b2c3-d4e5f6a7b8c9"
-	exProject = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9"
-	exTask    = "3f2a9c1e-5b7d-4c1a-9e8f-0a1b2c3d4e5f"
-	exPerson  = "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a"
+	exArea   = "0b6c1d2e-7f80-4a91-b2c3-d4e5f6a7b8c9"
+	exParent = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9"
+	exTask   = "3f2a9c1e-5b7d-4c1a-9e8f-0a1b2c3d4e5f"
+	exPerson = "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a"
 )
 
 // exTaskRow is a full item row as the API sends it.
 var exTaskRow = `{"area_id":null,"assignee_id":null,"body":"Two coats","completed_at":null,` +
 	`"created_at":"2026-12-06T09:30:00.000Z","date":"2026-12-07","deleted_at":null,"id":"` + exTask +
-	`","kind":"task","parent_id":"` + exProject + `","position":"a1","status":"open","title":"Paint the hall",` +
+	`","parent_id":"` + exParent + `","position":"a1","status":"open","title":"Paint the hall",` +
 	`"updated_at":"2026-12-06T09:30:00.000Z"}`
 
 func helpEntries() []helpEntry {
@@ -35,10 +35,8 @@ func helpEntries() []helpEntry {
 	return []helpEntry{
 		{
 			path:    "add",
-			summary: "create an area, project, task, or person",
+			summary: "create an area, task, or person",
 			about: `localaction add area <name> [--color C] [--body TEXT|-]
-localaction add project <title> [--area ID] [--date D] [--assignee ID] [--status open|backlog]
-                        [--body TEXT|-] [--before ID|--after ID]
 localaction add task <title> [--parent ID|--area ID] [--date D] [--assignee ID]
                      [--status open|backlog] [--body TEXT|-] [--before ID|--after ID]
 localaction add person <name>
@@ -46,25 +44,25 @@ localaction add person <name>
 Creates one row and prints it. The new id is a random UUID v4, or with --idempotency-key a UUID
 derived from the key, so a retried invocation creates the same row once. Words after the form
 join into the title or name. A task goes under --parent, at the root of --area, or in the Inbox
-(neither flag); a project is always a root. Without --before/--after the row is appended last
-among its siblings; --before/--after place it next to that sibling and, without --parent/--area,
-in that sibling's placement.`,
+(neither flag). Without --before/--after the row is appended last among its siblings;
+--before/--after place it next to that sibling and, without --parent/--area, in that sibling's
+placement.`,
 			flags: []string{
-				"--area ID            (project, task) root of this area; default the Inbox",
-				"--parent ID          (task) child of this project or task",
-				"--before ID          (project, task) right before this sibling",
-				"--after ID           (project, task) right after this sibling",
-				"--date D             (project, task) YYYY-MM-DD, today, tomorrow, or +N days",
-				"--assignee ID        (project, task) person id",
-				"--status S           (project, task) open (default) or backlog",
-				"--body TEXT|-        (area, project, task) note; - reads it from stdin",
+				"--area ID            (task) root of this area; default the Inbox",
+				"--parent ID          (task) child of this task",
+				"--before ID          (task) right before this sibling",
+				"--after ID           (task) right after this sibling",
+				"--date D             (task) YYYY-MM-DD, today, tomorrow, or +N days",
+				"--assignee ID        (task) person id",
+				"--status S           (task) open (default) or backlog",
+				"--body TEXT|-        (area, task) note; - reads it from stdin",
 				"--color C            (area) " + colors,
 			},
 			examples: []string{
 				"$ localaction add area Home --color blue",
 				"created area " + exArea + ": Home",
-				"$ localaction add project Renovate --area 0b6c1d2e",
-				"created project " + exProject + ": Renovate",
+				"$ localaction add task Renovate --area 0b6c1d2e",
+				"created task " + exParent + ": Renovate",
 				`$ echo "Two coats" | localaction add task "Paint the hall" --parent 5e6f7a8b --date 2026-12-07 --body - --json`,
 				`{"ok":true,"results":[{"id":"` + exTask + `","seq":14,"duplicate":false,"row":` + exTaskRow + `,"conflicts":[]}]}`,
 				"$ localaction add person Ann",
@@ -76,23 +74,23 @@ in that sibling's placement.`,
 			summary: "list rows; default: open items as an indented tree by area",
 			about: `localaction ls [--area ID|--inbox|--parent ID] [--status S[,S]|--all] [--assignee ID]
                [--date-from D] [--date-to D]
-localaction ls projects|tasks [same flags]
+localaction ls tasks [same flags]
 localaction ls areas|people|views [--all]
 localaction ls trash
 
 Without a type, lists open items as an outline grouped by area (Inbox first, then areas in
 order); children nest under their parent. Items in Trash never appear, and a done or backlog
 parent hides its subtree unless --status (or --all) includes that status. An item whose parent is
-filtered out moves up to its nearest listed ancestor. projects and tasks list the same selection
-flat. Human lines read "<short id> <[ ] open | [-] backlog | [x] done> <title>" plus
-"(project)", the date, and "@assignee".
+filtered out moves up to its nearest listed ancestor. tasks lists the same selection flat. Human
+lines read "<short id> <[ ] open | [-] backlog | [x] done> <title>" plus the date and
+"@assignee".
 
 --json prints an array of rows in outline order. ls trash prints {"table","id","row"} entries
 (deleted areas, items, and people, most recently deleted first).`,
 			flags: []string{
 				"--area ID            only items of this area",
 				"--inbox              only items in the Inbox",
-				"--parent ID          only descendants of this project or task",
+				"--parent ID          only descendants of this task",
 				"--status S[,S]       statuses to list: open, backlog, done (default open)",
 				"--all                every status; for areas, people, views also rows in Trash",
 				"--assignee ID        only items assigned to this person",
@@ -104,7 +102,7 @@ flat. Human lines read "<short id> <[ ] open | [-] backlog | [x] done> <title>" 
 				"Inbox",
 				"  7a1b2c3d [ ] Call the plumber  2026-12-07",
 				"Home  0b6c1d2e",
-				"  5e6f7a8b [ ] Renovate  (project)",
+				"  5e6f7a8b [ ] Renovate",
 				"    3f2a9c1e [ ] Paint the hall  2026-12-07  @Ann",
 				"$ localaction ls tasks --status open,backlog --date-to today --json",
 				`[` + exTaskRow + `]`,
@@ -123,16 +121,15 @@ not in Trash). --json prints {"table","row"} plus "children" (items), "contents"
 "assigned" (people), each an array of rows in order.`,
 			examples: []string{
 				"$ localaction show 5e6f7a8b",
-				"project " + exProject,
-				"id: " + exProject,
-				"kind: project",
+				"task " + exParent,
+				"id: " + exParent,
 				"title: Renovate",
 				"status: open",
 				"…",
 				"children:",
 				"  3f2a9c1e [ ] Paint the hall  2026-12-07",
 				"$ localaction show 5e6f7a8b --json",
-				`{"children":[` + exTaskRow + `],"row":{"area_id":"` + exArea + `","kind":"project","title":"Renovate","…":"…"},"table":"items"}`,
+				`{"children":[` + exTaskRow + `],"row":{"area_id":"` + exArea + `","title":"Renovate","…":"…"},"table":"items"}`,
 			},
 		},
 		{
@@ -140,24 +137,20 @@ not in Trash). --json prints {"table","row"} plus "children" (items), "contents"
 			summary: "change fields of a row (one patch command)",
 			about: `localaction set <id> [--title T|--name T] [--body TEXT|-] [--color C|--no-color]
                 [--date D|--no-date] [--assignee ID|--unassign] [--status open|backlog]
-                [--kind project|task]
 
-Sends one patch with every field given. --title and --name both rename: items have a title,
-areas, people, and views a name. --status done is what "localaction done" sends. --kind project
-converts a root task to a project (a subtask stays a task: conflict convert_not_root, exit 5);
---kind task converts a project to a task. Editing a row in Trash applies but reports conflict
-edit_in_trash (exit 5).`,
+Sends one patch with every field given. --title and --name both rename: tasks have a title,
+areas, people, and views a name. --status done is what "localaction done" sends. Editing a row
+in Trash applies but reports conflict edit_in_trash (exit 5).`,
 			flags: []string{
 				"--title T, --name T  rename (any row but a conflict)",
-				"--body TEXT|-        (area, project, task) note; - reads it from stdin",
+				"--body TEXT|-        (area, task) note; - reads it from stdin",
 				"--color C            (area) " + colors,
 				"--no-color           (area) clear the colour",
-				"--date D             (project, task) YYYY-MM-DD, today, tomorrow, or +N days",
-				"--no-date            (project, task) clear the date",
-				"--assignee ID        (project, task) assign to this person",
-				"--unassign           (project, task) clear the assignee",
-				"--status S           (project, task) open or backlog (send to / restore from the backlog)",
-				"--kind K             (project, task) project or task",
+				"--date D             (task) YYYY-MM-DD, today, tomorrow, or +N days",
+				"--no-date            (task) clear the date",
+				"--assignee ID        (task) assign to this person",
+				"--unassign           (task) clear the assignee",
+				"--status S           (task) open or backlog (send to / restore from the backlog)",
 			},
 			examples: []string{
 				"$ localaction set 3f2a9c1e --date tomorrow --assignee 9d8c7b6a",
@@ -173,18 +166,17 @@ edit_in_trash (exit 5).`,
                     [--before ID|--after ID|--first|--last|--up|--down]
 localaction mv <id> --indent|--outdent
 
-Placement flags move an item: a project or root task to an area or the Inbox, a task under a
-project or task. Order flags place it among its siblings (in the new placement when one is
-given; --before/--after alone use that sibling's placement). --up/--down swap it with the
-adjacent sibling. --indent moves a task under its previous sibling, last among that sibling's
-children; --outdent moves it into its parent's placement, right after the parent. Areas and
-views take order flags only. A move that changes nothing sends nothing. Moves the server cannot
-carry out (a cycle, a target in Trash, a project under a parent) leave the item in place and
-exit 5 with the conflict rule.`,
+Placement flags move a task: to the root of an area or the Inbox, or under another task. Order
+flags place it among its siblings (in the new placement when one is given; --before/--after
+alone use that sibling's placement). --up/--down swap it with the adjacent sibling. --indent
+moves a task under its previous sibling, last among that sibling's children; --outdent moves it
+into its parent's placement, right after the parent. Areas and views take order flags only. A
+move that changes nothing sends nothing. Moves the server cannot carry out (a missing target, a
+cycle, a target in Trash) leave the item in place and exit 5 with the conflict rule.`,
 			flags: []string{
 				"--area ID            to the root of this area",
 				"--inbox              to the root of the Inbox",
-				"--parent ID          under this project or task (appended last unless an order flag says)",
+				"--parent ID          under this task (appended last unless an order flag says)",
 				"--before ID          right before this sibling",
 				"--after ID           right after this sibling",
 				"--first              first among its siblings",
@@ -201,16 +193,16 @@ exit 5 with the conflict rule.`,
 				`{"ok":true,"results":[{"id":"` + exTask + `","seq":16,"duplicate":false,"row":{"area_id":"` + exArea + `","parent_id":null,"position":"Zz","…":"…"},"conflicts":[]}]}`,
 			},
 		},
-		statusEntry("done", "done", "mark projects or tasks done (stamps completed_at)"),
-		statusEntry("reopen", "open", "mark projects or tasks open again"),
+		statusEntry("done", "done", "mark tasks done (stamps completed_at)"),
+		statusEntry("reopen", "open", "mark tasks open again"),
 		{
 			path:    "rm",
 			summary: "move rows to Trash (soft delete; undo with restore)",
 			about: `localaction rm <id>…
 
-Soft-deletes each row: areas, projects, tasks, people, views; on a conflict row it dismisses the
-conflict. Deleting an area or item sends everything under it to Trash with it. Deleting a row
-that is already deleted succeeds and changes nothing ("row": null in --json output).`,
+Soft-deletes each row: areas, tasks, people, views; on a conflict row it dismisses the conflict.
+Deleting an area or task sends everything under it to Trash with it. Deleting a row that is
+already deleted succeeds and changes nothing ("row": null in --json output).`,
 			examples: []string{
 				"$ localaction rm 3f2a9c1e 0b6c1d2e",
 				"deleted task " + exTask + ": Paint the hall",
@@ -270,9 +262,9 @@ rule id, the command as sent, and the values that did not survive (detail). Dism
 			},
 			examples: []string{
 				"$ localaction conflict ls",
-				`c57-0  placement_trashed  put items 7a1b2c3d-…  seq 57  {"parent_id":"` + exProject + `"}`,
+				`c57-0  placement_trashed  put items 7a1b2c3d-…  seq 57  {"parent_id":"` + exParent + `"}`,
 				"$ localaction conflict ls --json",
-				`[{"client_id":"cli:…","client_seq":1,"command":{"…":"…"},"created_at":"…","deleted_at":null,"detail":{"parent_id":"` + exProject + `"},"id":"c57-0","op":"put","row_id":"7a1b2c3d-…","row_table":"items","rule":"placement_trashed","seq":57,"updated_at":"…"}]`,
+				`[{"client_id":"cli:…","client_seq":1,"command":{"…":"…"},"created_at":"…","deleted_at":null,"detail":{"parent_id":"` + exParent + `"},"id":"c57-0","op":"put","row_id":"7a1b2c3d-…","row_table":"items","rule":"placement_trashed","seq":57,"updated_at":"…"}]`,
 			},
 		},
 		{
@@ -344,12 +336,12 @@ func statusEntry(verb, status, summary string) helpEntry {
 		summary: summary,
 		about: fmt.Sprintf(`localaction %s <id>…
 
-Sets status %s on each project or task (one patch per id). Children keep their own status; a done
-parent hides them in "ls" until it is reopened.`, verb, status),
+Sets status %s on each task (one patch per id). Children keep their own status; a done parent
+hides them in "ls" until it is reopened.`, verb, status),
 		examples: []string{
 			fmt.Sprintf("$ localaction %s 3f2a9c1e 5e6f7a8b", verb),
 			"updated task " + exTask + ": Paint the hall",
-			"updated project " + exProject + ": Renovate",
+			"updated task " + exParent + ": Renovate",
 			fmt.Sprintf("$ localaction %s 3f2a9c1e --json", verb),
 			`{"ok":true,"results":[{"id":"` + exTask + `","seq":17,"duplicate":false,"row":{"status":"` + status + `","…":"…"},"conflicts":[]}]}`,
 		},

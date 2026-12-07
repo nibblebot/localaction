@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/nibblebot/localaction/internal/contract"
 )
 
 // TestQueryCannotWrite runs writing statements through `localaction query`: each fails with
@@ -34,7 +36,7 @@ func TestQueryCannotWrite(t *testing.T) {
 	if after := srv.snapshot(t); !bytes.Equal(before, after) {
 		t.Fatalf("database changed:\nbefore %s\nafter  %s", before, after)
 	}
-	if n := sc.count("PRAGMA user_version"); n != 1 {
+	if n := sc.count("PRAGMA user_version"); n != int64(contract.SchemaVersion()) {
 		t.Fatalf("user_version %d", n)
 	}
 	if n := sc.count("SELECT count(*) FROM items WHERE title = 'Keep me'"); n != 1 {

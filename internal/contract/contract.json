@@ -8,10 +8,6 @@
     "conflicts"
   ],
   "enums": {
-    "kind": [
-      "project",
-      "task"
-    ],
     "status": [
       "open",
       "backlog",
@@ -38,8 +34,7 @@
       "status",
       "area",
       "date",
-      "assignee",
-      "kind"
+      "assignee"
     ],
     "sort": [
       "position",
@@ -103,14 +98,6 @@
     {
       "id": "move_cycle",
       "summary": "Move would make the item its own ancestor; item stayed where it was"
-    },
-    {
-      "id": "project_not_nestable",
-      "summary": "Move of a project under a parent; item stayed where it was"
-    },
-    {
-      "id": "convert_not_root",
-      "summary": "Conversion to project of a non-root task; kind unchanged"
     },
     {
       "id": "assignee_unavailable",
@@ -209,27 +196,6 @@
       ]
     },
     {
-      "id": "project.create",
-      "label": "New project",
-      "applies_to": [
-        "project"
-      ],
-      "command": {
-        "op": "put",
-        "table": "items",
-        "values": {
-          "kind": "project"
-        }
-      },
-      "cli": "add project <title>",
-      "conflict_rules": [
-        "placement_trashed",
-        "placement_missing",
-        "assignee_unavailable",
-        "row_exists"
-      ]
-    },
-    {
       "id": "task.create",
       "label": "New task",
       "applies_to": [
@@ -237,10 +203,7 @@
       ],
       "command": {
         "op": "put",
-        "table": "items",
-        "values": {
-          "kind": "task"
-        }
+        "table": "items"
       },
       "cli": "add task <title>",
       "conflict_rules": [
@@ -270,7 +233,6 @@
       "label": "Rename",
       "applies_to": [
         "area",
-        "project",
         "task",
         "person"
       ],
@@ -292,7 +254,6 @@
       "label": "Delete",
       "applies_to": [
         "area",
-        "project",
         "task",
         "person"
       ],
@@ -309,7 +270,6 @@
       "label": "Restore from Trash",
       "applies_to": [
         "area",
-        "project",
         "task",
         "person"
       ],
@@ -327,7 +287,6 @@
       "label": "Edit note",
       "applies_to": [
         "area",
-        "project",
         "task"
       ],
       "command": {
@@ -347,7 +306,6 @@
       "label": "Open",
       "applies_to": [
         "area",
-        "project",
         "task",
         "person"
       ],
@@ -360,7 +318,6 @@
       "label": "Reorder",
       "applies_to": [
         "area",
-        "project",
         "task"
       ],
       "command": {
@@ -397,7 +354,6 @@
       "id": "date.set",
       "label": "Set date",
       "applies_to": [
-        "project",
         "task"
       ],
       "command": {
@@ -416,7 +372,6 @@
       "id": "date.clear",
       "label": "Clear date",
       "applies_to": [
-        "project",
         "task"
       ],
       "command": {
@@ -435,7 +390,6 @@
       "id": "assignee.set",
       "label": "Assign",
       "applies_to": [
-        "project",
         "task"
       ],
       "command": {
@@ -455,7 +409,6 @@
       "id": "assignee.clear",
       "label": "Unassign",
       "applies_to": [
-        "project",
         "task"
       ],
       "command": {
@@ -474,7 +427,6 @@
       "id": "complete",
       "label": "Complete",
       "applies_to": [
-        "project",
         "task"
       ],
       "command": {
@@ -493,7 +445,6 @@
       "id": "reopen",
       "label": "Reopen",
       "applies_to": [
-        "project",
         "task"
       ],
       "command": {
@@ -512,7 +463,6 @@
       "id": "backlog.send",
       "label": "Send to backlog",
       "applies_to": [
-        "project",
         "task"
       ],
       "command": {
@@ -531,7 +481,6 @@
       "id": "backlog.restore",
       "label": "Restore from backlog",
       "applies_to": [
-        "project",
         "task"
       ],
       "command": {
@@ -550,7 +499,6 @@
       "id": "area.move",
       "label": "Move to area",
       "applies_to": [
-        "project",
         "root_task"
       ],
       "command": {
@@ -617,7 +565,6 @@
         "move_cycle",
         "move_target_trashed",
         "move_target_missing",
-        "project_not_nestable",
         "missing_row",
         "edit_in_trash"
       ]
@@ -626,58 +573,17 @@
       "id": "child.add",
       "label": "Add child task",
       "applies_to": [
-        "project",
         "task"
       ],
       "command": {
         "op": "put",
-        "table": "items",
-        "values": {
-          "kind": "task"
-        }
+        "table": "items"
       },
       "cli": "add task <title> --parent <id>",
       "conflict_rules": [
         "placement_trashed",
         "placement_missing",
         "row_exists"
-      ]
-    },
-    {
-      "id": "convert.to_project",
-      "label": "Convert to project",
-      "applies_to": [
-        "root_task"
-      ],
-      "command": {
-        "op": "patch",
-        "values": {
-          "kind": "project"
-        }
-      },
-      "cli": "set <id> --kind project",
-      "conflict_rules": [
-        "convert_not_root",
-        "missing_row",
-        "edit_in_trash"
-      ]
-    },
-    {
-      "id": "convert.to_task",
-      "label": "Convert to task",
-      "applies_to": [
-        "project"
-      ],
-      "command": {
-        "op": "patch",
-        "values": {
-          "kind": "task"
-        }
-      },
-      "cli": "set <id> --kind task",
-      "conflict_rules": [
-        "missing_row",
-        "edit_in_trash"
       ]
     }
   ]

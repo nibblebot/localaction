@@ -9,16 +9,13 @@ in [`ux.md`](./ux.md).
 - **Area** — a flat, ongoing container with no end state: name, colour, note, position. Areas never
   nest and have no date, assignee, or status. Deleting an area sends everything in it to Trash with
   it; restoring the area brings it all back.
-- **Item** — a row of `items`: a project or a task. Items form one tree.
-- **Project** — an item of kind `project`: a bounded outcome. Always a root, in an area or the
-  Inbox. Converts to a task (and a root task to a project) keeping its id.
-- **Task** — an item of kind `task`, the unit of action. It sits under a project or another task, to
-  any depth, or loose as a root in an area or the Inbox.
+- **Item** — a row of `items`: a task. Items form one tree.
+- **Task** — the unit of action. It sits under another task, to any depth, or loose as a root in an
+  area or the Inbox.
 - **Root task** — a task with no parent. Roots carry the area (`area_id`, none = Inbox); descendants
-  inherit their root's area. Only roots move between areas, and only a root task converts to a
-  project.
+  inherit their root's area. Only roots move between areas.
 - **Person** — an assignee label, not a login. An item has at most one assignee.
-- **Note** — the Markdown `body` of an area, project, or task; one per row.
+- **Note** — the Markdown `body` of an area or task; one per row.
 - **Status** — `open`, `backlog`, or `done`, stored on every item and never derived from children.
   `completed_at` is set exactly while an item is done. A done or backlog item hides its subtree in a
   view unless the view's filter includes that status.
@@ -37,8 +34,14 @@ in [`ux.md`](./ux.md).
   the visible rows; one outline renderer draws every view.
 - **Seed view** — one of the five views the first migration ships: Inbox, Today, This Week, Backlog,
   Trash. Editable and deletable like any other view.
-- **Focused view** — the one view the main pane shows: a saved view, or the unsaved focus view of an
-  opened area, project, task, or person, which can be saved as a view.
+- **Focused view** — the one view the main pane shows: a saved view, the unsaved focus view of an
+  opened area, task, or person, or a draft; any of them can be saved as a view.
+- **Query** — the text form of a view's definition, shown and edited in every view's header
+  (`+Home @Dad status:open !..+6d group:date`); see `docs/ux.md` "Queries".
+- **Draft** — an unsaved view produced by editing a query (or the Area / Person selects): a
+  `#/…/q/<def>` route that Save writes back to the saved view it edits, or Save as view… keeps.
+- **Code** — a short token naming an area (`+Home`), a person (`@Dad`), or a date (`!tomorrow`,
+  `!+3d`), read the same way by queries and by the fields that add tasks.
 - **Action** — a user intent from the registry in `contract.json` (`complete`, `indent`,
   `move.under`, …). The palette, keyboard shortcuts, touch menu, and CLI all offer the same actions
   and produce the same commands.

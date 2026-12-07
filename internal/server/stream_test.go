@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/nibblebot/localaction/internal/contract"
 )
 
 func TestStreamBacklogThenLive(t *testing.T) {
@@ -20,7 +22,7 @@ func TestStreamBacklogThenLive(t *testing.T) {
 	if hello.name != "hello" || hello.id != "" {
 		t.Fatalf("first event %+v", hello)
 	}
-	want := M{"server_id": e.store.ServerID(), "schema_version": float64(1), "cursor": float64(3)}
+	want := M{"server_id": e.store.ServerID(), "schema_version": float64(contract.SchemaVersion()), "cursor": float64(3)}
 	if got := decode(t, hello.data); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("hello %v", got)
 	}

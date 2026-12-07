@@ -43,17 +43,21 @@ menus open as bottom sheets.
 
 The main pane shows one focused view, named by the location hash:
 
-| Hash             | Shows                                                                           |
-| ---------------- | ------------------------------------------------------------------------------- |
-| `#/v/<viewId>`   | A saved view (the seed views are `inbox`, `today`, `week`, `backlog`, `trash`). |
-| `#/a/<areaId>`   | An area as an unsaved focus view.                                               |
-| `#/i/<itemId>`   | A project or task as an unsaved focus view (its subtree).                       |
-| `#/p/<personId>` | A person's open and backlog items.                                              |
-| `#/conflicts`    | The conflicts list.                                                             |
+| Hash                   | Shows                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `#/v/<viewId>`         | A saved view (the seed views are `inbox`, `today`, `week`, `backlog`, `trash`). |
+| `#/a/<areaId>`         | An area as an unsaved focus view.                                               |
+| `#/i/<itemId>`         | A task as an unsaved focus view (its subtree).                                  |
+| `#/p/<personId>`       | A person's open and backlog items.                                              |
+| `#/q/<def>`            | A query: an unsaved view definition (see [Queries](#queries)).                  |
+| `#/v/<viewId>/q/<def>` | A draft of that saved view; `#/a/…/q/…`, `#/i/…/q/…`, `#/p/…/q/…` alike.        |
+| `#/conflicts`          | The conflicts list.                                                             |
 
-Any other hash is replaced with `#/v/inbox`. A route whose row is not on the device (deleted view,
-unknown id, not synced yet) shows "Not found" with a link to Inbox. Back, forward, and deep links
-work through the hash.
+`<def>` is a view definition (contract §9) as percent-encoded JSON; one that the view validator
+rejects makes the hash unknown. Any other hash is replaced with `#/v/inbox`. A route whose row is
+not on the device (deleted view, unknown id, not synced yet) shows "Not found" with a link to Inbox;
+a draft still shows when the view it edits is gone. Back, forward, and deep links work through the
+hash.
 
 ## The focused view
 
@@ -64,14 +68,16 @@ One renderer draws every view: a header, the view engine's groups, and an add fi
 - A saved view shows its name and **Edit view**.
 - An **area** shows the "Area" eyebrow, its colour button, an editable name, **Save as view**, the
   actions menu button, and its note.
-- A **project or task** shows a breadcrumb (area or Inbox, then its ancestors), a completion
-  checkbox, an editable title, **Save as view**, the actions menu button, then chips for the kind, a
-  **Backlog** toggle (disabled while done), the date (with clear), and the assignee (with unassign),
-  and its note.
+- A **task** shows a breadcrumb (area or Inbox, then its ancestors), a completion checkbox, an
+  editable title, **Save as view**, the actions menu button, then chips for the **Backlog** toggle
+  (disabled while done), the date (with clear), and the assignee (with unassign), and its note.
 - A **person** shows the "Person · open and backlog items" eyebrow, an editable name, **Save as
   view**, and the actions menu button.
+- A **query** shows the "Edited view" eyebrow and the name of the view it edits, or "Query" as both
+  when it edits none ([Drafts](#drafts)).
 - A row in Trash shows a notice; when the row itself was deleted (not only its area or ancestor),
   the notice has **Restore**.
+- Every header, Trash's too, ends with the [query bar](#the-query-bar).
 
 Names and titles are fields that look like text until focused: Enter or leaving the field saves,
 Escape puts the stored value back (an outline row's title saves on Escape instead, see below). A
@@ -87,7 +93,6 @@ empty."
 **Rows.** The outline is an ARIA tree; rows nest to any depth. Each row has:
 
 - a completion checkbox;
-- a project icon for projects;
 - the title, editable in place;
 - chips: **Backlog** for backlog items, the date (relative: Today, Tomorrow, Yesterday, a weekday
   this week, else month and day; styled as overdue when an open or backlog item's date has passed),
@@ -104,14 +109,23 @@ focused row.
 **Adding.** Every view but Trash ends with a dashed "New task" field. It adds where the view adds:
 in the area of an area view, as children of an item view, and in Inbox for every other scope. New
 rows take what the view's filter needs to stay visible — today's date in Today and This Week,
-`backlog` in Backlog, the person of a person view. Wherever new rows are roots (every view but a
-project's or task's) a **Project** toggle switches the field to "New project". `N` and `Shift+N`
-focus it as a task or a project; Escape clears and leaves it. Where a view takes no rows, `N` opens
-quick add instead.
+`backlog` in Backlog, the person of a person view. `n` focuses it; Escape clears and leaves it.
+Where a view takes no rows, `n` opens quick add instead.
 
-**Opening.** Opening an area, project, task, or person (`O`, the palette, a breadcrumb, a navigation
-link) makes it the focused view. **Save as view** opens the view editor prefilled with that focus
-view.
+**Codes when adding.** Quick add, the view's add field, and the palette's add option read short
+codes in the [Codes](#codes) notation: `+Area` puts the row at the root of that area (`+inbox` in
+Inbox), `@Person` assigns it (`@none` leaves it unassigned), and `!date` dates it — `!today`,
+`!tomorrow`, `!2026-12-24`, `!+3d`, or `!+3 days`. So `Buy milk +Home @Dad !tomorrow` adds “Buy
+milk” to Home, assigned to Dad, for tomorrow. Codes leave the title and win over the view's
+defaults; the rest of those defaults still apply, wherever the row goes. As you type, the codes show
+as chips under the field (the palette's option reads `Add “Buy milk” · Home · Dad · Tomorrow`), and
+a new top-level row's toast names the area or Inbox it went to. An unknown, ambiguous, or trashed
+name, a bad date, or a title made only of codes shows its error under the field instead; adding then
+creates nothing and keeps the text to fix. Renaming an outline row takes its text literally: codes
+work only when adding.
+
+**Opening.** Opening an area, task, or person (`o`, the palette, a breadcrumb, a navigation link)
+makes it the focused view. **Save as view** opens the view editor prefilled with that focus view.
 
 ## Views and the view editor
 
@@ -119,9 +133,9 @@ view.
 view** open one editor:
 
 - **Name.**
-- **Shows** — the scope: Everything, Inbox, One area, Inside a project or task, Assigned to a
-  person, or Trash, plus the area, item, or person it needs.
-- **Status** and **Kind** checkboxes — none checked means all.
+- **Shows** — the scope: Everything, Inbox, One area, Inside a task, Assigned to a person, or Trash,
+  plus the area, task, or person it needs.
+- **Status** checkboxes — none checked means all.
 - **Date** — any date or none, without a date, with a date, or a range with **From** / **To** that
   take `YYYY-MM-DD`, `today`, `today+N`, `today-N`, `week_start`, or `week_end`.
 - **Assignee** — anyone or no one, unassigned, assigned to anyone, or assigned to chosen people.
@@ -133,17 +147,112 @@ fields. Saving an existing view patches it; creating one opens it. An existing v
 moved up or down and deleted from the editor; the palette offers **Edit view…**, **Delete view**,
 and **Move view up / down** for the focused saved view. Every view write is undoable.
 
+## Queries
+
+Every view has a query: its definition (contract §9) as one line of text, written in the same short
+codes that quick add and the add fields read. The header's query bar shows it and takes an edited
+one, so any combination of filters is a few keystrokes away without saving a view.
+
+### Codes
+
+Text splits into tokens at whitespace; a double-quoted segment (`"…"`) keeps its spaces and takes
+the escapes `\"` and `\\`.
+
+- `+<ref>` names an area. `+inbox` means Inbox; a quoted `+"inbox"` is an area named inbox.
+- `@<ref>` names a person. `@none` means unassigned; `@any` (anyone assigned) works in queries only.
+- `!<date>` is a date.
+
+A token is a code only when its sigil is followed by a letter, a digit, or `"` (for `!`, also `+`,
+`-`, or `.`); anything else is plain text, so `+`, `@`, `!!!`, and `C++` are text. A backslash
+before the sigil makes a code text: `\@home` is the text `@home`.
+
+**Names.** A `<ref>` is a bare word, a quoted name, or `id:<id>`:
+
+- `id:<id>` is the row with that id. Queries accept a row in Trash; adding refuses it.
+- Otherwise the name (the title, for tasks) must match exactly, ignoring case, among the rows not in
+  Trash. One match is the row; more are an error ("2 areas are named “Home”").
+- A bare word that matches no name exactly may be the start of one name: `+ho` is Home. When it
+  starts several, the error names up to three of them; when it starts none, the error is "No area
+  named “ho”" (or "No person named …", "No task titled …").
+- A quoted name is never a reserved word (`inbox`, `none`, `any`) and never matches by its start.
+
+**Dates**, ignoring case: `!today`, `!tomorrow`, `!yesterday`, `!week_start`, `!week_end`, a day
+such as `!2026-12-24`, or a number of days or weeks from today, `!+3` or `!-2`, with an optional
+unit `d`, `day`, `days`, `w`, `week`, or `weeks`, either attached (`!+3d`, `!+2weeks`) or as the
+next word (`!+3 days`). A view definition stores `!tomorrow` as `today+1`, `!yesterday` as
+`today-1`, N days as `today+N` (`!+0` as `today`), N weeks as `today+7N`, and the rest as written.
+Written back, `today+1` reads `!tomorrow`, `today-1` reads `!yesterday`, and `today+N` and `today-N`
+read `!+Nd` and `!-Nd`. Queries also take `!none` (no date), `!any` (any date), and ranges:
+`!today..+7d`, `!..today` (up to), and `!2026-12-01..` (from). A single date means that one day.
+
+### Query keys
+
+Besides the codes, a query reads these words. Each key appears at most once.
+
+- **Scope** — at most one of `+Area`, `+inbox`, `under:<ref>` (the subtree of a task, by title), and
+  `in:trash`; without one, a query shows everything.
+- **People** — every `@Person` joins the assignee filter (assigned to any of them); `@none` and
+  `@any` stand alone.
+- `status:open,backlog,done` — a comma list without spaces.
+- `!<date>` — the date filter.
+- `group:none|status|area|date|person` — grouping, `none` by default.
+- `sort:position|date|title|created|updated|completed|deleted` — sorting, `position` by default; a
+  `-` before the key reverses it (`sort:-date`).
+- Every other word is text that the title or note must contain; the words join with single spaces,
+  and quotes keep the rest as typed (`"due: Friday"`). An unquoted `word:` that is no key is an
+  error ("Unknown key “due:”").
+
+Written back, a query takes one order: the scope (a person view's own person as `@Person`), the
+people, `status:`, the date, `group:`, `sort:`, then the text, leaving out the defaults. A name is
+written bare when it reads back as the same row, quoted when that name is unique, and as `id:<id>`
+otherwise. So Today reads `status:open !..today group:area sort:date`, Inbox `+inbox group:status`,
+and Everything with no filter is empty.
+
+### The query bar
+
+Every view's header ends with a **Query** field; `/` or the palette's **Edit query** focuses it with
+its text selected. It shows the view's query and follows the view while it is not being edited.
+Enter applies an edited query; an error marks the field invalid, says what is wrong under it, and
+selects the token at fault. Escape puts the view's query back and leaves the field.
+
+Beneath it, an **Area** select (Any area, Inbox, then the areas) and a **Person** select (Anyone,
+Unassigned, Assigned, then the people, plus "Several people" when the query names more than one)
+narrow the view to an area, a person, or both, keeping the rest of the query. So a person's page
+with Home picked shows their items in Home: one query per pair, no saved view needed. A task's
+subtree and Trash have no Area select; Trash has no Person select either.
+
+### Drafts
+
+Applying a query that differs from the view's own definition opens a draft of it, an unsaved view at
+`#/v/<viewId>/q/<def>` (or under the area, item, or person it started from): it survives a reload,
+and Back returns to the previous query. The draft's header shows the "Edited view" eyebrow and the
+view's name, the query bar, and:
+
+- **Save** (a draft of a saved view) — writes the query into that view, undoably, and shows it;
+- **Save as view…** — the view editor, prefilled with the draft, to create a new view;
+- **Reset** — back to the view as it is.
+
+Applying the view's own definition again returns to the view itself, and the navigation keeps the
+view's link highlighted while a draft of it shows. The palette offers the same three as **Save
+view**, **Save as view…**, and **Reset query**.
+
+**Palette queries.** When the typed text parses as a query, the palette adds **Query: “…”** (group
+Query), which opens it on its own at `#/q/<def>`, titled "Query". A title, with or without
+`+area @person !date` codes, keeps the add option first, so `Enter` still adds; text only a query
+reads (`status:`, `group:`, a date range, `@any`, …) or that cannot be added puts the query first.
+
 ## Keyboard
 
 One table in `web/src/ui/shortcuts.ts` drives the dispatcher, the palette, the row menu, and the
-help sheet (`?`). `Mod` is ⌘ on macOS and Ctrl elsewhere. No shortcut fires while a text field,
-textarea, or select has focus, or while a dialog is open.
+help sheet (`?`). `Mod` is ⌘ on macOS and Ctrl elsewhere. A letter pressed alone shows lowercase
+(`d`); a capital appears only in a chord (`Shift+D`), so a key cap never reads as Shift+letter. No
+shortcut fires while a text field, textarea, or select has focus, or while a dialog is open.
 
 Where each key works:
 
 - **anywhere** — anywhere on the page outside fields and dialogs;
-- **target** — on the focused row, or on the focused view's own area, project, task, or person when
-  focus rests on the page rather than a control (the arrow keys and `Home` / `End` then enter the
+- **target** — on the focused row, or on the focused view's own area, task, or person when focus
+  rests on the page rather than a control (the arrow keys and `Home` / `End` then enter the
   outline);
 - **row** — only on a focused row.
 
@@ -152,39 +261,40 @@ Where each key works:
 | `Mod+K`                 | anywhere | Command palette                                        |
 | `Mod+Z`                 | anywhere | Undo                                                   |
 | `?`                     | anywhere | Keyboard shortcuts                                     |
-| `Q`                     | anywhere | Quick add to Inbox                                     |
-| `N`                     | anywhere | New task in this view                                  |
-| `Shift+N`               | anywhere | New project in this view                               |
+| `/`                     | anywhere | Edit the view's query                                  |
+| `q`                     | anywhere | Quick add to Inbox                                     |
+| `n`                     | anywhere | New task in this view                                  |
 | `Shift+A`               | anywhere | New area                                               |
 | `Shift+U`               | anywhere | New person                                             |
 | `Shift+Enter`           | row      | New row below                                          |
-| `A`                     | target   | Add a subtask                                          |
+| `a`                     | target   | Add a subtask                                          |
 | `↑` / `↓`               | target   | Previous / next row                                    |
 | `Home` / `End`          | target   | First / last row                                       |
 | `Escape`                | row      | Leave the outline (to the add field)                   |
-| `O`                     | target   | Open as the focused view                               |
+| `o`                     | target   | Open as the focused view                               |
 | `Tab`                   | row      | Indent (where a row cannot indent, Tab moves focus on) |
 | `Shift+Tab`             | row      | Outdent (likewise)                                     |
 | `Alt+Shift+↑` / `↓`     | target   | Move up / down among siblings                          |
-| `M`                     | target   | Move to an area, Inbox, or under an item…              |
+| `m`                     | target   | Move to an area, Inbox, or under an item…              |
 | `Shift+F10` or `Menu`   | target   | Row actions menu                                       |
-| `Enter` or `F2`         | target   | Rename (Enter again adds a row below)                  |
-| `Space` or `X`          | row      | Complete / reopen                                      |
-| `B`                     | target   | Send to backlog / restore from backlog                 |
-| `D`                     | target   | Set date…                                              |
+| `Enter` or `F2`         | target   | Rename (Enter on a row just added starts the next row) |
+| `Space` or `x`          | row      | Complete / reopen                                      |
+| `b`                     | target   | Send to backlog / restore from backlog                 |
+| `d`                     | target   | Set date…                                              |
 | `Shift+D`               | target   | Clear date                                             |
-| `P`                     | target   | Assign…                                                |
+| `p`                     | target   | Assign…                                                |
 | `Shift+P`               | target   | Unassign                                               |
-| `E`                     | target   | Edit note                                              |
-| `C`                     | target   | Change colour (areas)                                  |
-| `T`                     | target   | Convert task ⇄ project                                 |
+| `e`                     | target   | Edit note                                              |
+| `c`                     | target   | Change colour (areas)                                  |
 | `Delete` or `Backspace` | target   | Delete (undo brings it back)                           |
-| `R`                     | target   | Restore from Trash                                     |
+| `r`                     | target   | Restore from Trash                                     |
 
 While a row's title is being edited, it behaves like an outliner line:
 
-- `Enter` saves and starts a new row below; on an empty title it returns to the row instead.
-- `Escape` saves and returns to the row, so a rename ends without adding a row (`Mod+Z` undoes it).
+- `Enter` saves. On a row just added (`Shift+Enter`, `a`, or the previous row's `Enter`) it also
+  starts the next row, so a run of new rows chains with `Enter`; on a rename, or an empty title, it
+  returns to the row instead.
+- `Escape` saves and returns to the row (`Mod+Z` undoes it).
 - `Tab` / `Shift+Tab` save, then indent / outdent and keep editing.
 - `Backspace` in an empty title deletes the row and continues editing the row above.
 
@@ -198,17 +308,19 @@ field keeps focus while `↑` / `↓`, `PageUp` / `PageDown`, and `Enter` move t
 options, each shown with its shortcut. With an empty query it lists, in groups:
 
 - **Actions on “…”** — every action that applies to the focused row, else to the focused view's own
-  area, project, task, or person (the same entries as the row menu);
+  area, task, or person (the same entries as the row menu);
 - **Go to** — saved views, areas, people, and Conflicts;
-- **Create** — new task or project in this view, quick add to Inbox, new area, new person;
-- **Views** — new view, plus edit, delete, and move for the focused saved view, or **Save as view…**
-  for a focus view;
-- **General** — Undo (naming what it undoes), Keyboard shortcuts, Sync status, **Getting started**
-  (the sheet), and **Take the tour**.
+- **Create** — new task in this view, quick add to Inbox, new area, new person;
+- **Views** — new view, plus edit, delete, and move for the focused saved view, **Save as view…**
+  for a focus view, or **Save view**, **Save as view…**, and **Reset query** for a draft
+  ([Drafts](#drafts));
+- **General** — **Edit query** (where the view has one), Undo (naming what it undoes), Keyboard
+  shortcuts, Sync status, **Getting started** (the sheet), and **Take the tour**.
 
 Typing ranks entries by label (prefix, then word start, then substring) and keywords, ignoring case
-and accents, and adds every project and task (with its area › parent breadcrumb) as a **Go to**
-target. The last option is always **Add to Inbox: “…”**, which creates a task with the typed text.
+and accents, and adds every task (with its area › parent breadcrumb) as a **Go to** target. The last
+options are always the add option (**Add to Inbox: “…”**, or the parsed title and codes) and, when
+the text parses as one, the query ([Palette queries](#drafts)).
 
 ## Pickers and small dialogs
 
@@ -217,9 +329,9 @@ target. The last option is always **Add to Inbox: “…”**, which creates a t
 - **Assign** — a searchable list of people; typing a new name offers **New person “…”**, which
   creates the person and assigns them as one undo step; **Unassign** when someone is assigned.
 - **Colour** — the area palette from `contract.json` plus **No colour**.
-- **Move to** — one searchable list of Inbox and areas (for projects and root tasks) and projects
-  and tasks to move under (for tasks), each with its breadcrumb. `M` opens it with every destination
-  that applies; the row menu offers **Move to area…** and **Move under…** separately.
+- **Move to** — one searchable list of Inbox and areas (for root tasks) and tasks to move under,
+  each with its breadcrumb. `m` opens it with every destination that applies; the row menu offers
+  **Move to area…** and **Move under…** separately.
 - **Note** — Write and Preview tabs over the Markdown body. Leaving the dialog or **Save note**
   (`Mod+Enter`) saves; **Discard changes** does not. Notes render with
   [markdown-it](https://github.com/markdown-it/markdown-it): raw HTML off, unsafe link schemes
@@ -231,11 +343,11 @@ target. The last option is always **Add to Inbox: “…”**, which creates a t
 
 Every row and every focused-view header has an actions button that opens the row menu — the touch
 path to every action and the same list the palette shows for that target. Entries come from the
-action layer's applicability checks: **New task below** / **New project below**, then the applicable
-actions in registry order, with reorder split into **Move up**, **Move down**, **Move to top**, and
-**Move to bottom**. Each entry shows its shortcut; entries that ask for a value end in "…". On wide
-screens the menu is anchored under its button; on narrow screens it is a bottom sheet. `↑` / `↓`,
-`Home`, and `End` move through it.
+action layer's applicability checks: **New task below**, then the applicable actions in registry
+order, with reorder split into **Move up**, **Move down**, **Move to top**, and **Move to bottom**.
+Each entry shows its shortcut; entries that ask for a value end in "…". On wide screens the menu is
+anchored under its button; on narrow screens it is a bottom sheet. `↑` / `↓`, `Home`, and `End` move
+through it.
 
 The button is quiet (dimmed) on fine pointers and full strength on hover, on the focused row, and
 always on coarse pointers; it is never hidden. On coarse pointers rows are at least 48px tall and
@@ -277,11 +389,12 @@ are undoable.
 
 ## Trash
 
-The seed Trash view lists the rows deleted themselves — projects and tasks, then **Areas** and
-**People** groups — flat, newest first, each with its kind and deletion time. Rows that are only in
-Trash with their area or ancestor stay out. Each row has **Restore** and the row menu; `R` restores
-the focused row. Restoring an area or item brings back everything in Trash with it. A focus view of
-a row in Trash (from a link or the conflicts list) shows the Trash notice. Trash takes no new rows.
+The seed Trash view lists the rows deleted themselves — tasks, then the **Areas** and **People**
+groups — flat, newest first, each labelled Task, Area, or Person with its deletion time. Rows that
+are only in Trash with their area or ancestor stay out. Each row has **Restore** and the row menu;
+`r` restores the focused row. Restoring an area or item brings back everything in Trash with it. A
+focus view of a row in Trash (from a link or the conflicts list) shows the Trash notice. Trash takes
+no new rows.
 
 ## Getting started
 
@@ -302,15 +415,15 @@ was already in it; otherwise each step is announced. After the last step, "You'r
 **Done** and **More to explore** (the sheet).
 
 **The sheet.** Getting started lists every feature in two groups: **Basics** (the tour's steps) and
-**Go further** (dates, backlog, people, notes, moving, projects, focus views, outliner typing,
-Trash, conflicts, every shortcut on wide screens, installing the app, and the command line). Each
-feature has an explored check, its shortcut on wide screens, one line of copy, and **Show me**,
-which closes the sheet and spotlights the feature where it lives with a single card (**Got it**). A
-feature counts as explored once it is used or shown; the sheet says "N of M explored". Below the
-groups, **Take the tour** restarts the tour at step 1 and **Show shortcut tips** switches tips on or
-off. The sheet opens from the navigation footer's **Getting started** button, the palette's
-**Getting started** (its **Take the tour** starts the tour directly), and the **Getting started**
-button in the keyboard shortcut sheet.
+**Go further** (dates, backlog, people, notes, moving, focus views, outliner typing, Trash,
+conflicts, every shortcut on wide screens, installing the app, and the command line). Each feature
+has an explored check, its shortcut on wide screens, one line of copy, and **Show me**, which closes
+the sheet and spotlights the feature where it lives with a single card (**Got it**). A feature
+counts as explored once it is used or shown; the sheet says "N of M explored". Below the groups,
+**Take the tour** restarts the tour at step 1 and **Show shortcut tips** switches tips on or off.
+The sheet opens from the navigation footer's **Getting started** button, the palette's **Getting
+started** (its **Take the tour** starts the tour directly), and the **Getting started** button in
+the keyboard shortcut sheet.
 
 **Shortcut tips.** On the keyboard layout (a wide screen with a fine pointer), the first time an
 action with a shortcut is done with the pointer, its toast adds a tip under the message — "Tip:

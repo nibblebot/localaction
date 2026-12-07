@@ -22,7 +22,7 @@ const putTask = (id: string, values: Record<string, unknown> = {}): Command => (
   op: 'put',
   table: 'items',
   id,
-  values: { kind: 'task', title: id, ...values },
+  values: { title: id, ...values },
 });
 
 function engine(options: Parameters<typeof makeEngine>[0] = {}): SyncEngine {
@@ -170,19 +170,14 @@ test('a create under a parent trashed meanwhile lands in Inbox with a conflict r
   const a = engine();
   const b = engine();
   await Promise.all([live(a), live(b)]);
-  await a.enqueue({
-    op: 'put',
-    table: 'items',
-    id: 'project',
-    values: { kind: 'project', title: 'Garden' },
-  });
+  await a.enqueue(putTask('garden'));
   await converged(a, b);
 
   b.setOnline(false);
-  await a.enqueue({ op: 'delete', table: 'items', id: 'project' });
+  await a.enqueue({ op: 'delete', table: 'items', id: 'garden' });
   await converged(a);
-  await b.enqueue(putTask('weed', { parent_id: 'project' }));
-  expect(b.current().items.weed?.parent_id).toBe('project'); // b has not seen the delete
+  await b.enqueue(putTask('weed', { parent_id: 'garden' }));
+  expect(b.current().items.weed?.parent_id).toBe('garden'); // b has not seen the delete
 
   b.setOnline(true);
   await converged(a, b);
@@ -196,7 +191,7 @@ test('a create under a parent trashed meanwhile lands in Inbox with a conflict r
       row_id: 'weed',
       op: 'put',
       client_id: b.status.clientId,
-      detail: { parent_id: 'project' },
+      detail: { parent_id: 'garden' },
       deleted_at: null,
     });
   }
@@ -210,7 +205,7 @@ test('a hard reject goes to the rejected list; later commands still apply; retry
     op: 'put',
     table: 'items',
     id: 'bad',
-    values: { kind: 'task', title: 42 },
+    values: { title: 42 },
   } as unknown as Command);
   await e.enqueue({ op: 'patch', table: 'items', id: 'ok', values: { title: 'still applied' } });
   expect(e.current().items.bad).toBeUndefined(); // never shown: the server would reject it

@@ -111,36 +111,32 @@ func (s *state) resolve(arg string) (target, error) {
 	slices.SortFunc(matches, func(a, b target) int { return strings.Compare(a.id, b.id) })
 	var names []string
 	for _, m := range matches[:min(len(matches), 5)] {
-		names = append(names, singular(m.table, m.row)+" "+m.id)
+		names = append(names, singular(m.table)+" "+m.id)
 	}
 	return target{}, &cliError{code: "ambiguous_id", exit: exitNotFound,
 		message: fmt.Sprintf("id %q matches %d rows: %s", arg, len(matches), strings.Join(names, ", "))}
 }
 
-// resolveIn resolves arg and requires one of the given kinds (see singular).
-func (s *state) resolveIn(arg, flag string, kinds ...string) (target, error) {
+// resolveIn resolves arg and requires a row of type want (see singular).
+func (s *state) resolveIn(arg, flag, want string) (target, error) {
 	t, err := s.resolve(arg)
 	if err != nil {
 		return t, err
 	}
-	if k := singular(t.table, t.row); !slices.Contains(kinds, k) {
-		what := strings.Join(kinds, " or ")
+	if got := singular(t.table); got != want {
 		if flag != "" {
-			return t, usageErr("%s needs a %s; %s is a %s", flag, what, t.id, k)
+			return t, usageErr("%s needs a %s; %s is a %s", flag, want, t.id, got)
 		}
-		return t, usageErr("%s is a %s, not a %s", t.id, k, what)
+		return t, usageErr("%s is a %s, not a %s", t.id, got, want)
 	}
 	return t, nil
 }
 
-// singular names a row's kind: area, project, task, person, view, conflict.
-func singular(table string, r row) string {
+// singular names a table's row type: area, task, person, view, conflict.
+func singular(table string) string {
 	switch table {
 	case "items":
-		if k := str(r, "kind"); k != "" {
-			return k
-		}
-		return "item"
+		return "task"
 	case "people":
 		return "person"
 	}

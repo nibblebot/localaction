@@ -24,7 +24,7 @@ var flagTable = map[string]flagDef{
 	// Verb flags.
 	"area":      {"ID", "area"},
 	"inbox":     {"", "the Inbox (no area)"},
-	"parent":    {"ID", "parent project or task"},
+	"parent":    {"ID", "parent task"},
 	"before":    {"ID", "place right before this sibling"},
 	"after":     {"ID", "place right after this sibling"},
 	"first":     {"", "place first among its siblings"},
@@ -43,7 +43,6 @@ var flagTable = map[string]flagDef{
 	"assignee":  {"ID", "person id"},
 	"unassign":  {"", "clear the assignee"},
 	"status":    {"S", "status"},
-	"kind":      {"K", "project or task"},
 	"all":       {"", "include everything the default leaves out"},
 	"date-from": {"D", "items dated on or after D"},
 	"date-to":   {"D", "items dated on or before D"},

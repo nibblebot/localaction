@@ -1,9 +1,10 @@
 // Where rows created from a view land and what they start with, so a new row shows up in the view
-// it was added from (contract §9 filters). Pure.
+// it was added from (contract §9 filters), and how typed codes (`+area @person !date`) change that.
+// Pure.
 import type { ItemCreateArgs } from '../actions/index.ts';
-import type { Kind } from '../contract.ts';
 import type { Placement } from '../model/tree.ts';
 import { isValidDay, resolveDateExpr, type ViewDef } from '../views/index.ts';
+import type { QuickAddParse } from './quickadd.ts';
 
 /**
  * The placement for rows added to a view as a whole (its inline add, `n`): the area, the item
@@ -67,19 +68,40 @@ function resolve(expr: string | undefined, today: string): string | null {
   }
 }
 
+/** A quick add text whose codes resolved: the title plus the `+area`, `@person`, `!date` codes. */
+export type QuickAddCodes = Extract<QuickAddParse, { ok: true }>;
+
+/** One `task.create`, ready to perform. */
+export interface CreateRequest {
+  action: 'task.create';
+  target: Placement;
+  args: ItemCreateArgs;
+}
+
+const INBOX: Placement = { parent_id: null, area_id: null };
+
 /**
- * The kind a view's plain "add" creates: a project when the kind filter admits projects only and
- * the placement is a root (projects are always roots), else a task.
+ * Where and with what a typed add lands, given the focused view `def` (null: quick add, which adds
+ * to Inbox). An area code (`+Home`, `+inbox`) puts the row at the root of that area or Inbox;
+ * otherwise it goes where the view adds rows ({@link viewPlacement}), else Inbox. A view that takes
+ * rows lends its {@link creationDefaults} even when an area code moved the row, so it still matches
+ * the filters on screen; `@person` (or `@none`, which drops the assignee) and `!date` override
+ * them.
  */
-export function defaultKind(def: ViewDef, placement: Placement): Kind {
-  const kinds = def.filter.kind;
-  if (
-    placement.parent_id === null &&
-    kinds &&
-    kinds.includes('project') &&
-    !kinds.includes('task')
-  ) {
-    return 'project';
-  }
-  return 'task';
+export function quickAddCreate(
+  codes: QuickAddCodes,
+  def: ViewDef | null,
+  today: string,
+): CreateRequest {
+  const fromView = def ? viewPlacement(def) : null;
+  const target: Placement =
+    codes.area === undefined ? (fromView ?? INBOX) : { parent_id: null, area_id: codes.area };
+  const args: ItemCreateArgs = {
+    title: codes.title,
+    ...(def && fromView ? creationDefaults(def, today) : {}),
+  };
+  if (codes.assignee === null) delete args.assignee_id;
+  else if (codes.assignee !== undefined) args.assignee_id = codes.assignee;
+  if (codes.date !== undefined) args.date = codes.date;
+  return { action: 'task.create', target, args };
 }

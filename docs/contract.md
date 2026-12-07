@@ -43,7 +43,7 @@ version; `PRAGMA foreign_keys = ON` on every connection. Tables are `STRICT`.
 | Table       | Purpose                                                                   |
 | ----------- | ------------------------------------------------------------------------- |
 | `areas`     | Flat, ongoing containers. Colour, note, position.                         |
-| `items`     | Projects and tasks in one tree (`kind`).                                  |
+| `items`     | Tasks in one tree.                                                        |
 | `people`    | Assignee labels; a person is not a login.                                 |
 | `views`     | Saved view definitions (§9); five seed rows.                              |
 | `conflicts` | One row per conflict-rule resolution (§7); syncs like any row.            |
@@ -61,9 +61,8 @@ Column summary (types and checks live in the migration):
 | `body`         | yes     | yes                       | —        | —       | —           |
 | `position`     | yes     | yes                       | —        | yes     | —           |
 | `color`        | yes     | —                         | —        | —       | —           |
-| `kind`         | —       | `project` \| `task`       | —        | —       | —           |
 | `area_id`      | —       | roots only (null = Inbox) | —        | —       | —           |
-| `parent_id`    | —       | tasks only                | —        | —       | —           |
+| `parent_id`    | —       | any item (null = root)    | —        | —       | —           |
 | `status`       | —       | `open`\|`backlog`\|`done` | —        | —       | —           |
 | `completed_at` | —       | set iff `status = done`   | —        | —       | —           |
 | `date`         | —       | `YYYY-MM-DD` or null      | —        | —       | —           |
@@ -76,14 +75,13 @@ Column summary (types and checks live in the migration):
 
 Enforced by the server on every write; CHECK constraints back the ones expressible in SQL.
 
-1. A project is always a root: `kind = 'project'` implies `parent_id IS NULL`.
-2. `area_id` is stored on roots only: `parent_id IS NOT NULL` implies `area_id IS NULL`. Descendants
+1. `area_id` is stored on roots only: `parent_id IS NOT NULL` implies `area_id IS NULL`. Descendants
    inherit the root's area through the tree.
-3. No cycles: an item is never its own ancestor.
-4. Areas are flat: no nesting, no date, no assignee, no status.
-5. One date and one assignee per item; `status` is stored on every item and never derived.
-6. `completed_at IS NOT NULL` exactly when `status = 'done'`.
-7. References (`parent_id`, `area_id`, `assignee_id`) always point at existing rows. They may point
+2. No cycles: an item is never its own ancestor.
+3. Areas are flat: no nesting, no date, no assignee, no status.
+4. One date and one assignee per item; `status` is stored on every item and never derived.
+5. `completed_at IS NOT NULL` exactly when `status = 'done'`.
+6. References (`parent_id`, `area_id`, `assignee_id`) always point at existing rows. They may point
    at rows in Trash.
 
 ### Trash
@@ -101,7 +99,7 @@ ops. (The plan named four; `restore` is the inverse of `delete`, kept separate s
 touches server-managed columns and the log reads plainly.)
 
 ```json
-{ "client_seq": 7, "op": "put", "table": "items", "id": "…", "values": { "kind": "task", "title": "Buy paint" } }
+{ "client_seq": 7, "op": "put", "table": "items", "id": "…", "values": { "title": "Buy paint" } }
 { "client_seq": 8, "op": "patch", "table": "items", "id": "…", "values": { "status": "done" } }
 { "client_seq": 9, "op": "move", "table": "items", "id": "…", "parent_id": "…", "area_id": null, "position": "a1V" }
 { "client_seq": 10, "op": "delete", "table": "areas", "id": "…" }
@@ -126,29 +124,29 @@ touches server-managed columns and the log reads plainly.)
 
 ### Writable columns per table and op
 
-| Table       | `put` (required in **bold**)                                                                         | `patch`                                                  | `move`                             | `delete`/`restore` |
-| ----------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------- | ------------------ |
-| `areas`     | **`name`**, `body`, `color`, `position`                                                              | `name`, `body`, `color`                                  | `position`                         | yes                |
-| `items`     | **`kind`**, **`title`**, `body`, `status`, `date`, `assignee_id`, `parent_id`, `area_id`, `position` | `title`, `body`, `status`, `date`, `assignee_id`, `kind` | `parent_id`, `area_id`, `position` | yes                |
-| `people`    | **`name`**                                                                                           | `name`                                                   | —                                  | yes                |
-| `views`     | **`name`**, **`scope`**, `filter`, `group_by`, `sort`, `position`                                    | `name`, `scope`, `filter`, `group_by`, `sort`            | `position`                         | yes                |
-| `conflicts` | —                                                                                                    | —                                                        | —                                  | yes (dismiss)      |
+| Table       | `put` (required in **bold**)                                                             | `patch`                                          | `move`                             | `delete`/`restore` |
+| ----------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------- | ------------------ |
+| `areas`     | **`name`**, `body`, `color`, `position`                                                  | `name`, `body`, `color`                          | `position`                         | yes                |
+| `items`     | **`title`**, `body`, `status`, `date`, `assignee_id`, `parent_id`, `area_id`, `position` | `title`, `body`, `status`, `date`, `assignee_id` | `parent_id`, `area_id`, `position` | yes                |
+| `people`    | **`name`**                                                                               | `name`                                           | —                                  | yes                |
+| `views`     | **`name`**, **`scope`**, `filter`, `group_by`, `sort`, `position`                        | `name`, `scope`, `filter`, `group_by`, `sort`    | `position`                         | yes                |
+| `conflicts` | —                                                                                        | —                                                | —                                  | yes (dismiss)      |
 
-Value rules: strings are strings (empty `title`/`name` allowed); `kind`, `status`, `group_by`,
-`sort` are enums; `color` is a palette id from `contract.json` or null; `date` matches `YYYY-MM-DD`
-and is a real day; `scope`/`filter` follow §9; ids follow §1; `position` is a valid key (§1).
-Setting `status` to `done` stamps `completed_at` (a row that is already done keeps its stamp); any
-other status clears it.
+Value rules: strings are strings (empty `title`/`name` allowed); `status`, `group_by`, `sort` are
+enums; `color` is a palette id from `contract.json` or null; `date` matches `YYYY-MM-DD` and is a
+real day; `scope`/`filter` follow §9; ids follow §1; `position` is a valid key (§1). Setting
+`status` to `done` stamps `completed_at` (a row that is already done keeps its stamp); any other
+status clears it.
 
 ### Validation: hard reject versus conflict
 
 A command is **rejected** (hard reject) only when it is malformed on its own, independent of server
 state: unknown op, an op not allowed on the table, missing or malformed id, missing required value,
 a value of the wrong type or outside its enum/format, a server-managed or op-forbidden column, a
-placement that is invalid by itself (`put` of a project with `parent_id`, both `parent_id` and
-`area_id` non-null, an item placed under itself), or a table/column unknown to the current schema
-when the batch declares the current schema version. Rejected commands write nothing, are not logged,
-and do not stop later commands. Retrying one yields the same rejection.
+placement that is invalid by itself (both `parent_id` and `area_id` non-null, an item placed under
+itself), or a table/column unknown to the current schema when the batch declares the current schema
+version. Rejected commands write nothing, are not logged, and do not stop later commands. Retrying
+one yields the same rejection.
 
 Everything that depends on server state is **accepted** and resolved by a conflict rule (§7).
 
@@ -190,7 +188,7 @@ The change object, as stored and as sent to clients:
   "created_at": "2026-12-06T09:30:00.000Z",
   "command": { "op": "put", "table": "items", "id": "…", "values": { "…": "…" } },
   "rows": [
-    { "table": "items", "id": "…", "row": { "id": "…", "kind": "task", "title": "…", "…": "…" } },
+    { "table": "items", "id": "…", "row": { "id": "…", "title": "…", "…": "…" } },
     { "table": "conflicts", "id": "c42-0", "row": { "…": "…" } }
   ]
 }
@@ -319,7 +317,7 @@ form returns `{"changes": […], "cursor": <last seq returned or N>, "more": <bo
 back as stored text.
 
 **Schema** —
-`{"schema_version": 1, "tables": [{"name": "items", "columns": [{"name": "title", "type": "TEXT", "nullable": false}, …]}], "enums": {"kind": […], "status": […], "color": […], "group_by": […], "sort": […]}}`.
+`{"schema_version": 1, "tables": [{"name": "items", "columns": [{"name": "title", "type": "TEXT", "nullable": false}, …]}], "enums": {"status": […], "color": […], "group_by": […], "sort": […]}}`.
 
 ### Client obligations
 
@@ -380,8 +378,6 @@ Deleting a conflict row dismisses it.
 | `move_target_trashed`  | `move` of an item under a parent or area that is in Trash            | No-op; the item stays where it was                        | requested placement           |
 | `move_target_missing`  | `move` of an item under a parent or area that does not exist         | No-op                                                     | requested placement           |
 | `move_cycle`           | `move` that would make an item its own ancestor                      | No-op                                                     | requested placement           |
-| `project_not_nestable` | `move` of a row that is now a project under a parent                 | No-op                                                     | requested placement           |
-| `convert_not_root`     | `patch kind: project` on an item that is not a root                  | That column dropped; the rest of the patch applies        | `{"kind": "project"}`         |
 | `assignee_unavailable` | `put`/`patch` with an `assignee_id` that is missing or in Trash      | That column dropped (`put`: unassigned); the rest applies | `{"assignee_id": …}`          |
 | `edit_in_trash`        | `patch` or `move` that writes a row that is in Trash afterwards      | Applies; the row stays in Trash                           | `{}`                          |
 | `restore_to_inbox`     | `restore` of an item whose parent or area is still in Trash          | Restored as an Inbox root at the end of the Inbox         | previous placement            |
@@ -396,11 +392,10 @@ races are indistinguishable from sequential edits and are not recorded.
 
 Precedence when several rules hit one command: `unknown_table` first (the command is dropped), then
 `missing_row` / `row_exists` (they end evaluation), then `unknown_column`, then placement rules,
-then `convert_not_root` / `assignee_unavailable`, then `edit_in_trash`. Conflict row ids number the
-rows of one change in that order. An item `move` checks `project_not_nestable`,
-`move_target_missing`, `move_cycle`, `move_target_trashed` in that order and records only the first
-that hits; a move that resolves to a no-op, or a `patch` left with no columns, writes no row and so
-records no `edit_in_trash`.
+then `assignee_unavailable`, then `edit_in_trash`. Conflict row ids number the rows of one change in
+that order. An item `move` checks `move_target_missing`, `move_cycle`, `move_target_trashed` in that
+order and records only the first that hits; a move that resolves to a no-op, or a `patch` left with
+no columns, writes no row and so records no `edit_in_trash`.
 
 Detail shapes: "requested placement" is the move's `parent_id` and `area_id`, plus `position` when
 sent; "previous placement" is the item's `parent_id`, `area_id`, and `position` before the restore;
@@ -429,8 +424,8 @@ sent; "previous placement" is the item's `parent_id`, `area_id`, and `position` 
 
 ## 9. Views
 
-A view is a synced `views` row. Opening an area, project, task, or person uses an unsaved view of
-the same shape (defaults below), which the user can save as a row.
+A view is a synced `views` row. Opening an area, task, or person uses an unsaved view of the same
+shape (defaults below), which the user can save as a row.
 
 ```json
 {
@@ -462,7 +457,6 @@ Every scope except `trash` excludes items in Trash.
 | Key        | Value                                                                            |
 | ---------- | -------------------------------------------------------------------------------- |
 | `status`   | Array of `open`, `backlog`, `done`.                                              |
-| `kind`     | Array of `project`, `task`.                                                      |
 | `date`     | `"none"`, `"any"`, or `{"from": D, "to": D}` (either bound optional, inclusive). |
 | `assignee` | `"none"`, `"any"`, or an array of person ids.                                    |
 | `text`     | Case-insensitive substring of `title` or `body`.                                 |
@@ -478,14 +472,13 @@ Marking a parent done therefore hides its children with it.
 as a top-level row; matching descendants nest under their nearest displayed ancestor; non-matching
 ones are hidden. `group_by` partitions top-level rows; nested rows stay with their parent.
 
-| `group_by` | Groups (in order)                                                           |
-| ---------- | --------------------------------------------------------------------------- |
-| `none`     | One unlabelled group.                                                       |
-| `status`   | Open, Backlog, Done.                                                        |
-| `area`     | Inbox, then areas by position.                                              |
-| `date`     | Overdue, Today, Tomorrow, the rest of this week by weekday, Later, No date. |
-| `assignee` | Unassigned, then people by name.                                            |
-| `kind`     | Projects, Tasks.                                                            |
+| `group_by` | Groups (in order)                                                            |
+| ---------- | ---------------------------------------------------------------------------- |
+| `none`     | One unlabelled group.                                                        |
+| `status`   | Open, Backlog, Done.                                                         |
+| `area`     | Inbox, then areas by position.                                               |
+| `date`     | Overdue, Today, Tomorrow, `today+2` to `today+6` by weekday, Later, No date. |
+| `assignee` | Unassigned, then people by name.                                             |
 
 `sort` is one of `position`, `date`, `title`, `created_at`, `updated_at`, `completed_at`,
 `deleted_at`, optionally prefixed `-` for descending; nulls last; ties fall back to
@@ -493,15 +486,17 @@ ones are hidden. `group_by` partitions top-level rows; nested rows stay with the
 
 **Seed views** (migration `0001`, editable and deletable like any row):
 
-| id        | name      | scope   | filter                                         | group_by | sort          |
-| --------- | --------- | ------- | ---------------------------------------------- | -------- | ------------- |
-| `inbox`   | Inbox     | `inbox` | `{}`                                           | `status` | `position`    |
-| `today`   | Today     | `all`   | `{"status":["open"],"date":{"to":"today"}}`    | `area`   | `date`        |
-| `week`    | This Week | `all`   | `{"status":["open"],"date":{"to":"week_end"}}` | `date`   | `date`        |
-| `backlog` | Backlog   | `all`   | `{"status":["backlog"]}`                       | `area`   | `position`    |
-| `trash`   | Trash     | `trash` | `{}`                                           | `none`   | `-deleted_at` |
+| id        | name      | scope   | filter                                        | group_by | sort          |
+| --------- | --------- | ------- | --------------------------------------------- | -------- | ------------- |
+| `inbox`   | Inbox     | `inbox` | `{}`                                          | `status` | `position`    |
+| `today`   | Today     | `all`   | `{"status":["open"],"date":{"to":"today"}}`   | `area`   | `date`        |
+| `week`    | This Week | `all`   | `{"status":["open"],"date":{"to":"today+6"}}` | `date`   | `date`        |
+| `backlog` | Backlog   | `all`   | `{"status":["backlog"]}`                      | `area`   | `position`    |
+| `trash`   | Trash     | `trash` | `{}`                                          | `none`   | `-deleted_at` |
 
-**Unsaved focus views**: area → `{"type":"area"}`, `{}`, `status`, `position`; project or task →
+This Week is a rolling seven days: overdue items through `today+6`.
+
+**Unsaved focus views**: area → `{"type":"area"}`, `{}`, `status`, `position`; task →
 `{"type":"item"}`, `{}`, `status`, `position`; person → `{"type":"person"}`,
 `{"status":["open","backlog"]}`, `area`, `date`.
 
@@ -512,34 +507,31 @@ palette builds its commands from it and the CLI's help and tests check against i
 the command it produces, the CLI verb, and the conflict rules it can trigger. Stale-client rules
 (`unknown_table`, `unknown_column`) apply to every command and are omitted below.
 
-| Action id            | Applies to                  | Command                                               | CLI                                                          | Conflict rules                                                                                                     |
-| -------------------- | --------------------------- | ----------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `area.create`        | area                        | `put areas`                                           | `add area <name>`                                            | `row_exists`                                                                                                       |
-| `project.create`     | project                     | `put items {kind: project}`                           | `add project <title> [--area ID]`                            | `placement_trashed`, `placement_missing`, `assignee_unavailable`, `row_exists`                                     |
-| `task.create`        | task                        | `put items {kind: task}`                              | `add task <title> [--area ID]`                               | `placement_trashed`, `placement_missing`, `assignee_unavailable`, `row_exists`                                     |
-| `person.create`      | person                      | `put people`                                          | `add person <name>`                                          | `row_exists`                                                                                                       |
-| `rename`             | area, project, task, person | `patch {name}` / `patch {title}`                      | `set <id> --name/--title <text>`                             | `missing_row`, `edit_in_trash`                                                                                     |
-| `delete`             | area, project, task, person | `delete`                                              | `rm <id>`                                                    | `missing_row`                                                                                                      |
-| `restore`            | area, project, task, person | `restore` (the undo of delete)                        | `restore <id>`                                               | `missing_row`, `restore_to_inbox`                                                                                  |
-| `note.edit`          | area, project, task         | `patch {body}`                                        | `set <id> --body <text\|->`                                  | `missing_row`, `edit_in_trash`                                                                                     |
-| `open`               | area, project, task, person | none (client view; CLI reads)                         | `show <id>`                                                  | none                                                                                                               |
-| `reorder`            | area, project, task         | `move {position}` at the current placement            | `mv <id> --before/--after <id>, --first/--last, --up/--down` | `missing_row`, `edit_in_trash`                                                                                     |
-| `color.set`          | area                        | `patch {color}`                                       | `set <id> --color <c>\|--no-color`                           | `missing_row`, `edit_in_trash`                                                                                     |
-| `date.set`           | project, task               | `patch {date}`                                        | `set <id> --date <D>`                                        | `missing_row`, `edit_in_trash`                                                                                     |
-| `date.clear`         | project, task               | `patch {date: null}`                                  | `set <id> --no-date`                                         | `missing_row`, `edit_in_trash`                                                                                     |
-| `assignee.set`       | project, task               | `patch {assignee_id}`                                 | `set <id> --assignee <person-id>`                            | `assignee_unavailable`, `missing_row`, `edit_in_trash`                                                             |
-| `assignee.clear`     | project, task               | `patch {assignee_id: null}`                           | `set <id> --unassign`                                        | `missing_row`, `edit_in_trash`                                                                                     |
-| `complete`           | project, task               | `patch {status: done}`                                | `done <id>`                                                  | `missing_row`, `edit_in_trash`                                                                                     |
-| `reopen`             | project, task               | `patch {status: open}`                                | `reopen <id>`                                                | `missing_row`, `edit_in_trash`                                                                                     |
-| `backlog.send`       | project, task               | `patch {status: backlog}`                             | `set <id> --status backlog`                                  | `missing_row`, `edit_in_trash`                                                                                     |
-| `backlog.restore`    | project, task               | `patch {status: open}`                                | `set <id> --status open`                                     | `missing_row`, `edit_in_trash`                                                                                     |
-| `area.move`          | project, root task          | `move {parent_id: null, area_id}`                     | `mv <id> --area <id>\|--inbox`                               | `move_target_trashed`, `move_target_missing`, `missing_row`, `edit_in_trash`                                       |
-| `indent`             | task                        | `move` under the previous sibling                     | `mv <id> --indent`                                           | `move_cycle`, `move_target_trashed`, `missing_row`, `edit_in_trash`                                                |
-| `outdent`            | task                        | `move` to after its parent, in the parent's placement | `mv <id> --outdent`                                          | `move_target_trashed`, `missing_row`, `edit_in_trash`                                                              |
-| `move.under`         | task                        | `move {parent_id, area_id: null}`                     | `mv <id> --parent <id>`                                      | `move_cycle`, `move_target_trashed`, `move_target_missing`, `project_not_nestable`, `missing_row`, `edit_in_trash` |
-| `child.add`          | project, task               | `put items {kind: task, parent_id}`                   | `add task <title> --parent <id>`                             | `placement_trashed`, `placement_missing`, `row_exists`                                                             |
-| `convert.to_project` | root task                   | `patch {kind: project}`                               | `set <id> --kind project`                                    | `convert_not_root`, `missing_row`, `edit_in_trash`                                                                 |
-| `convert.to_task`    | project                     | `patch {kind: task}`                                  | `set <id> --kind task`                                       | `missing_row`, `edit_in_trash`                                                                                     |
+| Action id         | Applies to         | Command                                               | CLI                                                          | Conflict rules                                                                             |
+| ----------------- | ------------------ | ----------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `area.create`     | area               | `put areas`                                           | `add area <name>`                                            | `row_exists`                                                                               |
+| `task.create`     | task               | `put items`                                           | `add task <title> [--area ID]`                               | `placement_trashed`, `placement_missing`, `assignee_unavailable`, `row_exists`             |
+| `person.create`   | person             | `put people`                                          | `add person <name>`                                          | `row_exists`                                                                               |
+| `rename`          | area, task, person | `patch {name}` / `patch {title}`                      | `set <id> --name/--title <text>`                             | `missing_row`, `edit_in_trash`                                                             |
+| `delete`          | area, task, person | `delete`                                              | `rm <id>`                                                    | `missing_row`                                                                              |
+| `restore`         | area, task, person | `restore` (the undo of delete)                        | `restore <id>`                                               | `missing_row`, `restore_to_inbox`                                                          |
+| `note.edit`       | area, task         | `patch {body}`                                        | `set <id> --body <text\|->`                                  | `missing_row`, `edit_in_trash`                                                             |
+| `open`            | area, task, person | none (client view; CLI reads)                         | `show <id>`                                                  | none                                                                                       |
+| `reorder`         | area, task         | `move {position}` at the current placement            | `mv <id> --before/--after <id>, --first/--last, --up/--down` | `missing_row`, `edit_in_trash`                                                             |
+| `color.set`       | area               | `patch {color}`                                       | `set <id> --color <c>\|--no-color`                           | `missing_row`, `edit_in_trash`                                                             |
+| `date.set`        | task               | `patch {date}`                                        | `set <id> --date <D>`                                        | `missing_row`, `edit_in_trash`                                                             |
+| `date.clear`      | task               | `patch {date: null}`                                  | `set <id> --no-date`                                         | `missing_row`, `edit_in_trash`                                                             |
+| `assignee.set`    | task               | `patch {assignee_id}`                                 | `set <id> --assignee <person-id>`                            | `assignee_unavailable`, `missing_row`, `edit_in_trash`                                     |
+| `assignee.clear`  | task               | `patch {assignee_id: null}`                           | `set <id> --unassign`                                        | `missing_row`, `edit_in_trash`                                                             |
+| `complete`        | task               | `patch {status: done}`                                | `done <id>`                                                  | `missing_row`, `edit_in_trash`                                                             |
+| `reopen`          | task               | `patch {status: open}`                                | `reopen <id>`                                                | `missing_row`, `edit_in_trash`                                                             |
+| `backlog.send`    | task               | `patch {status: backlog}`                             | `set <id> --status backlog`                                  | `missing_row`, `edit_in_trash`                                                             |
+| `backlog.restore` | task               | `patch {status: open}`                                | `set <id> --status open`                                     | `missing_row`, `edit_in_trash`                                                             |
+| `area.move`       | root task          | `move {parent_id: null, area_id}`                     | `mv <id> --area <id>\|--inbox`                               | `move_target_trashed`, `move_target_missing`, `missing_row`, `edit_in_trash`               |
+| `indent`          | task               | `move` under the previous sibling                     | `mv <id> --indent`                                           | `move_cycle`, `move_target_trashed`, `missing_row`, `edit_in_trash`                        |
+| `outdent`         | task               | `move` to after its parent, in the parent's placement | `mv <id> --outdent`                                          | `move_target_trashed`, `missing_row`, `edit_in_trash`                                      |
+| `move.under`      | task               | `move {parent_id, area_id: null}`                     | `mv <id> --parent <id>`                                      | `move_cycle`, `move_target_trashed`, `move_target_missing`, `missing_row`, `edit_in_trash` |
+| `child.add`       | task               | `put items {parent_id}`                               | `add task <title> --parent <id>`                             | `placement_trashed`, `placement_missing`, `row_exists`                                     |
 
 Client-side behaviours that are not commands: undo (§11), view editing (`put`/`patch`/`move`/
 `delete views`), conflict dismissal (`delete conflicts`), quick-add (palette entry for `task.create`
@@ -561,26 +553,25 @@ HTTP API (no direct database access). It never prompts.
 `--token T` (§6), `--json`, `--idempotency-key K` (write verbs). Flags may appear anywhere after the
 verb.
 
-| Verb                  | Arguments and flags                                                                                                                                                                                             |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `add area <name>`     | `--color C`, `--body TEXT\|-`                                                                                                                                                                                   |
-| `add project <title>` | `--area ID`, `--date D`, `--assignee ID`, `--status open\|backlog`, `--body TEXT\|-`, `--before ID\|--after ID`                                                                                                 |
-| `add task <title>`    | `--parent ID\|--area ID` (neither = Inbox), and the `add project` flags                                                                                                                                         |
-| `add person <name>`   |                                                                                                                                                                                                                 |
-| `ls [type]`           | type: `areas`, `projects`, `tasks`, `people`, `views`, `trash` (default: open items as a tree); `--area ID\|--inbox`, `--parent ID`, `--status S[,S]`, `--assignee ID`, `--date-from D`, `--date-to D`, `--all` |
-| `show <id>`           | The row; plus children (items), contents (areas), or assigned items (people)                                                                                                                                    |
-| `set <id>`            | `--title T`, `--name T`, `--body TEXT\|-`, `--color C\|--no-color`, `--date D\|--no-date`, `--assignee ID\|--unassign`, `--status open\|backlog`, `--kind project\|task`                                        |
-| `mv <id>`             | placement: `--area ID\|--inbox\|--parent ID`; order: `--before ID\|--after ID\|--first\|--last\|--up\|--down`; or `--indent\|--outdent`                                                                         |
-| `done <id>…`          | Status `done`                                                                                                                                                                                                   |
-| `reopen <id>…`        | Status `open`                                                                                                                                                                                                   |
-| `rm <id>…`            | Soft delete                                                                                                                                                                                                     |
-| `restore <id>…`       | Undo a delete                                                                                                                                                                                                   |
-| `log`                 | `--after N`, `--limit N`, `--follow` (SSE)                                                                                                                                                                      |
-| `conflict ls`         | `--all` (include dismissed)                                                                                                                                                                                     |
-| `query <sql> [args…]` | `-` reads SQL from stdin; read-only                                                                                                                                                                             |
-| `schema`              | Tables, columns, enums, schema version                                                                                                                                                                          |
-| `serve`               | `--addr HOST:PORT` (default `127.0.0.1:7380`), `--db PATH`, `--token T`                                                                                                                                         |
-| `help [verb]`         | Agent-oriented help with examples                                                                                                                                                                               |
+| Verb                  | Arguments and flags                                                                                                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `add area <name>`     | `--color C`, `--body TEXT\|-`                                                                                                                                                                       |
+| `add task <title>`    | `--parent ID\|--area ID` (neither = Inbox), `--date D`, `--assignee ID`, `--status open\|backlog`, `--body TEXT\|-`, `--before ID\|--after ID`                                                      |
+| `add person <name>`   |                                                                                                                                                                                                     |
+| `ls [type]`           | type: `areas`, `tasks`, `people`, `views`, `trash` (default: open items as a tree); `--area ID\|--inbox`, `--parent ID`, `--status S[,S]`, `--assignee ID`, `--date-from D`, `--date-to D`, `--all` |
+| `show <id>`           | The row; plus children (items), contents (areas), or assigned items (people)                                                                                                                        |
+| `set <id>`            | `--title T`, `--name T`, `--body TEXT\|-`, `--color C\|--no-color`, `--date D\|--no-date`, `--assignee ID\|--unassign`, `--status open\|backlog`                                                    |
+| `mv <id>`             | placement: `--area ID\|--inbox\|--parent ID`; order: `--before ID\|--after ID\|--first\|--last\|--up\|--down`; or `--indent\|--outdent`                                                             |
+| `done <id>…`          | Status `done`                                                                                                                                                                                       |
+| `reopen <id>…`        | Status `open`                                                                                                                                                                                       |
+| `rm <id>…`            | Soft delete                                                                                                                                                                                         |
+| `restore <id>…`       | Undo a delete                                                                                                                                                                                       |
+| `log`                 | `--after N`, `--limit N`, `--follow` (SSE)                                                                                                                                                          |
+| `conflict ls`         | `--all` (include dismissed)                                                                                                                                                                         |
+| `query <sql> [args…]` | `-` reads SQL from stdin; read-only                                                                                                                                                                 |
+| `schema`              | Tables, columns, enums, schema version                                                                                                                                                              |
+| `serve`               | `--addr HOST:PORT` (default `127.0.0.1:7380`), `--db PATH`, `--token T`                                                                                                                             |
+| `help [verb]`         | Agent-oriented help with examples                                                                                                                                                                   |
 
 Dates `D`: `YYYY-MM-DD`, `today`, `tomorrow`, `+N` (days from today). `--body -` reads stdin. Ids
 are full ids; the CLI also accepts a unique prefix of at least 6 characters, in any synced table.

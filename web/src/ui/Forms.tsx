@@ -1,7 +1,8 @@
 // Small dialogs: a row's note, quick add to Inbox, and new area / new person.
-import { createSignal, Show, useContext } from 'solid-js';
+import { createMemo, createSignal, createUniqueId, Show, useContext } from 'solid-js';
 import type { EntityRef } from '../actions/index.ts';
 import { AppContext } from './app.ts';
+import CodePreview, { codePreview } from './CodePreview.tsx';
 import Dialog, { DialogHeader } from './Dialog.tsx';
 import { refName } from './format.ts';
 import { NoteView } from './Note.tsx';
@@ -79,10 +80,16 @@ export function NoteDialog(props: { target: EntityRef }) {
   );
 }
 
-/** Quick add (contract §10): one task into Inbox. */
+/**
+ * Quick add (contract §10): one task into Inbox, or into the area a `+area` code names, with the
+ * typed codes previewed under the field. A text with bad codes stays, with its error, to fix.
+ */
 export function QuickAdd() {
   const app = useContext(AppContext);
   const [title, setTitle] = createSignal('');
+  const preview = createMemo(() => codePreview(title(), app.tables, app.today()));
+  const previewId = createUniqueId();
+  let input!: HTMLInputElement;
   return (
     <Dialog label="Quick add to Inbox" class="sheet small" onClose={() => app.closeDialog()}>
       <DialogHeader title="Quick add to Inbox" onClose={() => app.closeDialog()} />
@@ -92,15 +99,22 @@ export function QuickAdd() {
           event.preventDefault();
           const text = title().trim();
           if (text === '') return;
+          if (app.addToInbox(text) === null) {
+            input.focus();
+            return;
+          }
           app.closeDialog();
-          app.addToInbox(text);
         }}
       >
         <label class="field">
           <span>Task</span>
           <input
+            ref={(el) => (input = el)}
             type="text"
             aria-label="Task"
+            aria-invalid={preview()?.error ? 'true' : 'false'}
+            aria-describedby={preview() ? previewId : undefined}
+            placeholder="Title +area @person !date"
             value={title()}
             onInput={(event) => setTitle(event.currentTarget.value)}
             autocomplete="off"
@@ -109,9 +123,10 @@ export function QuickAdd() {
             autofocus
           />
         </label>
+        <CodePreview id={previewId} content={preview()} />
         <div class="dialog-actions">
           <button type="submit" class="button primary">
-            Add to Inbox
+            Add to {preview()?.chips.find((chip) => chip.kind === 'Area')?.label ?? 'Inbox'}
           </button>
         </div>
       </form>

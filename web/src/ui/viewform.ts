@@ -1,7 +1,7 @@
 // The view editor's form model and the `views` commands it sends (contract §9; view editing is a
 // client-side write outside the action registry, §10). Pure.
 import { keyAt } from '../actions/index.ts';
-import type { Command, GroupBy, Kind, SortKey, Status, View, ViewFilter } from '../contract.ts';
+import type { Command, GroupBy, SortKey, Status, View, ViewFilter } from '../contract.ts';
 import { appendPosition } from '../sync/index.ts';
 import { comparePosition, type Tables } from '../model/tree.ts';
 import { parseSort, type ViewDef } from '../views/index.ts';
@@ -18,8 +18,6 @@ export interface ViewForm {
   scopeId: string;
   /** Statuses to show; none checked = every status (no `status` key). */
   status: Status[];
-  /** Kinds to show; none checked = both (no `kind` key). */
-  kind: Kind[];
   dateMode: DateMode;
   /** Date expressions (YYYY-MM-DD, today, today+N, …); '' = open bound. */
   dateFrom: string;
@@ -43,7 +41,6 @@ export function formFromDef(name: string, def: ViewDef): ViewForm {
     scopeType: def.scope.type,
     scopeId: 'id' in def.scope ? def.scope.id : '',
     status: filter.status ? [...filter.status] : [],
-    kind: filter.kind ? [...filter.kind] : [],
     dateMode: date === undefined ? 'off' : typeof date === 'string' ? date : 'range',
     dateFrom: typeof date === 'object' ? (date.from ?? '') : '',
     dateTo: typeof date === 'object' ? (date.to ?? '') : '',
@@ -74,7 +71,6 @@ export function blankForm(): ViewForm {
 export function defFromForm(form: ViewForm): unknown {
   const filter: Record<string, unknown> = {};
   if (form.status.length > 0) filter.status = form.status;
-  if (form.kind.length > 0) filter.kind = form.kind;
   if (form.dateMode === 'none' || form.dateMode === 'any') filter.date = form.dateMode;
   if (form.dateMode === 'range') {
     const range: Record<string, string> = {};

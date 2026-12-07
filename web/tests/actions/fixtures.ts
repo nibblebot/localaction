@@ -18,7 +18,6 @@ export function area(id: string, position: string, extra: Partial<Area> = {}): A
 export function item(id: string, position: string, extra: Partial<Item> = {}): Item {
   return {
     id,
-    kind: 'task',
     title: id,
     body: '',
     position,
@@ -51,10 +50,9 @@ export function tablesOf(rows: { areas?: Area[]; items?: Item[]; people?: Person
  * Areas home (a0), work (a1), deleted old (a2); people ann and deleted bob. Items:
  *
  * - Inbox: i1 (a0), i2 (a1, backlog, dated, assigned to ann)
- * - home: project p1 (a0) with children c1 (a0), deleted c2 (a1), c3 (a2) > g1 (a0); root task t1
- *   (a1, done)
- * - work: project p2 (a0)
- * - old: project p3 (a0) > x1, in Trash through the area
+ * - home: p1 (a0) with children c1 (a0), deleted c2 (a1), c3 (a2) > g1 (a0); t1 (a1, done)
+ * - work: p2 (a0)
+ * - old: p3 (a0) > x1, in Trash through the area
  */
 export function world(): Tables {
   return tablesOf({
@@ -67,14 +65,14 @@ export function world(): Tables {
     items: [
       item('i1', 'a0'),
       item('i2', 'a1', { status: 'backlog', date: '2026-12-24', assignee_id: 'ann' }),
-      item('p1', 'a0', { kind: 'project', area_id: 'home' }),
+      item('p1', 'a0', { area_id: 'home' }),
       item('t1', 'a1', { area_id: 'home', status: 'done', completed_at: STAMP }),
       item('c1', 'a0', { parent_id: 'p1' }),
       item('c2', 'a1', { parent_id: 'p1', deleted_at: STAMP }),
       item('c3', 'a2', { parent_id: 'p1' }),
       item('g1', 'a0', { parent_id: 'c3' }),
-      item('p2', 'a0', { kind: 'project', area_id: 'work' }),
-      item('p3', 'a0', { kind: 'project', area_id: 'old' }),
+      item('p2', 'a0', { area_id: 'work' }),
+      item('p3', 'a0', { area_id: 'old' }),
       item('x1', 'a0', { parent_id: 'p3' }),
     ],
   });

@@ -1,14 +1,17 @@
 // The command palette: actions for the current target (the focused row, else the focused view's own
-// entity), navigation to views, areas, projects, tasks, and people, creation and quick add, view
+// entity), navigation to views, areas, tasks, and people, creation and quick add, view
 // commands, and undo — each with its shortcut.
 import { createMemo, createSignal, useContext } from 'solid-js';
 import type { EntityRef } from '../actions/index.ts';
 import { comparePosition, effectiveAreaId, isItemInTrash } from '../model/tree.ts';
-import { AppContext } from './app.ts';
+import { parseQuery } from '../views/index.ts';
+import { AppContext, baseName, queryTitle } from './app.ts';
+import { codeChips } from './CodePreview.tsx';
 import Combobox, { type ComboOption } from './Combobox.tsx';
 import Dialog from './Dialog.tsx';
 import { actionEntries } from './entries.ts';
-import { colorHex, itemRef, itemTitle, refName, rowName } from './format.ts';
+import { colorHex, itemTitle, refName, rowName } from './format.ts';
+import { parseQuickAdd } from './quickadd.ts';
 import { rankEntries, type Rankable } from './rank.ts';
 import type { Route } from './router.ts';
 import { shortcutById, type ShortcutId } from './shortcuts.ts';
@@ -102,17 +105,7 @@ export default function Palette(props: { target: EntityRef | null }) {
       icon: 'add',
       combo: combo('new-task'),
       keywords: 'add create task.create',
-      run: then(() => app.requestAdd('task')),
-    });
-    add({
-      id: 'new-project',
-      label: 'New project',
-      detail: 'in this view',
-      group: 'Create',
-      icon: 'project',
-      combo: combo('new-project'),
-      keywords: 'add create project.create',
-      run: then(() => app.requestAdd('project')),
+      run: then(() => app.requestAdd()),
     });
     add({
       id: 'quick-add',
@@ -212,8 +205,55 @@ export default function Palette(props: { target: EntityRef | null }) {
           app.openDialog({ type: 'view-editor', viewId: null, form: formFromDef(name, def) }),
         ),
       });
+    } else if (focus.kind === 'query') {
+      const { def, base } = focus;
+      const name = queryTitle(tables, base);
+      if (base?.type === 'view' && baseName(tables, base) !== null) {
+        add({
+          id: 'draft-save',
+          label: 'Save view',
+          detail: name,
+          group: 'Views',
+          icon: 'view',
+          keywords: 'query draft update',
+          run: then(() => app.saveDraft()),
+        });
+      }
+      add({
+        id: 'view-save',
+        label: 'Save as view…',
+        detail: name,
+        group: 'Views',
+        icon: 'view',
+        keywords: 'create saved view query draft',
+        run: then(() =>
+          app.openDialog({ type: 'view-editor', viewId: null, form: formFromDef(name, def) }),
+        ),
+      });
+      if (base) {
+        add({
+          id: 'draft-reset',
+          label: 'Reset query',
+          detail: name,
+          group: 'Views',
+          icon: 'restore',
+          keywords: 'query draft discard revert',
+          run: then(() => app.resetDraft()),
+        });
+      }
     }
 
+    if (app.focusDef() !== null) {
+      add({
+        id: 'query-edit',
+        label: 'Edit query',
+        group: 'General',
+        icon: 'filter',
+        combo: combo('query'),
+        keywords: 'filter search view query area person',
+        run: then(() => app.focusQuery()),
+      });
+    }
     const undoLabel = app.undoLabel();
     if (undoLabel !== null) {
       add({
@@ -262,7 +302,7 @@ export default function Palette(props: { target: EntityRef | null }) {
     return entries;
   });
 
-  /** Projects and tasks, searchable once there is a query. */
+  /** Tasks, searchable once there is a query. */
   const items = createMemo(() => {
     const tables = app.tables;
     const entries: Entry[] = [];
@@ -278,9 +318,9 @@ export default function Palette(props: { target: EntityRef | null }) {
           .filter(Boolean)
           .join(' › '),
         group: 'Go to',
-        icon: item.kind === 'project' ? 'project' : 'check',
-        keywords: `${item.kind} open go`,
-        run: go({ type: 'item', id: itemRef(item).id }),
+        icon: 'check',
+        keywords: 'task open go',
+        run: go({ type: 'item', id: item.id }),
       });
     }
     return entries;
@@ -290,14 +330,38 @@ export default function Palette(props: { target: EntityRef | null }) {
     const q = query().trim();
     if (q === '') return rankEntries(base(), '', 60);
     const ranked = rankEntries([...base(), ...items()], q, 50);
-    ranked.push({
+    const parsedQuery = parseQuery(q, app.tables);
+    // Quick add with the typed codes: the label names where and with what the task lands, a bad
+    // code shows as the detail (and running it keeps the palette open, the toast saying why).
+    const parse = parseQuickAdd(q, app.tables, app.today());
+    const chips = parse.ok ? codeChips(parse, app.tables, app.today()) : [];
+    const add: Entry = {
       id: 'quick-add-query',
-      label: `Add to Inbox: “${q}”`,
+      label:
+        parse.ok && chips.length > 0
+          ? [`Add “${parse.title}”`, ...chips.map((chip) => chip.label)].join(' · ')
+          : `Add to Inbox: “${q}”`,
+      ...(parse.ok ? {} : { detail: parse.errors[0]?.message ?? 'Add a title' }),
       group: 'Quick add',
-      icon: 'inbox',
-      run: then(() => void app.addToInbox(q)),
-    });
-    return ranked;
+      icon: parse.ok && typeof parse.area === 'string' ? 'area' : 'inbox',
+      run: () => {
+        if (app.addToInbox(q) !== null) app.closeDialog();
+      },
+    };
+    if (!parsedQuery.ok) return [...ranked, add];
+    const search: Entry = {
+      id: 'query',
+      label: `Query: “${q}”`,
+      group: 'Query',
+      icon: 'filter',
+      run: go({ type: 'query', def: parsedQuery.def, base: null }),
+    };
+    // A title, with or without +area @person !date codes, still adds first (Enter); text only a
+    // query reads (status:, group:, date ranges, @any, …) or that cannot be added queries first.
+    const queryFirst =
+      !parse.ok ||
+      (parsedQuery.def.filter.text ?? '').replaceAll('"', '') !== parse.title.replaceAll('"', '');
+    return queryFirst ? [...ranked, search, add] : [...ranked, add, search];
   });
 
   return (

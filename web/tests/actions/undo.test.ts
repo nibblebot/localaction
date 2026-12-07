@@ -38,14 +38,12 @@ const SAMPLE_ARGS: { [A in EntityActionId]: ArgsOf<A> } = {
   outdent: {},
   'move.under': { parent_id: 'i1' },
   'child.add': { title: 'Child' },
-  'convert.to_project': {},
-  'convert.to_task': {},
 };
 
 function refs(t: Tables): EntityRef[] {
   return [
     ...Object.keys(t.areas).map((id): EntityRef => ({ type: 'area', id })),
-    ...Object.values(t.items).map((i): EntityRef => ({ type: i.kind, id: i.id })),
+    ...Object.values(t.items).map((i): EntityRef => ({ type: 'task', id: i.id })),
     ...Object.keys(t.people).map((id): EntityRef => ({ type: 'person', id })),
   ];
 }

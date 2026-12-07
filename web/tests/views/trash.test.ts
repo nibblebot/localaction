@@ -37,7 +37,7 @@ describe('Trash', () => {
   test('a deleted item is listed without the descendants it takes along', () => {
     const data = tables({
       items: [
-        item('trip', { kind: 'project', deleted_at: at(4) }),
+        item('trip', { deleted_at: at(4) }),
         item('book', { parent_id: 'trip' }),
         item('pack', { parent_id: 'trip', deleted_at: at(2) }),
       ],
@@ -63,7 +63,7 @@ describe('Trash', () => {
     people: [person('gus', { name: 'Gus', deleted_at: at(6) })],
     items: [
       item('seeds', { title: 'Order seeds', deleted_at: at(4), date: '2026-12-01' }),
-      item('rake', { kind: 'project', title: 'Rake', deleted_at: at(1), status: 'done' }),
+      item('rake', { title: 'Rake', deleted_at: at(1), status: 'done' }),
       item('kept', { title: 'Kept garden task' }),
     ],
   });
@@ -95,12 +95,11 @@ describe('Trash', () => {
     ]);
   });
 
-  test('filters narrow Trash; areas and people have no status, kind, date, or assignee', () => {
+  test('filters narrow Trash; areas and people have no status, date, or assignee', () => {
     expect(ids(view(mixed, { type: 'trash' }, { text: 'GARDEN' }))).toEqual(['areas:garden']);
     expect(ids(view(mixed, { type: 'trash' }, { text: 'roses' }))).toEqual(['areas:garden']);
     expect(ids(view(mixed, { type: 'trash' }, { text: 'gus' }))).toEqual(['people:gus']);
     expect(ids(view(mixed, { type: 'trash' }, { status: ['done'] }))).toEqual(['items:rake']);
-    expect(ids(view(mixed, { type: 'trash' }, { kind: ['task'] }))).toEqual(['items:seeds']);
     expect(ids(view(mixed, { type: 'trash' }, { date: 'none' }))).toEqual([
       'people:gus',
       'areas:garden',
@@ -111,17 +110,17 @@ describe('Trash', () => {
   });
 
   test('grouped Trash puts items in their groups, then Areas, then People', () => {
-    const result = view(mixed, { type: 'trash' }, {}, 'kind');
+    const result = view(mixed, { type: 'trash' }, {}, 'status');
     expect(lines(result)).toEqual([
-      '# Projects',
-      'items:rake',
-      '# Tasks',
+      '# Open',
       'items:seeds',
+      '# Done',
+      'items:rake',
       '# Areas',
       'areas:garden',
       '# People',
       'people:gus',
     ]);
-    expect(result.groups.map((group) => group.key)).toEqual(['project', 'task', 'areas', 'people']);
+    expect(result.groups.map((group) => group.key)).toEqual(['open', 'done', 'areas', 'people']);
   });
 });

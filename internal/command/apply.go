@@ -69,7 +69,7 @@ func (a *applier) run() error {
 	case OpPatch:
 		err = a.patch(row)
 	case OpMove:
-		err = a.move(row)
+		err = a.move()
 	case OpDelete:
 		err = a.delete(row)
 	case OpRestore:
@@ -178,10 +178,6 @@ func (a *applier) resolveAssignee(vals map[string]any) error {
 func (a *applier) patch(row store.Row) error {
 	vals := maps.Clone(a.cmd.Values)
 	if a.cmd.Table == "items" {
-		if vals["kind"] == "project" && row["parent_id"] != nil {
-			a.conflict(contract.RuleConvertNotRoot, map[string]any{"kind": "project"})
-			delete(vals, "kind")
-		}
 		if err := a.resolveAssignee(vals); err != nil {
 			return err
 		}
@@ -200,10 +196,10 @@ func (a *applier) patch(row store.Row) error {
 	return a.edit(vals)
 }
 
-func (a *applier) move(row store.Row) error {
+func (a *applier) move() error {
 	vals := maps.Clone(a.cmd.Values)
 	if a.cmd.Table == "items" {
-		rule, err := a.moveRule(row, vals["parent_id"], vals["area_id"])
+		rule, err := a.moveRule(vals["parent_id"], vals["area_id"])
 		if err != nil {
 			return err
 		}
@@ -224,13 +220,10 @@ func (a *applier) move(row store.Row) error {
 }
 
 // moveRule returns the placement rule that turns an item move into a no-op, if any. The first
-// that hits wins: project_not_nestable, move_target_missing, move_cycle, move_target_trashed.
-func (a *applier) moveRule(row store.Row, parent, area any) (string, error) {
+// that hits wins: move_target_missing, move_cycle, move_target_trashed.
+func (a *applier) moveRule(parent, area any) (string, error) {
 	switch {
 	case parent != nil:
-		if row["kind"] == "project" {
-			return contract.RuleProjectNotNestable, nil
-		}
 		exists, trashed, err := a.itemTrash(parent.(string))
 		if err != nil || !exists {
 			return contract.RuleMoveTargetMissing, err

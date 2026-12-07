@@ -1,7 +1,6 @@
 // Icons come from one sprite (`public/icons.svg`), referenced by symbol id and sized by CSS.
 export type IconName =
   | 'area'
-  | 'project'
   | 'add'
   | 'menu'
   | 'search'

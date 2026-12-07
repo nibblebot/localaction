@@ -7,7 +7,6 @@ export const SCHEMA_VERSION: number = contractJson.schema_version;
 export type TableName = 'areas' | 'items' | 'people' | 'views' | 'conflicts';
 export const TABLES: readonly TableName[] = ['areas', 'items', 'people', 'views', 'conflicts'];
 
-export type Kind = 'project' | 'task';
 export type Status = 'open' | 'backlog' | 'done';
 export type ColorId = 'purple' | 'blue' | 'green' | 'pink' | 'amber' | 'gray';
 
@@ -26,7 +25,6 @@ export interface Area extends RowBase {
 }
 
 export interface Item extends RowBase {
-  kind: Kind;
   title: string;
   body: string;
   position: string;
@@ -57,13 +55,12 @@ export type DateExpr = string;
 
 export interface ViewFilter {
   status?: Status[];
-  kind?: Kind[];
   date?: 'none' | 'any' | { from?: DateExpr; to?: DateExpr };
   assignee?: 'none' | 'any' | string[];
   text?: string;
 }
 
-export type GroupBy = 'none' | 'status' | 'area' | 'date' | 'assignee' | 'kind';
+export type GroupBy = 'none' | 'status' | 'area' | 'date' | 'assignee';
 export type SortKey =
   | 'position'
   | 'date'
@@ -89,8 +86,6 @@ export type ConflictRule =
   | 'move_target_trashed'
   | 'move_target_missing'
   | 'move_cycle'
-  | 'project_not_nestable'
-  | 'convert_not_root'
   | 'assignee_unavailable'
   | 'edit_in_trash'
   | 'restore_to_inbox'
@@ -209,7 +204,7 @@ export interface Reset {
   reason: 'cursor_expired' | 'cursor_ahead';
 }
 
-export type Entity = 'area' | 'project' | 'task' | 'root_task' | 'person';
+export type Entity = 'area' | 'task' | 'root_task' | 'person';
 
 export interface ActionDef {
   id: string;

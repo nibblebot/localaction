@@ -1,5 +1,5 @@
 // The suite's `test`: every test gets its own server (fresh database and token, see server.ts),
-// `baseURL` points at it, and `app` drives the client the way the project's user does — keyboard,
+// `baseURL` points at it, and `app` drives the client the way its user does — keyboard,
 // palette, and pointer on desktop, taps on the Android device. Onboarding stays out of the way
 // unless a spec asks for a device that never opened the app (`guide`).
 import { test as base, type Page } from '@playwright/test';

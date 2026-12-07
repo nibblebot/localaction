@@ -11,7 +11,7 @@ import {
   useContext,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import type { GroupBy, Kind, SortKey, Status } from '../contract.ts';
+import type { GroupBy, SortKey, Status } from '../contract.ts';
 import { comparePosition, isItemInTrash } from '../model/tree.ts';
 import { validateViewDef, type ViewDefError } from '../views/index.ts';
 import { AppContext } from './app.ts';
@@ -33,7 +33,7 @@ const SCOPES: readonly { value: ScopeType; label: string }[] = [
   { value: 'all', label: 'Everything' },
   { value: 'inbox', label: 'Inbox' },
   { value: 'area', label: 'One area' },
-  { value: 'item', label: 'Inside a project or task' },
+  { value: 'item', label: 'Inside a task' },
   { value: 'person', label: 'Assigned to a person' },
   { value: 'trash', label: 'Trash' },
 ];
@@ -41,10 +41,6 @@ const STATUSES: readonly { value: Status; label: string }[] = [
   { value: 'open', label: 'Open' },
   { value: 'backlog', label: 'Backlog' },
   { value: 'done', label: 'Done' },
-];
-const KINDS: readonly { value: Kind; label: string }[] = [
-  { value: 'project', label: 'Projects' },
-  { value: 'task', label: 'Tasks' },
 ];
 const DATE_MODES: readonly { value: DateMode; label: string }[] = [
   { value: 'off', label: 'Any date, or none' },
@@ -64,7 +60,6 @@ const GROUP_BYS: readonly { value: GroupBy; label: string }[] = [
   { value: 'area', label: 'Area' },
   { value: 'date', label: 'Date' },
   { value: 'assignee', label: 'Assignee' },
-  { value: 'kind', label: 'Kind' },
 ];
 const SORT_KEYS: readonly { value: SortKey; label: string }[] = [
   { value: 'position', label: 'Outline order' },
@@ -134,10 +129,7 @@ export default function ViewEditor(props: { viewId: string | null; form: ViewFor
       case 'person':
         return people().map((p) => ({ id: p.id, label: rowName(p) }));
       case 'item':
-        return items().map((i) => ({
-          id: i.id,
-          label: `${itemTitle(i)}${i.kind === 'project' ? ' (project)' : ''}`,
-        }));
+        return items().map((i) => ({ id: i.id, label: itemTitle(i) }));
       default:
         return [];
     }
@@ -301,29 +293,6 @@ export default function ViewEditor(props: { viewId: string | null; form: ViewFor
             None checked shows every status. A done or backlog parent hides its subtasks unless that
             status is checked.
           </p>
-        </fieldset>
-
-        <fieldset class="fieldset">
-          <legend>Kind</legend>
-          <div class="checks">
-            <For each={KINDS}>
-              {(k) => (
-                <label class="check-label">
-                  <input
-                    type="checkbox"
-                    aria-label={k.label}
-                    checked={form.kind.includes(k.value)}
-                    onChange={(event) =>
-                      setForm(
-                        (f) => void (f.kind = toggle(f.kind, k.value, event.currentTarget.checked)),
-                      )
-                    }
-                  />
-                  {k.label}
-                </label>
-              )}
-            </For>
-          </div>
         </fieldset>
 
         <fieldset class="fieldset">

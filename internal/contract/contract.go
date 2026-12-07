@@ -15,20 +15,18 @@ var raw []byte
 
 // Conflict rule ids (contract §7), in the order contract.json lists them.
 const (
-	RulePlacementTrashed   = "placement_trashed"
-	RulePlacementMissing   = "placement_missing"
-	RuleMoveTargetTrashed  = "move_target_trashed"
-	RuleMoveTargetMissing  = "move_target_missing"
-	RuleMoveCycle          = "move_cycle"
-	RuleProjectNotNestable = "project_not_nestable"
-	RuleConvertNotRoot     = "convert_not_root"
-	RuleAssigneeUnavail    = "assignee_unavailable"
-	RuleEditInTrash        = "edit_in_trash"
-	RuleRestoreToInbox     = "restore_to_inbox"
-	RuleMissingRow         = "missing_row"
-	RuleRowExists          = "row_exists"
-	RuleUnknownTable       = "unknown_table"
-	RuleUnknownColumn      = "unknown_column"
+	RulePlacementTrashed  = "placement_trashed"
+	RulePlacementMissing  = "placement_missing"
+	RuleMoveTargetTrashed = "move_target_trashed"
+	RuleMoveTargetMissing = "move_target_missing"
+	RuleMoveCycle         = "move_cycle"
+	RuleAssigneeUnavail   = "assignee_unavailable"
+	RuleEditInTrash       = "edit_in_trash"
+	RuleRestoreToInbox    = "restore_to_inbox"
+	RuleMissingRow        = "missing_row"
+	RuleRowExists         = "row_exists"
+	RuleUnknownTable      = "unknown_table"
+	RuleUnknownColumn     = "unknown_column"
 )
 
 // Reject codes for hard-rejected commands (contract §3, §5).
@@ -130,8 +128,8 @@ func SchemaVersion() int { return spec.SchemaVersion }
 // Tables lists the synced tables.
 func Tables() []string { return spec.Tables }
 
-// Enum returns the allowed values of the named enumeration (kind, status, color, scope, group_by,
-// sort), or nil for an unknown name.
+// Enum returns the allowed values of the named enumeration (status, color, scope, group_by, sort),
+// or nil for an unknown name.
 func Enum(name string) []string { return spec.Enums[name] }
 
 // InEnum reports whether v is an allowed value of the named enumeration.

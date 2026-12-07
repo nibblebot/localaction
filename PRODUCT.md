@@ -13,19 +13,19 @@ targets under coarse pointer). A CLI on the same server serves scripts and agent
 ## Users
 
 Solo power users running their whole life through the app — GTD practitioners and OmniFocus/Things
-refugees. Many areas and projects, deeply nested tasks, heavy keyboard use, and scripts or agents
-driving the CLI; the interface must stay fast and legible at that scale.
+refugees. Many areas, deeply nested tasks, heavy keyboard use, and scripts or agents driving the
+CLI; the interface must stay fast and legible at that scale.
 
 ## Product Purpose
 
-A calm, self-owned place for everything that matters: ongoing areas, bounded projects, and one-off
-tasks, each with its own note — offline-first, with data the user truly owns.
+A calm, self-owned place for everything that matters: ongoing areas and tasks of any size, each with
+its own note — offline-first, with data the user truly owns.
 
 ## Positioning
 
 Local-first ownership paired with serious structural depth: a fully self-owned, offline-capable
-store plus a genuine GTD-depth model (flat areas, projects, tasks nested to any depth, dates,
-assignees, notes) and saved views over all of it.
+store plus a genuine GTD-depth model (flat areas, tasks nested to any depth, dates, assignees,
+notes) and saved views over all of it.
 
 ## Brand Personality
 

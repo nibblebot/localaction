@@ -1,7 +1,7 @@
 // `group_by` partitions of top-level rows (contract §9), in the stated group order.
 import type { GroupBy, Item } from '../contract.ts';
 import { comparePosition, effectiveAreaId, type Tables } from '../model/tree.ts';
-import { addDays, isoWeekday, WEEKDAY_NAMES, weekEnd } from './dates.ts';
+import { addDays, isoWeekday, WEEKDAY_NAMES } from './dates.ts';
 import { compareText } from './sort.ts';
 import type { ViewGroup } from './types.ts';
 
@@ -29,14 +29,6 @@ export function grouping(groupBy: GroupBy, tables: Tables, today: string): Group
           { key: 'done', label: 'Done' },
         ],
         keyOf: (item) => item.status,
-      };
-    case 'kind':
-      return {
-        specs: [
-          { key: 'project', label: 'Projects' },
-          { key: 'task', label: 'Tasks' },
-        ],
-        keyOf: (item) => item.kind,
       };
     case 'area': {
       const areas = Object.values(tables.areas).sort(comparePosition);
@@ -68,11 +60,12 @@ export function grouping(groupBy: GroupBy, tables: Tables, today: string): Group
   }
 }
 
+/** Overdue, Today, Tomorrow, one group per day through `today+6` by weekday, Later, No date. */
 function dateGrouping(today: string): Grouping {
   const tomorrow = addDays(today, 1);
-  const lastOfWeek = weekEnd(today);
+  const lastDay = addDays(today, 6);
   const weekdays: GroupSpec[] = [];
-  for (let day = addDays(today, 2); day <= lastOfWeek; day = addDays(day, 1)) {
+  for (let day = addDays(today, 2); day <= lastDay; day = addDays(day, 1)) {
     weekdays.push({ key: day, label: WEEKDAY_NAMES[isoWeekday(day)] ?? day });
   }
   return {
@@ -89,7 +82,7 @@ function dateGrouping(today: string): Grouping {
       if (date < today) return 'overdue';
       if (date === today) return 'today';
       if (date === tomorrow) return 'tomorrow';
-      return date <= lastOfWeek ? date : 'later';
+      return date <= lastDay ? date : 'later';
     },
   };
 }

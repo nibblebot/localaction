@@ -7,7 +7,6 @@ import {
   type Area,
   type Command,
   type Item,
-  type Kind,
   type Person,
   type TableName,
   type Values,
@@ -57,7 +56,6 @@ const DEFS: ReadonlyMap<string, ActionDef> = new Map(ACTIONS.map((def) => [def.i
 
 const CREATE_IDS: Record<CreateActionId, true> = {
   'area.create': true,
-  'project.create': true,
   'task.create': true,
   'person.create': true,
 };
@@ -140,11 +138,11 @@ function personReason(tables: Tables, id: string): Reason {
   return person.deleted_at === null ? null : 'target_in_trash';
 }
 
-function placementReason(tables: Tables, kind: Kind, placement: Placement): Reason {
+function placementReason(tables: Tables, placement: Placement): Reason {
   if (placement.parent_id === null) {
     return placement.area_id === null ? null : areaReason(tables, placement.area_id);
   }
-  if (placement.area_id !== null || kind === 'project') return 'invalid_placement';
+  if (placement.area_id !== null) return 'invalid_placement';
   const parent = tables.items[placement.parent_id];
   if (!parent) return 'target_missing';
   return isItemInTrash(tables, parent) ? 'target_in_trash' : null;
@@ -153,7 +151,6 @@ function placementReason(tables: Tables, kind: Kind, placement: Placement): Reas
 /** A `put` of a new item after sibling `after` (or last) in a placement already checked. */
 function planItemPut(
   ctx: PlanContext,
-  kind: Kind,
   placement: Placement,
   after: string | undefined,
   fields: ItemCreateArgs,
@@ -170,7 +167,6 @@ function planItemPut(
   }
   const slot = keyAt(ordered, index);
   const values: Values = {
-    kind,
     title: fields.title,
     parent_id: placement.parent_id,
     area_id: placement.area_id,
@@ -185,9 +181,9 @@ function planItemPut(
   ]);
 }
 
-function checkItemCreate(tables: Tables, kind: Kind, target: ItemCreateTarget): Reason {
+function checkItemCreate(tables: Tables, target: ItemCreateTarget): Reason {
   const placement = { parent_id: target.parent_id, area_id: target.area_id };
-  const reason = placementReason(tables, kind, placement);
+  const reason = placementReason(tables, placement);
   if (reason) return reason;
   return insertionIndex(liveSiblings(tables.items, placement), target.after) === null
     ? 'not_sibling'
@@ -211,7 +207,6 @@ function resolve(tables: Tables, ref: EntityRef): Subject | null {
 function subjectFor(tables: Tables, id: EntityActionId, ref: EntityRef): Subject | NotApplicable {
   const s = resolve(tables, ref);
   if (!s) return no('missing');
-  if (s.table === 'items' && s.row.kind !== ref.type) return no('wrong_type');
   const appliesTo = DEFS.get(id)?.applies_to ?? [];
   if (!appliesTo.includes(ref.type)) {
     if (ref.type !== 'task' || !appliesTo.includes('root_task')) return no('wrong_type');
@@ -229,7 +224,7 @@ function refOf(s: Subject): EntityRef {
     case 'people':
       return { type: 'person', id: s.row.id };
     case 'items':
-      return { type: s.row.kind, id: s.row.id };
+      return { type: 'task', id: s.row.id };
   }
 }
 
@@ -394,23 +389,11 @@ export const ACTION_HANDLERS: { readonly [A in ActionId]: ActionHandler<A> } = {
       ]);
     },
   ),
-  'project.create': onCreate<'project.create'>(
-    (tables, target) => checkItemCreate(tables, 'project', target),
-    (ctx, target, args) =>
-      planItemPut(
-        ctx,
-        'project',
-        { parent_id: target.parent_id, area_id: target.area_id },
-        target.after,
-        args,
-      ),
-  ),
   'task.create': onCreate<'task.create'>(
-    (tables, target) => checkItemCreate(tables, 'task', target),
+    (tables, target) => checkItemCreate(tables, target),
     (ctx, target, args) =>
       planItemPut(
         ctx,
-        'task',
         { parent_id: target.parent_id, area_id: target.area_id },
         target.after,
         args,
@@ -521,13 +504,7 @@ export const ACTION_HANDLERS: { readonly [A in ActionId]: ActionHandler<A> } = {
   }),
   'child.add': onEntity('child.add', itemRow, {
     plan: (ctx, item, { title, after }) =>
-      planItemPut(ctx, 'task', { parent_id: item.id, area_id: null }, after, { title }),
-  }),
-  'convert.to_project': onEntity('convert.to_project', itemRow, {
-    plan: (ctx, item) => patchPlan(ctx.tables, 'items', item, { kind: 'project' }),
-  }),
-  'convert.to_task': onEntity('convert.to_task', itemRow, {
-    plan: (ctx, item) => patchPlan(ctx.tables, 'items', item, { kind: 'task' }),
+      planItemPut(ctx, { parent_id: item.id, area_id: null }, after, { title }),
   }),
 };
 

@@ -25,7 +25,6 @@ CREATE TABLE people (
 
 CREATE TABLE items (
   id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('project', 'task')),
   title TEXT NOT NULL,
   body TEXT NOT NULL DEFAULT '',
   position TEXT NOT NULL,
@@ -38,8 +37,6 @@ CREATE TABLE items (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   deleted_at TEXT,
-  -- Projects are always roots.
-  CHECK (kind = 'task' OR parent_id IS NULL),
   -- area_id is stored on roots only; descendants inherit it through the tree.
   CHECK (parent_id IS NULL OR area_id IS NULL),
   CHECK ((status = 'done') = (completed_at IS NOT NULL)),
@@ -107,7 +104,7 @@ VALUES
     strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   ('today', 'Today', 'a1', '{"type":"all"}', '{"status":["open"],"date":{"to":"today"}}', 'area',
     'date', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  ('week', 'This Week', 'a2', '{"type":"all"}', '{"status":["open"],"date":{"to":"week_end"}}',
+  ('week', 'This Week', 'a2', '{"type":"all"}', '{"status":["open"],"date":{"to":"today+6"}}',
     'date', 'date', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   ('backlog', 'Backlog', 'a3', '{"type":"all"}', '{"status":["backlog"]}', 'area', 'position',
     strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),

@@ -348,9 +348,9 @@ func TestTwoOfflineClientsConverge(t *testing.T) {
 	a.bootstrap()
 	a.connect()
 	a.write(M{"op": "put", "table": "areas", "id": "home", "values": M{"name": "Home"}})
-	a.write(M{"op": "put", "table": "items", "id": "proj", "values": M{"kind": "project", "title": "Garden", "area_id": "home"}})
-	a.write(M{"op": "put", "table": "items", "id": "t1", "values": M{"kind": "task", "title": "Paint", "parent_id": "proj"}})
-	a.write(M{"op": "put", "table": "items", "id": "t2", "values": M{"kind": "task", "title": "Call"}})
+	a.write(M{"op": "put", "table": "items", "id": "garden", "values": M{"title": "Garden", "area_id": "home"}})
+	a.write(M{"op": "put", "table": "items", "id": "t1", "values": M{"title": "Paint", "parent_id": "garden"}})
+	a.write(M{"op": "put", "table": "items", "id": "t2", "values": M{"title": "Call"}})
 	a.flush()
 	waitSynced(t, e, a)
 	b.bootstrap()
@@ -366,12 +366,12 @@ func TestTwoOfflineClientsConverge(t *testing.T) {
 
 	a.write(M{"op": "patch", "table": "items", "id": "t1", "values": M{"title": "Paint the fence"}})
 	a.write(M{"op": "patch", "table": "items", "id": "t1", "values": M{"body": "white"}})
-	a.write(M{"op": "delete", "table": "items", "id": "proj"})
-	a.write(M{"op": "put", "table": "items", "id": "a-new", "values": M{"kind": "task", "title": "From A"}})
+	a.write(M{"op": "delete", "table": "items", "id": "garden"})
+	a.write(M{"op": "put", "table": "items", "id": "a-new", "values": M{"title": "From A"}})
 
 	b.write(M{"op": "patch", "table": "items", "id": "t1", "values": M{"title": "Paint the shed"}})
 	b.write(M{"op": "patch", "table": "items", "id": "t1", "values": M{"date": "2026-12-24"}})
-	b.write(M{"op": "put", "table": "items", "id": "b-child", "values": M{"kind": "task", "title": "Seeds", "parent_id": "proj"}})
+	b.write(M{"op": "put", "table": "items", "id": "b-child", "values": M{"title": "Seeds", "parent_id": "garden"}})
 	b.write(M{"op": "put", "table": "people", "id": "pb", "values": M{"name": "Bea"}})
 	b.write(M{"op": "patch", "table": "items", "id": "t2", "values": M{"assignee_id": "pb"}})
 	b.write(M{"op": "move", "table": "items", "id": "t2", "parent_id": nil, "area_id": "home"})
@@ -379,7 +379,7 @@ func TestTwoOfflineClientsConverge(t *testing.T) {
 	if got := item(a.visible(), "t1")["title"]; got != "Paint the fence" {
 		t.Fatalf("A sees %v offline", got)
 	}
-	if got := item(b.visible(), "b-child")["parent_id"]; got != "proj" {
+	if got := item(b.visible(), "b-child")["parent_id"]; got != "garden" {
 		t.Fatalf("B sees its child under %v offline", got)
 	}
 	if !reflect.DeepEqual(a.base, baseBefore) || !reflect.DeepEqual(b.base, baseBefore) {
@@ -410,16 +410,16 @@ func TestTwoOfflineClientsConverge(t *testing.T) {
 	if t1["title"] != "Paint the shed" || t1["body"] != "white" || t1["date"] != "2026-12-24" {
 		t.Fatalf("t1 %v: same field takes the later command, disjoint fields both survive", t1)
 	}
-	if item(server, "proj")["deleted_at"] == nil || item(server, "a-new") == nil {
+	if item(server, "garden")["deleted_at"] == nil || item(server, "a-new") == nil {
 		t.Fatal("A's delete or create is missing")
 	}
 	if c := item(server, "b-child"); c["parent_id"] != nil || c["area_id"] != nil {
-		t.Fatalf("child created under a trashed project: %v, want an Inbox root", c)
+		t.Fatalf("child created under a trashed parent: %v, want an Inbox root", c)
 	}
 	if t2 := item(server, "t2"); t2["assignee_id"] != "pb" || t2["area_id"] != "home" {
 		t.Fatalf("t2 %v", t2)
 	}
-	// B edited t1 after A trashed its project (applied, flagged) and created a child under it
+	// B edited t1 after A trashed its parent (applied, flagged) and created a child under it
 	// (landed in the Inbox). Both replicas hold the same conflict rows.
 	var rules []string
 	for _, c := range slices.SortedFunc(maps.Values(server["conflicts"]), func(x, y M) int {
@@ -429,7 +429,7 @@ func TestTwoOfflineClientsConverge(t *testing.T) {
 			t.Fatalf("conflict from %v", c["client_id"])
 		}
 		rules = append(rules, c["rule"].(string))
-		if c["rule"] == "placement_trashed" && !reflect.DeepEqual(c["detail"], M{"parent_id": "proj"}) {
+		if c["rule"] == "placement_trashed" && !reflect.DeepEqual(c["detail"], M{"parent_id": "garden"}) {
 			t.Fatalf("placement detail %v", c["detail"])
 		}
 	}

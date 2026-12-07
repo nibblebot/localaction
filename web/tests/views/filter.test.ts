@@ -12,8 +12,8 @@ const flat = tables({
   items: [
     item('a', { status: 'open', date: '2026-12-01', assignee_id: 'ann', title: 'Buy PAINT' }),
     item('b', { status: 'backlog', date: '2026-12-07', body: 'call the painter' }),
-    item('c', { status: 'done', kind: 'project', date: '2026-12-09', assignee_id: 'bob' }),
-    item('d', { status: 'open', kind: 'project', date: '2026-12-10', title: 'Garden' }),
+    item('c', { status: 'done', date: '2026-12-09', assignee_id: 'bob' }),
+    item('d', { status: 'open', date: '2026-12-10', title: 'Garden' }),
     item('e', { status: 'open', date: '2026-12-13', assignee_id: 'ann' }),
     item('f', { status: 'open', date: '2026-12-14' }),
     item('g', { status: 'backlog', title: 'Paintbrush' }),
@@ -35,11 +35,6 @@ describe('filter keys', () => {
     expect(matching({ status: ['backlog'] })).toEqual(['b', 'g']);
     expect(matching({ status: ['open', 'done'] })).toEqual(['a', 'c', 'd', 'e', 'f']);
     expect(matching({ status: [] })).toEqual([]);
-  });
-
-  test('kind', () => {
-    expect(matching({ kind: ['project'] })).toEqual(['c', 'd']);
-    expect(matching({ kind: ['task'] })).toEqual(['a', 'b', 'e', 'f', 'g']);
   });
 
   test('date none and any', () => {
@@ -96,12 +91,12 @@ describe('filter keys', () => {
 describe('status hiding', () => {
   const tree = tables({
     items: [
-      item('shipped', { kind: 'project', status: 'done', position: 'a0' }),
+      item('shipped', { status: 'done', position: 'a0' }),
       item('shipped-task', { parent_id: 'shipped' }),
-      item('parked', { kind: 'project', status: 'backlog', position: 'a1' }),
+      item('parked', { status: 'backlog', position: 'a1' }),
       item('parked-task', { parent_id: 'parked' }),
       item('parked-sub', { parent_id: 'parked-task' }),
-      item('live', { kind: 'project', status: 'open', position: 'a2' }),
+      item('live', { status: 'open', position: 'a2' }),
       item('live-idea', { parent_id: 'live', status: 'backlog', position: 'a0' }),
       item('live-done', { parent_id: 'live', status: 'done', position: 'a1' }),
       item('live-done-sub', { parent_id: 'live-done' }),
@@ -167,7 +162,7 @@ describe('status hiding', () => {
     expect(matching({}, tree)).toHaveLength(10);
   });
 
-  test('a backlog child of an open project shows when backlog is asked for', () => {
+  test('a backlog child of an open root shows when backlog is asked for', () => {
     expect(matching({ status: ['backlog'] }, tree)).toEqual(['live-idea', 'parked']);
   });
 

@@ -27,9 +27,9 @@ export function rowName(row: Area | Person): string {
   return row.name.trim() === '' ? UNTITLED : row.name;
 }
 
-/** The ref an item is addressed by in actions: its kind is its entity type. */
-export function itemRef(item: Pick<Item, 'id' | 'kind'>): EntityRef {
-  return { type: item.kind, id: item.id };
+/** The ref an item is addressed by in actions: every item is a task. */
+export function itemRef(item: Pick<Item, 'id'>): EntityRef {
+  return { type: 'task', id: item.id };
 }
 
 /** The display name of an entity ref, or null when the row is gone. */
@@ -43,7 +43,6 @@ export function refName(tables: Tables, ref: EntityRef): string | null {
       const person = tables.people[ref.id];
       return person ? rowName(person) : null;
     }
-    case 'project':
     case 'task': {
       const item = tables.items[ref.id];
       return item ? itemTitle(item) : null;

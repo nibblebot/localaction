@@ -1,0 +1,74 @@
+// Area and person pickers over any view definition (contract §9): read which area and person a
+// def narrows to, and swap either one while keeping every other filter key, `group_by`, and
+// `sort`. Person + Area is scope `area` plus `filter.assignee`. Pure: no Solid, no DOM.
+import type { ViewFilter, ViewScope } from '../contract.ts';
+import type { ViewDef } from './types.ts';
+
+/** `any`: every area (scope `all`); `inbox`: Inbox; `area:<id>`: that area. */
+export type AreaChoice = 'any' | 'inbox' | `area:${string}`;
+
+/**
+ * `any`: no assignee filter; `none`: unassigned; `assigned`: anyone assigned; `person:<id>`: that
+ * person; `several`: a list of other than one person, which the picker shows but does not offer.
+ */
+export type PersonChoice = 'any' | 'none' | 'assigned' | `person:${string}` | 'several';
+
+/** The area a def narrows to; null for `item` and `trash` scopes. A person scope is `any`. */
+export function areaChoice(def: ViewDef): AreaChoice | null {
+  switch (def.scope.type) {
+    case 'all':
+    case 'person':
+      return 'any';
+    case 'inbox':
+      return 'inbox';
+    case 'area':
+      return `area:${def.scope.id}`;
+    case 'item':
+    case 'trash':
+      return null;
+  }
+}
+
+/**
+ * The person a def narrows to; null for `trash`. A person scope or a one-person assignee list is
+ * `person:<id>`; a list of any other length is `several`.
+ */
+export function personChoice(def: ViewDef): PersonChoice | null {
+  if (def.scope.type === 'trash') return null;
+  if (def.scope.type === 'person') return `person:${def.scope.id}`;
+  const { assignee } = def.filter;
+  if (assignee === undefined) return 'any';
+  if (assignee === 'none') return 'none';
+  if (assignee === 'any') return 'assigned';
+  const ids = new Set(assignee);
+  const [only] = ids;
+  return ids.size === 1 && only !== undefined ? `person:${only}` : 'several';
+}
+
+/**
+ * `def` with its scope set to `all`, `inbox`, or the area. A person scope first moves into
+ * `filter.assignee` as `[id]`, so the person stays.
+ */
+export function withArea(def: ViewDef, choice: AreaChoice): ViewDef {
+  const filter: ViewFilter =
+    def.scope.type === 'person' ? { ...def.filter, assignee: [def.scope.id] } : { ...def.filter };
+  let scope: ViewScope;
+  if (choice === 'any') scope = { type: 'all' };
+  else if (choice === 'inbox') scope = { type: 'inbox' };
+  else scope = { type: 'area', id: choice.slice('area:'.length) };
+  return { scope, filter, group_by: def.group_by, sort: def.sort };
+}
+
+/**
+ * `def` with `filter.assignee` set for the choice (`any` removes the key). A person scope first
+ * becomes `all`.
+ */
+export function withPerson(def: ViewDef, choice: Exclude<PersonChoice, 'several'>): ViewDef {
+  const scope: ViewScope = def.scope.type === 'person' ? { type: 'all' } : def.scope;
+  const filter: ViewFilter = { ...def.filter };
+  delete filter.assignee;
+  if (choice === 'none') filter.assignee = 'none';
+  else if (choice === 'assigned') filter.assignee = 'any';
+  else if (choice !== 'any') filter.assignee = [choice.slice('person:'.length)];
+  return { scope, filter, group_by: def.group_by, sort: def.sort };
+}

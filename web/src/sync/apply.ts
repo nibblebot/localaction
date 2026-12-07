@@ -188,7 +188,6 @@ function putRow(draft: Draft, command: Command & { op: 'put' }, now: string): vo
       const status = str(v, 'status', 'open') as Item['status'];
       const row: Item = {
         ...stamps,
-        kind: v.kind as Item['kind'],
         title: v.title as string,
         body: str(v, 'body', ''),
         position: str(v, 'position', '') || appendPosition(t, 'items', placement),
@@ -213,8 +212,6 @@ function patchRow(draft: Draft, command: Command & { op: 'patch' }, now: string)
     const row = t.items[command.id];
     if (!row) return;
     const values = { ...command.values };
-    // convert_not_root: kind=project on a non-root drops that column.
-    if (values.kind === 'project' && row.parent_id !== null) delete values.kind;
     if ('assignee_id' in values) {
       const id = values.assignee_id as string | null;
       if (id !== null && availableAssignee(t, id) === null) delete values.assignee_id;
@@ -251,7 +248,6 @@ function moveRow(draft: Draft, command: Command & { op: 'move' }, now: string): 
     if (!parent) return; // move_target_missing
     if (isItemInTrash(t, parent)) return; // move_target_trashed
     if (isSelfOrDescendant(t.items, target.parent_id, row.id)) return; // move_cycle
-    if (row.kind === 'project') return; // project_not_nestable
   } else if (target.area_id !== null) {
     const area = t.areas[target.area_id];
     if (!area || area.deleted_at !== null) return; // move_target_missing / move_target_trashed

@@ -393,7 +393,7 @@ func describe(o outcome) string {
 			r, _ = o.cmd["values"].(map[string]any)
 		}
 	}
-	line := verb + " " + singular(table, r) + " " + id
+	line := verb + " " + singular(table) + " " + id
 	if l := label(r); l != "" {
 		line += ": " + l
 	}

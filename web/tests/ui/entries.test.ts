@@ -30,7 +30,6 @@ describe('actionEntries (row menu and palette)', () => {
       'area.move',
       'move.under',
       'child.add',
-      'convert.to_project',
     ]);
     const byKey = Object.fromEntries(entries.map((e) => [e.key, e]));
     expect(byKey['add-below']?.label).toBe('New task below');
@@ -38,11 +37,6 @@ describe('actionEntries (row menu and palette)', () => {
     expect(byKey['move.under']?.label).toBe('Move under…');
     expect(byKey['reorder:down']?.combo).toBe('Alt+Shift+ArrowDown');
     expect(byKey.delete?.combo).toBe('Delete');
-  });
-
-  test('a project root offers a new project below', () => {
-    const entries = actionEntries(world(), { type: 'project', id: 'p1' });
-    expect(entries[0]).toMatchObject({ key: 'add-below', label: 'New project below' });
   });
 
   test('rows in Trash offer only restore (when deleted themselves)', () => {
@@ -78,7 +72,6 @@ describe('view editor form', () => {
       scope: { type: 'person', id: 'ann' },
       filter: {
         status: ['open', 'backlog'],
-        kind: ['task'],
         date: { from: 'week_start', to: 'today+7' },
         assignee: ['ann', 'bob'],
         text: 'paint',

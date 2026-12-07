@@ -23,11 +23,7 @@ export class Seed {
   }
 
   task(title: string, values: Values = {}): this {
-    return this.put('items', title, { kind: 'task', title, ...values });
-  }
-
-  project(title: string, values: Values = {}): this {
-    return this.put('items', title, { kind: 'project', title, ...values });
+    return this.put('items', title, { title, ...values });
   }
 
   /** Moves the row named `name` to Trash. */

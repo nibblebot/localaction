@@ -12,11 +12,11 @@ const world = tables({
   areas: [area('work', { name: 'Work', position: 'a0' }), area('home', { position: 'a1' })],
   people: [person('ann', { name: 'Ann' })],
   items: [
-    item('launch', { kind: 'project', area_id: 'work', position: 'a0' }),
+    item('launch', { area_id: 'work', position: 'a0' }),
     item('spec', { parent_id: 'launch', position: 'a0', assignee_id: 'ann', date: '2026-12-11' }),
     item('ideas', { parent_id: 'launch', position: 'a1', status: 'backlog', assignee_id: 'ann' }),
     item('review', { parent_id: 'spec', position: 'a0', status: 'done' }),
-    item('shipped', { kind: 'project', area_id: 'work', position: 'a1', status: 'done' }),
+    item('shipped', { area_id: 'work', position: 'a1', status: 'done' }),
     item('leftover', { parent_id: 'shipped', assignee_id: 'ann', date: '2026-12-01' }),
     item('paint', { area_id: 'home', assignee_id: 'ann', date: '2026-12-10' }),
     item('filed', { assignee_id: 'ann', status: 'done' }),
@@ -42,7 +42,7 @@ describe('unsaved focus views', () => {
     ]);
   });
 
-  test('project or task: its descendants grouped by status, the item as header', () => {
+  test('task: its descendants grouped by status, the item as header', () => {
     const result = evaluateView(itemFocusView('launch'), world, ctx);
     expect(result).toMatchObject({ header: { table: 'items', row: { id: 'launch' } } });
     expect(lines(result)).toEqual(['# Open', 'spec', '  review', '# Backlog', 'ideas']);
@@ -50,7 +50,7 @@ describe('unsaved focus views', () => {
   });
 
   test('person: open and backlog items assigned to them, by area, by date', () => {
-    // "filed" is done; "leftover" is hidden by its done project.
+    // "filed" is done; "leftover" is hidden by its done parent.
     const result = evaluateView(personFocusView('ann'), world, ctx);
     expect(result).toMatchObject({ header: { table: 'people', row: { id: 'ann' } } });
     expect(lines(result)).toEqual([

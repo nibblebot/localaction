@@ -2,9 +2,9 @@
 
 **Offline-first, self-hosted task manager with multi-device sync.**
 
-Areas, projects, and tasks nested to any depth, with dates, assignees, notes, and saved views;
-deletes go to Trash and undo always brings them back. One Go binary owns a SQLite database, serves
-the web app, and doubles as a command-line client that scripts and agents can drive.
+Areas and tasks nested to any depth, with dates, assignees, notes, and saved views; deletes go to
+Trash and undo always brings them back. One Go binary owns a SQLite database, serves the web app,
+and doubles as a command-line client that scripts and agents can drive.
 
 The web app is an installable PWA that keeps working offline: every edit applies at once and waits
 in a local outbox. The server applies commands in order, resolves conflicts by fixed rules (each
@@ -56,25 +56,26 @@ bin/localaction serve --addr 127.0.0.1:0 --db /tmp/localaction-try/try.sqlite --
 ## Using the app
 
 Every screen is one outline: the five seed views (Inbox, Today, This Week, Backlog, Trash), your own
-saved views, and any area, project, task, or person opened as the focused view. Titles edit in
-place, rows nest to any depth, and every action is reachable three ways — the command palette, a
-keyboard shortcut, and the row's actions menu (the touch path). Nothing asks for confirmation: every
-change shows a toast with **Undo**, and deleted rows wait in Trash.
+saved views, and any area, task, or person opened as the focused view. Titles edit in place, rows
+nest to any depth, and every action is reachable three ways — the command palette, a keyboard
+shortcut, and the row's actions menu (the touch path). Nothing asks for confirmation: every change
+shows a toast with **Undo**, and deleted rows wait in Trash.
 
 | Keys                | Does                                                   |
 | ------------------- | ------------------------------------------------------ |
 | `Mod+K`             | Command palette: actions, go to anything, add to Inbox |
-| `Q` / `N`           | Quick add to Inbox / new task in this view             |
+| `q` / `n`           | Quick add to Inbox / new task in this view             |
 | `↑` / `↓`           | Move between rows                                      |
-| `Enter`             | Rename; `Enter` again starts the next row              |
+| `Enter`             | Rename; on a row just added, starts the next row       |
 | `Tab` / `Shift+Tab` | Indent / outdent                                       |
 | `Alt+Shift+↑` / `↓` | Move up / down                                         |
 | `Space`             | Complete / reopen                                      |
-| `O` / `M`           | Open as the focused view / move to an area or item     |
-| `D` / `P` / `B`     | Date / assignee / backlog                              |
+| `o` / `m`           | Open as the focused view / move to an area or item     |
+| `d` / `p` / `b`     | Date / assignee / backlog                              |
 | `Delete`            | Delete (to Trash)                                      |
 | `Mod+Z`             | Undo                                                   |
 | `?`                 | All shortcuts                                          |
+| `/`                 | Edit the view's query (`+Area @Person !date text`)     |
 
 `Mod` is ⌘ on macOS and Ctrl elsewhere. Below 768px the navigation moves into a drawer and a bottom
 bar holds Menu, Search, and Quick add. The sync badge says whether changes are synced, pending, or
@@ -91,8 +92,8 @@ finds the token file of the default data directory on its own; otherwise pass
 ```console
 $ localaction add area Home --color green
 created area 008d5af1-d203-4886-9053-10e2015fdfaf: Home
-$ localaction add project "Paint the hallway" --area 008d5af1
-created project fe080c60-2b2c-49fb-8763-31c0a8198939: Paint the hallway
+$ localaction add task "Paint the hallway" --area 008d5af1
+created task fe080c60-2b2c-49fb-8763-31c0a8198939: Paint the hallway
 $ localaction add task "Buy paint" --parent fe080c60 --date tomorrow
 created task 1140f1fd-1315-416e-b2da-33dc3afd5aa6: Buy paint
 $ localaction add task "Call the plumber"
@@ -103,16 +104,16 @@ $ localaction ls --all
 Inbox
   e2f9bafe [ ] Call the plumber
 Home  008d5af1
-  fe080c60 [ ] Paint the hallway  (project)
+  fe080c60 [ ] Paint the hallway
     1140f1fd [x] Buy paint  2026-12-07
 $ localaction rm fe080c60 && localaction restore fe080c60
-deleted project fe080c60-2b2c-49fb-8763-31c0a8198939: Paint the hallway
-restored project fe080c60-2b2c-49fb-8763-31c0a8198939: Paint the hallway
-$ localaction query "SELECT kind, title, status FROM items ORDER BY created_at"
-kind	title	status
-project	Paint the hallway	open
-task	Buy paint	done
-task	Call the plumber	open
+deleted task fe080c60-2b2c-49fb-8763-31c0a8198939: Paint the hallway
+restored task fe080c60-2b2c-49fb-8763-31c0a8198939: Paint the hallway
+$ localaction query "SELECT title, status FROM items ORDER BY created_at"
+title	status
+Paint the hallway	open
+Buy paint	done
+Call the plumber	open
 ```
 
 `localaction help` lists every verb (`add`, `ls`, `show`, `set`, `mv`, `done`, `reopen`, `rm`,

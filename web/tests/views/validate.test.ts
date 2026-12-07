@@ -13,7 +13,6 @@ describe('validateViewDef', () => {
       scope: { type: 'person', id: 'p-1' },
       filter: {
         status: ['open', 'backlog'],
-        kind: ['task'],
         date: { from: 'week_start', to: 'today+14' },
         assignee: ['p-1', 'p_2'],
         text: 'shop',
@@ -50,7 +49,7 @@ describe('validateViewDef', () => {
     ]) {
       expect(problems({ scope: { type: 'all' }, filter })).toEqual([]);
     }
-    for (const group_by of ['none', 'status', 'area', 'date', 'assignee', 'kind']) {
+    for (const group_by of ['none', 'status', 'area', 'date', 'assignee']) {
       expect(problems({ scope: { type: 'all' }, group_by })).toEqual([]);
     }
     for (const key of [
@@ -76,7 +75,7 @@ describe('validateViewDef', () => {
 
   test('scope type and id', () => {
     expect(problems({ scope: {} })).toEqual(['scope.type missing_value']);
-    expect(problems({ scope: { type: 'project', id: 'x' } })).toEqual(['scope.type bad_value']);
+    expect(problems({ scope: { type: 'folder', id: 'x' } })).toEqual(['scope.type bad_value']);
     expect(problems({ scope: { type: 'area' } })).toEqual(['scope.id missing_value']);
     expect(problems({ scope: { type: 'item', id: 'has space' } })).toEqual(['scope.id bad_id']);
     expect(problems({ scope: { type: 'person', id: 7 } })).toEqual(['scope.id bad_id']);
@@ -93,7 +92,6 @@ describe('validateViewDef', () => {
     expect(problems({ scope, filter: { status: ['open', 'closed'] } })).toEqual([
       'filter.status[1] bad_value',
     ]);
-    expect(problems({ scope, filter: { kind: ['area'] } })).toEqual(['filter.kind[0] bad_value']);
     expect(problems({ scope, filter: { date: 'today' } })).toEqual(['filter.date bad_value']);
     expect(problems({ scope, filter: { date: null } })).toEqual(['filter.date bad_value']);
     expect(problems({ scope, filter: { date: { from: 'tomorrow' } } })).toEqual([

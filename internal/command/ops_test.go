@@ -25,7 +25,7 @@ func del(table, id string) M     { return M{"op": "delete", "table": table, "id"
 func restore(table, id string) M { return M{"op": "restore", "table": table, "id": id} }
 
 func task(id, title string, extra M) M {
-	v := M{"kind": "task", "title": title}
+	v := M{"title": title}
 	for k, x := range extra {
 		v[k] = x
 	}
@@ -47,7 +47,7 @@ func TestPutDefaultsEveryTable(t *testing.T) {
 			"id": "p1", "name": "Ana", "created_at": ts, "updated_at": ts, "deleted_at": nil,
 		}},
 		{task("t1", "Buy paint", nil), M{
-			"id": "t1", "kind": "task", "title": "Buy paint", "body": "", "position": "a0",
+			"id": "t1", "title": "Buy paint", "body": "", "position": "a0",
 			"area_id": nil, "parent_id": nil, "status": "open", "completed_at": nil, "date": nil,
 			"assignee_id": nil, "created_at": ts, "updated_at": ts, "deleted_at": nil,
 		}},
@@ -76,14 +76,14 @@ func TestPutWithEveryColumn(t *testing.T) {
 	h := newHarness(t)
 	h.apply(put("areas", "ar", M{"name": "Work", "body": "notes", "color": "blue", "position": "Zz"}))
 	h.apply(put("people", "p1", M{"name": "Ana"}))
-	h.apply(put("items", "pr", M{"kind": "project", "title": "P", "area_id": "ar"}))
+	h.apply(task("r", "R", M{"area_id": "ar"}))
 	h.apply(put("items", "t1", M{
-		"kind": "task", "title": "T", "body": "b", "status": "backlog", "date": "2026-02-28",
-		"assignee_id": "p1", "parent_id": "pr", "position": "a0V",
+		"title": "T", "body": "b", "status": "backlog", "date": "2026-02-28",
+		"assignee_id": "p1", "parent_id": "r", "position": "a0V",
 	}))
 	h.apply(put("views", "v1", M{
 		"name": "V", "scope": M{"type": "all"}, "position": "a2V", "group_by": "date", "sort": "-date",
-		"filter": M{"status": []any{"open"}, "kind": []any{"task"}, "date": M{"from": "today-3", "to": "week_end"},
+		"filter": M{"status": []any{"open"}, "date": M{"from": "today-3", "to": "week_end"},
 			"assignee": []any{"p1"}, "text": "paint"},
 	}))
 	ar, t1, v1 := h.row("areas", "ar"), h.row("items", "t1"), h.row("views", "v1")
@@ -91,7 +91,7 @@ func TestPutWithEveryColumn(t *testing.T) {
 		t.Errorf("area %v", ar)
 	}
 	if t1["status"] != "backlog" || t1["date"] != "2026-02-28" || t1["assignee_id"] != "p1" ||
-		t1["parent_id"] != "pr" || t1["area_id"] != nil || t1["position"] != "a0V" {
+		t1["parent_id"] != "r" || t1["area_id"] != nil || t1["position"] != "a0V" {
 		t.Errorf("task %v", t1)
 	}
 	if v1["group_by"] != "date" || v1["sort"] != "-date" || v1["filter"].(M)["text"] != "paint" {
@@ -113,9 +113,8 @@ func TestPatchEveryTable(t *testing.T) {
 	h.apply(patch("areas", "ar", M{"color": nil}))
 	h.apply(patch("people", "p1", M{"name": "Ana B"}))
 	h.apply(patch("items", "t1", M{"title": "T2", "body": "x", "date": "2026-12-24", "assignee_id": "p2"}))
-	h.apply(patch("items", "t1", M{"kind": "project"}))
 	h.apply(patch("views", "v1", M{"name": "V2", "scope": M{"type": "inbox"}, "filter": M{"date": "none"},
-		"group_by": "kind", "sort": "title"}))
+		"group_by": "assignee", "sort": "title"}))
 
 	ar := h.row("areas", "ar")
 	if ar["name"] != "Area" || ar["body"] != "b" || ar["color"] != nil || ar["updated_at"] != ts ||
@@ -126,13 +125,12 @@ func TestPatchEveryTable(t *testing.T) {
 		t.Errorf("person %v", p)
 	}
 	it := h.row("items", "t1")
-	if it["title"] != "T2" || it["body"] != "x" || it["date"] != "2026-12-24" || it["assignee_id"] != "p2" ||
-		it["kind"] != "project" {
+	if it["title"] != "T2" || it["body"] != "x" || it["date"] != "2026-12-24" || it["assignee_id"] != "p2" {
 		t.Errorf("item %v", it)
 	}
 	v := h.row("views", "v1")
 	if v["name"] != "V2" || !reflect.DeepEqual(v["scope"], M{"type": "inbox"}) ||
-		!reflect.DeepEqual(v["filter"], M{"date": "none"}) || v["group_by"] != "kind" || v["sort"] != "title" {
+		!reflect.DeepEqual(v["filter"], M{"date": "none"}) || v["group_by"] != "assignee" || v["sort"] != "title" {
 		t.Errorf("view %v", v)
 	}
 	if code := h.rejectCode(patch("conflicts", "c1", M{"rule": "x"})); code != "bad_command" {
@@ -144,7 +142,7 @@ func TestMoveEveryTable(t *testing.T) {
 	h := newHarness(t)
 	h.apply(put("areas", "a1", M{"name": "A"}))
 	h.apply(put("areas", "a2", M{"name": "B"}))
-	h.apply(put("items", "pr", M{"kind": "project", "title": "P"}))
+	h.apply(task("r", "R", nil))
 	h.apply(task("t1", "T", nil))
 	ts := h.tick()
 
@@ -156,12 +154,12 @@ func TestMoveEveryTable(t *testing.T) {
 	if v := h.row("views", "trash"); v["position"] != "Zz" {
 		t.Errorf("view %v", v)
 	}
-	h.apply(moveItem("pr", nil, "a1"))
-	if p := h.row("items", "pr"); p["area_id"] != "a1" || p["parent_id"] != nil {
-		t.Errorf("project %v", p)
+	h.apply(moveItem("r", nil, "a1"))
+	if r := h.row("items", "r"); r["area_id"] != "a1" || r["parent_id"] != nil {
+		t.Errorf("root %v", r)
 	}
-	h.apply(moveItem("t1", "pr", nil, "a5"))
-	if it := h.row("items", "t1"); it["parent_id"] != "pr" || it["area_id"] != nil || it["position"] != "a5" {
+	h.apply(moveItem("t1", "r", nil, "a5"))
+	if it := h.row("items", "t1"); it["parent_id"] != "r" || it["area_id"] != nil || it["position"] != "a5" {
 		t.Errorf("task %v", it)
 	}
 	h.apply(moveItem("t1", nil, nil))
@@ -306,8 +304,8 @@ func TestCompletedAt(t *testing.T) {
 func TestAreaDeleteHidesContentsAndRestoreBringsThemBack(t *testing.T) {
 	h := newHarness(t)
 	h.apply(put("areas", "ar", M{"name": "A"}))
-	h.apply(put("items", "pr", M{"kind": "project", "title": "P", "area_id": "ar"}))
-	h.apply(task("t1", "T", M{"parent_id": "pr"}))
+	h.apply(task("r", "R", M{"area_id": "ar"}))
+	h.apply(task("t1", "T", M{"parent_id": "r"}))
 	before := h.row("items", "t1")
 
 	h.tick()
@@ -331,7 +329,7 @@ func TestAreaDeleteHidesContentsAndRestoreBringsThemBack(t *testing.T) {
 	if got := rulesOf(t, h.apply(patch("items", "t1", M{"title": "T3"}))); len(got) != 0 {
 		t.Fatalf("after restore the item still counts as in Trash: %v", got)
 	}
-	if r := h.row("items", "t1"); r["parent_id"] != "pr" || r["deleted_at"] != nil {
+	if r := h.row("items", "t1"); r["parent_id"] != "r" || r["deleted_at"] != nil {
 		t.Fatalf("restored contents %v", r)
 	}
 }

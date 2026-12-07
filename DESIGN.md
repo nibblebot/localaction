@@ -12,8 +12,8 @@ The interface never performs; it works.
 
 The system is built on restraint. One accent (Iris) carries every moment of emphasis across both
 themes; everything else is a violet-tinted neutral ladder. Depth comes from tonal layering, not drop
-shadows. Chrome is minimal by doctrine — the product's depth (areas, projects, tasks nested to any
-depth, saved views) is demonstrated through polish and discoverability, never through stacked UI.
+shadows. Chrome is minimal by doctrine — the product's depth (areas, tasks nested to any depth,
+saved views) is demonstrated through polish and discoverability, never through stacked UI.
 Local-first ownership is visible, not hidden: the sync badge states its status in plain language at
 all times.
 
@@ -82,13 +82,13 @@ Values live in `web/src/ui/styles/app.css` and `web/src/ui/styles/tokens.css`; c
 Quiet controls that wake under the hand: icon chrome stays always visible and ramps to full ink on
 hover/focus; inputs look like text until focused; creation happens inline at the point of work.
 Every view is one outline: group headers carry live counts, and rows nest to any depth with a
-completion control, an in-place title, and quiet chips (project marker, date with overdue styling,
-assignee, note, child count, pending-sync mark). Each row's action menu offers the same actions as
-the palette and the keyboard — quiet on fine pointers, always visible on coarse ones. The sync badge
-states local-first status and the pending count in plain words. Every action offers undo through a
-single live-region toast; nothing asks for confirmation, because delete is soft and undo always
-reaches it. Schema note: tables are areas (flat), items (`kind` project | task, one tree nested to
-any depth; a project is always a root), and people, plus views and conflicts.
+completion control, an in-place title, and quiet chips (date with overdue styling, assignee, note,
+child count, pending-sync mark). Each row's action menu offers the same actions as the palette and
+the keyboard — quiet on fine pointers, always visible on coarse ones. The sync badge states
+local-first status and the pending count in plain words. Every action offers undo through a single
+live-region toast; nothing asks for confirmation, because delete is soft and undo always reaches it.
+Schema note: tables are areas (flat), items (one tree of tasks nested to any depth), and people,
+plus views and conflicts.
 
 ## 6. Do's and Don'ts
 

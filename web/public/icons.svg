@@ -7,9 +7,6 @@
   <symbol id="area-icon" viewBox="0 0 20 20">
     <path fill="none" stroke="currentColor" stroke-width="1.5" d="M10 3 L17 10 L10 17 L3 10 Z"/>
   </symbol>
-  <symbol id="project-icon" viewBox="0 0 20 20">
-    <rect x="4" y="4" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  </symbol>
   <symbol id="add-icon" viewBox="0 0 20 20">
     <path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M10 4 V16 M4 10 H16"/>
   </symbol>

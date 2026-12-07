@@ -141,10 +141,10 @@ commands, rejected list, and persistence result for the sync badge.
 A view is data: a `views` row with a scope, a filter, a grouping, and a sort (contract §9).
 `evaluateView(def, tables, { today })` is a pure function over the visible tables: scope → filter →
 status hiding → outline forest → groups → sort. Inbox, Today, This Week, Backlog, and Trash are seed
-rows from migration `0001`, editable like any view. Opening an area, project, task, or person
-evaluates an unsaved focus view of the same shape (`areaFocusView`, `itemFocusView`,
-`personFocusView`), which can be saved as a row; `validateViewDef` checks a definition before it is
-written. One outline renderer in the UI draws every view.
+rows from migration `0001`, editable like any view. Opening an area, task, or person evaluates an
+unsaved focus view of the same shape (`areaFocusView`, `itemFocusView`, `personFocusView`), which
+can be saved as a row; `validateViewDef` checks a definition before it is written. One outline
+renderer in the UI draws every view.
 
 ## Actions and undo (`web/src/actions/`)
 

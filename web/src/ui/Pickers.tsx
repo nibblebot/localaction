@@ -220,11 +220,10 @@ export function MovePicker(props: { target: EntityRef; area: boolean; under: boo
         out.push({
           id: `item:${dest.id}`,
           label: itemTitle(dest),
-          icon: dest.kind === 'project' ? 'project' : 'check',
+          icon: 'check',
           detail: [area ? rowName(area) : 'Inbox', parent ? itemTitle(parent) : null]
             .filter(Boolean)
             .join(' › '),
-          keywords: dest.kind,
           group: 'Under an item',
           run: () => app.finish('move.under', props.target, { parent_id: dest.id }),
         });
@@ -239,10 +238,10 @@ export function MovePicker(props: { target: EntityRef; area: boolean; under: boo
         label="Destination"
         placeholder={
           props.area && props.under
-            ? 'Search areas, projects, and tasks…'
+            ? 'Search areas and tasks…'
             : props.area
               ? 'Search areas…'
-              : 'Search projects and tasks…'
+              : 'Search tasks…'
         }
         query={query()}
         onQuery={setQuery}

@@ -755,10 +755,6 @@ kbd {
   text-decoration: line-through;
 }
 
-.row.project .row-title {
-  font-weight: 600;
-}
-
 .kind-icon {
   color: var(--text-muted);
 }
@@ -885,6 +881,30 @@ kbd {
 
 .inline-add-input:focus {
   outline: none;
+}
+
+/* The codes typed into an add field (`+area @person !date`), previewed under it as chips. */
+.code-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.inline-add + .code-preview {
+  padding-inline: var(--space-2);
+}
+
+.inline-add:has(> [aria-invalid='true']) {
+  border-color: var(--danger);
+}
+
+.code-preview .chip {
+  max-width: 100%;
+  white-space: normal;
 }
 
 /* ── Dialogs ─────────────────────────────────────────────────────────────────────────────── */
@@ -1817,5 +1837,98 @@ select[aria-invalid='true'] {
   .coach .icon-button {
     width: 44px;
     height: 44px;
+  }
+}
+
+/* ── Query bar: the view's query, Area and Person selects, draft buttons ─────────────────── */
+
+.query-bar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  touch-action: manipulation;
+}
+
+.query-input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--icon-button-control);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-h);
+}
+
+.query-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.query-input:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.query-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* The live region stays in the tree; it takes no space until it has a message. */
+.query-error {
+  font-size: var(--text-sm);
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.query-error:not(:empty) {
+  margin-top: var(--space-1);
+}
+
+.query-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.query-select {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--icon-button-control);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-h);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .query-select:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.query-select:active {
+  background: var(--surface-active);
+}
+
+/* Narrow screens: the selects share a row beneath the field; the buttons wrap below them. */
+@media (max-width: 767px) {
+  .query-select {
+    flex: 1 1 8rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .query-input,
+  .query-select,
+  .query-controls .button {
+    min-height: 40px;
   }
 }

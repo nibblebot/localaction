@@ -6,10 +6,10 @@ export type ShortcutId =
   | 'palette'
   | 'undo'
   | 'help'
+  | 'query'
   | 'quick-add'
   | 'add-below'
   | 'new-task'
-  | 'new-project'
   | 'new-area'
   | 'new-person'
   | 'row-previous'
@@ -32,7 +32,6 @@ export type ShortcutId =
   | 'note'
   | 'color'
   | 'child-add'
-  | 'convert'
   | 'delete'
   | 'restore'
   | 'row-menu'
@@ -41,8 +40,8 @@ export type ShortcutId =
 /**
  * Where a shortcut applies:
  * - `global`: anywhere outside a text field and dialogs.
- * - `target`: on the focused outline row, or on the focused view's own area, project, task, or
- *   person when focus rests on the page rather than a control.
+ * - `target`: on the focused outline row, or on the focused view's own area, task, or person when
+ *   focus rests on the page rather than a control.
  * - `row`: only on a focused outline row (keys that mean something else on the page: Tab, Space).
  */
 export type ShortcutScope = 'global' | 'target' | 'row';
@@ -65,6 +64,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'palette', keys: ['Mod+k'], scope: 'global', group: 'General', label: 'Command palette' },
   { id: 'undo', keys: ['Mod+z'], scope: 'global', group: 'General', label: 'Undo' },
   { id: 'help', keys: ['?'], scope: 'global', group: 'General', label: 'Keyboard shortcuts' },
+  { id: 'query', keys: ['/'], scope: 'global', group: 'General', label: "Edit the view's query" },
   {
     id: 'quick-add',
     keys: ['q'],
@@ -80,14 +80,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
     group: 'Create',
     label: 'New task in this view',
     actions: ['task.create'],
-  },
-  {
-    id: 'new-project',
-    keys: ['Shift+n'],
-    scope: 'global',
-    group: 'Create',
-    label: 'New project in this view',
-    actions: ['project.create'],
   },
   {
     id: 'new-area',
@@ -111,7 +103,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     scope: 'row',
     group: 'Create',
     label: 'New row below',
-    actions: ['task.create', 'project.create'],
+    actions: ['task.create'],
   },
   {
     id: 'child-add',
@@ -198,7 +190,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     keys: ['Enter', 'F2'],
     scope: 'target',
     group: 'Edit',
-    label: 'Rename (Enter again adds a row below)',
+    label: 'Rename (Enter on a row just added starts the next row)',
     actions: ['rename'],
   },
   {
@@ -264,14 +256,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
     group: 'Edit',
     label: 'Change colour (areas)',
     actions: ['color.set'],
-  },
-  {
-    id: 'convert',
-    keys: ['t'],
-    scope: 'target',
-    group: 'Edit',
-    label: 'Convert task ⇄ project',
-    actions: ['convert.to_project', 'convert.to_task'],
   },
   {
     id: 'delete',
@@ -403,14 +387,19 @@ const KEY_LABELS: Record<string, [mac: string, other: string]> = {
   ContextMenu: ['Menu', 'Menu'],
 };
 
-/** The key caps of a combo for display: `Mod+k` → `['⌘', 'K']` on macOS, `['Ctrl', 'K']` elsewhere. */
+/**
+ * The key caps of a combo for display: `Mod+k` → `['⌘', 'K']` on macOS, `['Ctrl', 'K']` elsewhere.
+ * A bare letter stays lowercase (`d` → `['d']`): a capital would read as Shift+letter, which is
+ * another shortcut (`Shift+d` → `['Shift', 'D']`).
+ */
 export function comboKeys(combo: string, mac: boolean): string[] {
   // A trailing '+' is the plus key itself.
   const parts = combo.endsWith('++') ? [...combo.slice(0, -2).split('+'), '+'] : combo.split('+');
+  const chord = parts.length > 1;
   return parts.map((part) => {
     const label = KEY_LABELS[part];
     if (label) return mac ? label[0] : label[1];
-    return part.length === 1 ? part.toUpperCase() : part;
+    return part.length === 1 && chord ? part.toUpperCase() : part;
   });
 }
 

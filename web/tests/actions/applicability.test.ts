@@ -40,11 +40,10 @@ describe('applicableActions', () => {
       'area.move',
       'move.under',
       'child.add',
-      'convert.to_project',
     ]);
   });
 
-  test('nested task: no area move or conversion, indent and outdent available', () => {
+  test('nested task: no area move, indent and outdent available', () => {
     expect(applicableActions(t, { type: 'task', id: 'c3' })).toEqual([
       'rename',
       'delete',
@@ -59,23 +58,6 @@ describe('applicableActions', () => {
       'outdent',
       'move.under',
       'child.add',
-    ]);
-  });
-
-  test('project: never nests, converts to task', () => {
-    expect(applicableActions(t, { type: 'project', id: 'p1' })).toEqual([
-      'rename',
-      'delete',
-      'note.edit',
-      'open',
-      'reorder',
-      'date.set',
-      'assignee.set',
-      'complete',
-      'backlog.send',
-      'area.move',
-      'child.add',
-      'convert.to_task',
     ]);
   });
 
@@ -114,13 +96,12 @@ describe('applicableActions', () => {
     expect(applicableActions(t, { type: 'task', id: 'c2' })).toEqual(['restore']);
     expect(applicableActions(t, { type: 'area', id: 'old' })).toEqual(['restore']);
     expect(applicableActions(t, { type: 'person', id: 'bob' })).toEqual(['restore']);
-    expect(applicableActions(t, { type: 'project', id: 'p3' })).toEqual([]);
+    expect(applicableActions(t, { type: 'task', id: 'p3' })).toEqual([]);
     expect(applicableActions(t, { type: 'task', id: 'x1' })).toEqual([]);
   });
 
-  test('unknown rows and kind mismatches list nothing', () => {
+  test('unknown rows and type mismatches list nothing', () => {
     expect(applicableActions(t, { type: 'task', id: 'nope' })).toEqual([]);
-    expect(applicableActions(t, { type: 'task', id: 'p1' })).toEqual([]);
     expect(applicableActions(t, { type: 'area', id: 'i1' })).toEqual([]);
   });
 });
@@ -158,25 +139,9 @@ describe('checkAction reasons', () => {
     ).toEqual(['c1', 'i1', 'i2', 'p2', 't1']);
   });
 
-  test('projects never nest', () => {
-    const p1 = { type: 'project' as const, id: 'p1' };
-    expect(checkAction(t, 'move.under', p1)).toEqual({ ok: false, reason: 'wrong_type' });
-    expect(checkAction(t, 'indent', p1)).toEqual({ ok: false, reason: 'wrong_type' });
-    expect(checkAction(t, 'outdent', p1)).toEqual({ ok: false, reason: 'wrong_type' });
-    expect(moveUnderTargets(t, 'p1')).toEqual([]);
-  });
-
   test('root-only actions refuse nested tasks', () => {
-    expect(checkAction(t, 'convert.to_project', task('c1'))).toEqual({
-      ok: false,
-      reason: 'not_root',
-    });
     expect(checkAction(t, 'area.move', task('c1'))).toEqual({ ok: false, reason: 'not_root' });
-    expect(checkAction(t, 'convert.to_project', task('t1'))).toEqual({ ok: true });
-    expect(checkAction(t, 'convert.to_task', task('t1'))).toEqual({
-      ok: false,
-      reason: 'wrong_type',
-    });
+    expect(checkAction(t, 'area.move', task('t1'))).toEqual({ ok: true });
   });
 
   test('tree edges', () => {
@@ -243,10 +208,6 @@ describe('checkAction reasons', () => {
 
   test('create placements', () => {
     expect(checkAction(t, 'task.create', { parent_id: 'p1', area_id: null })).toEqual({ ok: true });
-    expect(checkAction(t, 'project.create', { parent_id: 'p1', area_id: null })).toEqual({
-      ok: false,
-      reason: 'invalid_placement',
-    });
     expect(checkAction(t, 'task.create', { parent_id: 'p1', area_id: 'home' })).toEqual({
       ok: false,
       reason: 'invalid_placement',
@@ -255,11 +216,11 @@ describe('checkAction reasons', () => {
       ok: false,
       reason: 'target_in_trash',
     });
-    expect(checkAction(t, 'project.create', { parent_id: null, area_id: 'old' })).toEqual({
+    expect(checkAction(t, 'task.create', { parent_id: null, area_id: 'old' })).toEqual({
       ok: false,
       reason: 'target_in_trash',
     });
-    expect(checkAction(t, 'project.create', { parent_id: null, area_id: 'nope' })).toEqual({
+    expect(checkAction(t, 'task.create', { parent_id: null, area_id: 'nope' })).toEqual({
       ok: false,
       reason: 'target_missing',
     });

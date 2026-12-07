@@ -1,7 +1,7 @@
 // Shape validation of user-edited view definitions (contract §3 value rules, §9 format), run by the
 // view editor before it sends a `views` command. State-independent, like the server's hard rejects:
 // a scope id is checked for format, not existence.
-import type { GroupBy, Kind, Sort, SortKey, Status, ViewFilter, ViewScope } from '../contract.ts';
+import type { GroupBy, Sort, SortKey, Status, ViewFilter, ViewScope } from '../contract.ts';
 import { isDateExpr } from './dates.ts';
 import type { ViewDef } from './types.ts';
 
@@ -35,14 +35,12 @@ const SCOPE_NEEDS_ID: Record<ViewScope['type'], boolean> = {
   trash: false,
 };
 const STATUSES: Record<Status, true> = { open: true, backlog: true, done: true };
-const KINDS: Record<Kind, true> = { project: true, task: true };
 const GROUP_BYS: Record<GroupBy, true> = {
   none: true,
   status: true,
   area: true,
   date: true,
   assignee: true,
-  kind: true,
 };
 const SORT_KEYS: Record<SortKey, true> = {
   position: true,
@@ -167,11 +165,6 @@ function checkFilter(value: unknown, report: Report): ViewFilter | null {
         if (list) filter.status = list;
         break;
       }
-      case 'kind': {
-        const list = checkList(entry, path, KINDS, report);
-        if (list) filter.kind = list;
-        break;
-      }
       case 'date': {
         const date = checkDate(entry, report);
         if (date) filter.date = date;
@@ -187,7 +180,7 @@ function checkFilter(value: unknown, report: Report): ViewFilter | null {
         else report(path, 'bad_value', 'The text filter must be a string.');
         break;
       default:
-        report(path, 'unknown_key', 'Filter keys are status, kind, date, assignee, and text.');
+        report(path, 'unknown_key', 'Filter keys are status, date, assignee, and text.');
     }
   }
   return filter;

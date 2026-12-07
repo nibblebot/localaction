@@ -26,7 +26,6 @@ type itemFilter struct {
 	statuses []string // nil = every status
 	assignee string
 	from, to string
-	kind     string
 }
 
 var itemFilterFlags = []string{"area", "inbox", "parent", "status", "assignee", "date-from", "date-to"}
@@ -47,7 +46,7 @@ func (c *call) itemFilter(st *state) (itemFilter, error) {
 	case "inbox":
 		f.inbox = true
 	case "parent":
-		t, err := st.resolveIn(c.p.get("parent"), "--parent", "project", "task")
+		t, err := st.resolveIn(c.p.get("parent"), "--parent", "task")
 		if err != nil {
 			return f, err
 		}
@@ -89,7 +88,7 @@ func (c *call) itemFilter(st *state) (itemFilter, error) {
 }
 
 func (s *state) matches(item row, f itemFilter) bool {
-	if s.inTrash("items", item) || (f.kind != "" && str(item, "kind") != f.kind) {
+	if s.inTrash("items", item) {
 		return false
 	}
 	if f.statuses != nil {
@@ -170,14 +169,11 @@ func (s *state) outline(f itemFilter) []group {
 
 var statusBox = map[string]string{"open": "[ ]", "backlog": "[-]", "done": "[x]"}
 
-// itemLine is an item's human line: short id, status box, title, and its kind, date, assignee.
+// itemLine is an item's human line: short id, status box, title, date, assignee.
 func (s *state) itemLine(r row) string {
 	var b strings.Builder
 	b.WriteString(s.short(str(r, "id")) + " " + statusBox[str(r, "status")] + " ")
 	b.WriteString(cmp.Or(str(r, "title"), "(untitled)"))
-	if str(r, "kind") == "project" {
-		b.WriteString("  (project)")
-	}
 	if d := str(r, "date"); d != "" {
 		b.WriteString("  " + d)
 	}
@@ -195,15 +191,13 @@ func runLs(c *call) error {
 	if len(c.args) == 1 {
 		typ = c.args[0]
 	}
-	var kind string
 	switch typ {
-	case "", "areas", "people", "views", "trash":
-	case "projects", "tasks":
-		kind = strings.TrimSuffix(typ, "s")
+	case "", "areas", "tasks", "people", "views", "trash":
 	default:
-		return usageErr("ls %q: want areas, projects, tasks, people, views, or trash", typ)
+		return usageErr("ls %q: want areas, tasks, people, views, or trash", typ)
 	}
-	if typ != "" && kind == "" {
+	flat := typ == "tasks"
+	if typ != "" && !flat {
 		for _, f := range itemFilterFlags {
 			if c.p.has(f) {
 				return usageErr("ls %s does not take --%s", typ, f)
@@ -227,7 +221,6 @@ func runLs(c *call) error {
 	if err != nil {
 		return err
 	}
-	f.kind = kind
 	groups := st.outline(f)
 	if c.json {
 		rows := []row{}
@@ -254,7 +247,7 @@ func runLs(c *call) error {
 		}
 		for _, l := range g.lines {
 			depth := l.depth
-			if kind != "" {
+			if flat {
 				depth = 0 // flat list
 			}
 			c.printf("%s%s\n", strings.Repeat("  ", indent+depth), st.itemLine(l.r))
@@ -329,7 +322,7 @@ func (c *call) lsTrash(st *state) error {
 		return c.emit(entries)
 	}
 	for _, e := range entries {
-		c.printf("%s  %s  %s  deleted %s\n", st.short(e.ID), singular(e.Table, e.Row),
+		c.printf("%s  %s  %s  deleted %s\n", st.short(e.ID), singular(e.Table),
 			cmp.Or(label(e.Row), "(untitled)"), str(e.Row, "deleted_at"))
 	}
 	return nil
@@ -379,7 +372,7 @@ func runShow(c *call) error {
 	if c.json {
 		return c.emit(out)
 	}
-	c.printf("%s %s", singular(t.table, t.row), t.id)
+	c.printf("%s %s", singular(t.table), t.id)
 	if st.inTrash(t.table, t.row) {
 		c.printf("  (in Trash)")
 	}
@@ -418,7 +411,7 @@ func runShow(c *call) error {
 	return nil
 }
 
-var preferredColumns = []string{"id", "kind", "title", "name", "status", "date", "assignee_id", "area_id",
+var preferredColumns = []string{"id", "title", "name", "status", "date", "assignee_id", "area_id",
 	"parent_id", "position", "color", "rule", "op", "row_table", "row_id", "seq", "client_id", "client_seq",
 	"scope", "filter", "group_by", "sort", "body", "command", "detail", "created_at", "updated_at",
 	"completed_at", "deleted_at"}

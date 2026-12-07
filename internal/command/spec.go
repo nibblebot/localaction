@@ -64,15 +64,15 @@ var shippedSpecs = map[string]*tableSpec{
 	},
 	"items": {
 		writable: map[string][]string{
-			OpPut: {"kind", "title", "body", "status", "date", "assignee_id", "parent_id", "area_id",
+			OpPut: {"title", "body", "status", "date", "assignee_id", "parent_id", "area_id",
 				"position"},
-			OpPatch: {"title", "body", "status", "date", "assignee_id", "kind"},
+			OpPatch: {"title", "body", "status", "date", "assignee_id"},
 			OpMove:  {"parent_id", "area_id", "position"},
 		},
-		required: map[string][]string{OpPut: {"kind", "title"}, OpMove: {"parent_id", "area_id"}},
+		required: map[string][]string{OpPut: {"title"}, OpMove: {"parent_id", "area_id"}},
 		values: map[string]validator{
-			"kind": enum("kind"), "title": text, "body": text, "status": enum("status"), "date": date,
-			"assignee_id": ref, "parent_id": ref, "area_id": ref, "position": position,
+			"title": text, "body": text, "status": enum("status"), "date": date, "assignee_id": ref,
+			"parent_id": ref, "area_id": ref, "position": position,
 		},
 	},
 	"people": {
@@ -239,7 +239,7 @@ func filter(raw json.RawMessage) (any, string) {
 	for k, v := range m {
 		var msg string
 		switch k {
-		case "status", "kind":
+		case "status":
 			msg = enumArray(k, v)
 		case "date":
 			msg = dateFilter(v)

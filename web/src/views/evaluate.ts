@@ -21,9 +21,11 @@ import type { EntityRow, OutlineNode, ViewContext, ViewDef, ViewResult } from '.
  * - A `done` or `backlog` ancestor hides its subtree unless `filter.status` allows that status
  *   (no `status` key allows every status). Every ancestor counts, including an `item` scope's
  *   header and the items above it.
- * - A displayed item nests under its nearest displayed ancestor; with none it is a top-level row.
- *   `group_by` partitions top-level rows; empty groups are omitted. `sort` orders top-level rows
- *   within a group and the children of every row.
+ * - The items that pass scope and filter are the matches. A match brings its subtree along:
+ *   every descendant not in Trash or hidden by status nests under its parent, matching or not,
+ *   except a done or backlog one whose status `filter.status` leaves out. A displayed item with
+ *   no displayed ancestor is a top-level row. `group_by` partitions top-level rows; empty groups
+ *   are omitted. `sort` orders top-level rows within a group and the children of every row.
  * - `trash` lists the rows of `areas`, `items`, and `people` whose own `deleted_at` is set, flat,
  *   without status hiding. An area or person has no status, so a `status` key excludes it;
  *   `date` and `assignee` treat it as having none; `text` searches an area's name and body and a
@@ -74,6 +76,17 @@ export function evaluateView(def: ViewDef, tables: Tables, ctx: ViewContext): Vi
       inScope(scope, tables, item) &&
       !isItemInTrash(tables, item) &&
       matchesItem(filter, item) &&
+      !hiddenByStatus(items, item, filter.status)
+    ) {
+      shown.set(item.id, { item, children: [] });
+    }
+  }
+  for (const item of Object.values(items)) {
+    if (
+      !shown.has(item.id) &&
+      statusShows(item.status, filter.status) &&
+      ancestors(items, item).some((a) => shown.has(a.id)) &&
+      !isItemInTrash(tables, item) &&
       !hiddenByStatus(items, item, filter.status)
     ) {
       shown.set(item.id, { item, children: [] });
@@ -135,13 +148,18 @@ function headerOf(scope: ViewScope, tables: Tables): EntityRow | null {
   }
 }
 
+/** Open always shows; `done` and `backlog` show when `filter.status` allows them (no key: all). */
+function statusShows(status: Status, allowed: ReadonlySet<Status> | null): boolean {
+  return status === 'open' || allowed === null || allowed.has(status);
+}
+
 function hiddenByStatus(
   items: Tables['items'],
   item: Item,
   allowed: ReadonlySet<Status> | null,
 ): boolean {
   if (allowed === null) return false;
-  return ancestors(items, item).some((a) => a.status !== 'open' && !allowed.has(a.status));
+  return ancestors(items, item).some((a) => !statusShows(a.status, allowed));
 }
 
 /** A filter with its date range resolved and its lists turned into sets; null = key absent. */

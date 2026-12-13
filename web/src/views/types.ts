@@ -21,7 +21,7 @@ export type EntityRow =
 /** A displayed item with the displayed items nested under it. */
 export interface OutlineNode {
   item: Item;
-  /** Matching items whose nearest displayed ancestor is `item`, in the view's sort order. */
+  /** Displayed items whose nearest displayed ancestor is `item`, in the view's sort order. */
   children: OutlineNode[];
 }
 

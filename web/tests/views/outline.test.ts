@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import type { GroupBy, Sort, ViewFilter } from '../../src/contract.ts';
+import type { GroupBy, Sort, ViewFilter, ViewScope } from '../../src/contract.ts';
 import { evaluateView } from '../../src/views/index.ts';
-import { item, lines, tables } from './fixtures.ts';
+import { item, lines, person, tables } from './fixtures.ts';
 
 const tree = tables({
   items: [
@@ -27,9 +27,40 @@ describe('rendering forest', () => {
     expect(outline({})).toEqual(['#', 'trip', '  book', '  pack', '    bag', '    socks', 'taxes']);
   });
 
-  test('a match nests under its nearest displayed ancestor, skipping non-matching ones', () => {
-    // "Pack" does not match "i", so "Find bag" nests directly under "Trip".
-    expect(outline({ text: 'i' })).toEqual(['#', 'trip', '  bag', '  book']);
+  test('a match brings its subtree, matching or not', () => {
+    // Only "Trip" contains "i" among the roots; "Pack" does not, yet it shows with its children.
+    expect(outline({ text: 'i' })).toEqual([
+      '#',
+      'trip',
+      '  book',
+      '  pack',
+      '    bag',
+      '    socks',
+    ]);
+  });
+
+  test('the subtree leaves out Trash and the statuses a status filter leaves out', () => {
+    const dad = tables({
+      people: [person('dad')],
+      items: [
+        item('setup', { date: '2026-12-09', assignee_id: 'dad' }),
+        item('clothes', { parent_id: 'setup', position: 'a0' }),
+        item('shelves', { parent_id: 'clothes' }),
+        item('kitchen', { parent_id: 'setup', position: 'a1', status: 'done' }),
+        item('rug', { parent_id: 'setup', position: 'a2', deleted_at: '2026-12-08T09:00:00.000Z' }),
+      ],
+    });
+    const view = (scope: ViewScope, filter: ViewFilter) =>
+      lines(
+        evaluateView({ scope, filter, group_by: 'none', sort: 'position' }, dad, {
+          today: '2026-12-09',
+        }),
+      );
+    // Today's and a person's shapes: the undated, unassigned subtasks come along.
+    const shown = ['#', 'setup', '  clothes', '    shelves'];
+    expect(view({ type: 'all' }, { status: ['open'], date: { to: 'today' } })).toEqual(shown);
+    expect(view({ type: 'person', id: 'dad' }, { status: ['open', 'backlog'] })).toEqual(shown);
+    expect(view({ type: 'person', id: 'dad' }, {})).toEqual([...shown, '  kitchen']);
   });
 
   test('a match without a displayed ancestor is a top-level row', () => {
@@ -46,13 +77,14 @@ describe('rendering forest', () => {
       '    socks',
       'taxes',
     ]);
-    // "Pack" is done and top-level here; its open match "Find bag" stays under it, in Done.
+    // "Pack" is done and top-level here; its subtree stays under it, in Done.
     expect(outline({ text: 'a' }, 'status')).toEqual([
       '# Open',
       'taxes',
       '# Done',
       'pack',
       '  bag',
+      '  socks',
     ]);
   });
 

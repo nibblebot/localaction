@@ -146,8 +146,8 @@ describe('seed views from the migrations', () => {
     ]);
   });
 
-  test('Backlog: backlog items by area; a backlog child of an open task is a top-level row', () => {
-    // "stale" is hidden by its done parent.
+  test('Backlog: backlog items by area with their open subtasks; a backlog child of an open task is a top-level row', () => {
+    // "stale" is hidden by its done parent; "plan" is open, so it comes along under "someday".
     expect(show('backlog')).toEqual([
       '# Inbox',
       'in-backlog',
@@ -156,6 +156,7 @@ describe('seed views from the migrations', () => {
       '# Home',
       'someday',
       '  sketch',
+      '  plan',
     ]);
   });
 

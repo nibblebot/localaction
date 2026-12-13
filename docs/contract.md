@@ -489,9 +489,12 @@ viewer's local ISO week, Monday to Sunday). A `date` range excludes items withou
 `filter.status` (no `status` key = every status allowed). Open ancestors never hide anything.
 Marking a parent done therefore hides its children with it.
 
-**Rendering** — the outline shows each matching item whose nearest displayed ancestor does not exist
-as a top-level row; matching descendants nest under their nearest displayed ancestor; non-matching
-ones are hidden. `group_by` partitions top-level rows; nested rows stay with their parent.
+**Rendering** — the items that pass scope and filter are the _matches_. A match brings its subtree
+along: every descendant not in Trash and not hidden by status is displayed under its parent, whether
+or not it matches, except a `done` or `backlog` descendant whose status `filter.status` leaves out
+(open ones always show). A displayed item with no displayed ancestor is a top-level row: that is a
+match with no matching ancestor. `group_by` partitions top-level rows; nested rows stay with their
+parent.
 
 | `group_by` | Groups (in order)                                                            |
 | ---------- | ---------------------------------------------------------------------------- |

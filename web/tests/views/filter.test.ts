@@ -162,8 +162,14 @@ describe('status hiding', () => {
     expect(matching({}, tree)).toHaveLength(10);
   });
 
-  test('a backlog child of an open root shows when backlog is asked for', () => {
-    expect(matching({ status: ['backlog'] }, tree)).toEqual(['live-idea', 'parked']);
+  test('a backlog child of an open root shows when backlog is asked for; open descendants follow', () => {
+    // "parked-task" and "parked-sub" are open, so they come along under their backlog match.
+    expect(matching({ status: ['backlog'] }, tree)).toEqual([
+      'live-idea',
+      'parked',
+      'parked-task',
+      'parked-sub',
+    ]);
   });
 
   test("an item scope's own done header hides its descendants", () => {

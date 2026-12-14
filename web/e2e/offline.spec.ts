@@ -95,9 +95,9 @@ test('an edit made offline shows as pending and syncs after reconnecting', async
 
   await context.setOffline(true);
   await expect(app.badge).toHaveText('Offline');
-  if (app.mobile) await app.press(page.getByRole('checkbox', { name: 'Complete “Call mom”' }));
-  else await app.rowKey('Call mom', 'Space');
-  await expect(app.row('Call mom').getByRole('checkbox')).toBeChecked();
+  if (app.mobile) await app.rowMenu('Call mom', 'Send to backlog');
+  else await app.rowKey('Call mom', 'b');
+  await expect(app.row('Call mom')).toContainText('Backlog');
   await quickAdd(app, 'Buy bread');
   await expect(app.badge).toHaveText('Offline · 2 pending');
   for (const title of ['Call mom', 'Buy bread']) {
@@ -112,7 +112,7 @@ test('an edit made offline shows as pending and syncs after reconnecting', async
   const after = (await server.snapshot()).tables.items;
   expect(after.map((item) => [item.title, item.status]).sort()).toEqual([
     ['Buy bread', 'open'],
-    ['Call mom', 'done'],
+    ['Call mom', 'backlog'],
   ]);
 });
 

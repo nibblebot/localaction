@@ -254,24 +254,29 @@ const JOURNEYS: Record<ActionId, Journey> = {
     },
   },
   complete: {
-    via: 'Space, or Complete in the row menu',
-    seed: (s) => void s.task('Laundry'),
-    async run({ app, mobile, seed }) {
+    via: 'Space, or Complete in the row menu; Show done brings the row back',
+    seed: (s) => void s.task('Laundry').task('Dishes'),
+    async run({ app, page, mobile, seed }) {
       if (mobile) await app.rowMenu('Laundry', 'Complete');
       else await app.rowKey('Laundry', 'Space');
+      await expect(app.toast).toHaveText('Completed “Laundry”');
+      await expect(app.row('Laundry')).toHaveCount(0);
+      if (!mobile) await expect(app.row('Dishes')).toBeFocused();
+      await app.press(page.getByRole('button', { name: 'Show done', pressed: false }));
       await expect(app.row('Laundry').getByRole('checkbox')).toBeChecked();
-      if (!mobile) await expect(app.row('Laundry')).toBeFocused();
       return { id: seed.id('Laundry') };
     },
   },
   reopen: {
-    via: 'X, or Reopen in the row menu',
+    via: 'X, or Reopen in the row menu, in the Logbook',
     seed: (s) => void s.task('Laundry', { status: 'done' }),
+    start: () => '#/v/logbook',
     async run({ app, mobile, seed }) {
       await expect(app.row('Laundry').getByRole('checkbox')).toBeChecked();
       if (mobile) await app.rowMenu('Laundry', 'Reopen');
       else await app.rowKey('Laundry', 'x');
-      await expect(app.row('Laundry').getByRole('checkbox')).not.toBeChecked();
+      await expect(app.toast).toHaveText('Reopened “Laundry”');
+      await expect(app.row('Laundry')).toHaveCount(0);
       return { id: seed.id('Laundry') };
     },
   },

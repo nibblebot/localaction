@@ -4,13 +4,13 @@
 import { createMemo, createSignal, useContext } from 'solid-js';
 import type { EntityRef } from '../actions/index.ts';
 import { comparePosition, effectiveAreaId, isItemInTrash } from '../model/tree.ts';
-import { parseQuery } from '../views/index.ts';
+import { doneChoice, parseQuery, withDone } from '../views/index.ts';
 import { AppContext, baseName, queryTitle } from './app.ts';
 import { codeChips } from './CodePreview.tsx';
 import Combobox, { type ComboOption } from './Combobox.tsx';
 import Dialog from './Dialog.tsx';
 import { actionEntries } from './entries.ts';
-import { colorHex, itemTitle, refName, rowName } from './format.ts';
+import { colorHex, itemTitle, refName, rowName, viewIcon } from './format.ts';
 import { parseQuickAdd } from './quickadd.ts';
 import { rankEntries, type Rankable } from './rank.ts';
 import type { Route } from './router.ts';
@@ -58,8 +58,7 @@ export default function Palette(props: { target: EntityRef | null }) {
         label: view.name.trim() === '' ? 'Untitled view' : view.name,
         detail: 'View',
         group: 'Go to',
-        icon:
-          view.scope.type === 'inbox' ? 'inbox' : view.scope.type === 'trash' ? 'trash' : 'view',
+        icon: viewIcon(view),
         keywords: 'view open go',
         run: go({ type: 'view', id: view.id }),
       });
@@ -243,7 +242,20 @@ export default function Palette(props: { target: EntityRef | null }) {
       }
     }
 
-    if (app.focusDef() !== null) {
+    const viewDef = app.focusDef();
+    const done = viewDef === null ? null : doneChoice(viewDef);
+    if (viewDef !== null && done !== null) {
+      add({
+        id: 'view-done',
+        label: done === 'shown' ? 'Hide done items' : 'Show done items',
+        group: 'Views',
+        icon: 'check',
+        keywords: 'completed finished logbook status filter',
+        run: then(() => app.applyDef(withDone(viewDef, done !== 'shown'))),
+      });
+    }
+
+    if (viewDef !== null) {
       add({
         id: 'query-edit',
         label: 'Edit query',

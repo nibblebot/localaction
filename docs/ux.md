@@ -43,15 +43,15 @@ menus open as bottom sheets.
 
 The main pane shows one focused view, named by the location hash:
 
-| Hash                   | Shows                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------- |
-| `#/v/<viewId>`         | A saved view (the seed views are `inbox`, `today`, `week`, `backlog`, `trash`). |
-| `#/a/<areaId>`         | An area as an unsaved focus view.                                               |
-| `#/i/<itemId>`         | A task as an unsaved focus view (its subtree).                                  |
-| `#/p/<personId>`       | A person's open and backlog items.                                              |
-| `#/q/<def>`            | A query: an unsaved view definition (see [Queries](#queries)).                  |
-| `#/v/<viewId>/q/<def>` | A draft of that saved view; `#/a/…/q/…`, `#/i/…/q/…`, `#/p/…/q/…` alike.        |
-| `#/conflicts`          | The conflicts list.                                                             |
+| Hash                   | Shows                                                                               |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| `#/v/<viewId>`         | A saved view (seed views: `inbox`, `today`, `week`, `backlog`, `logbook`, `trash`). |
+| `#/a/<areaId>`         | An area as an unsaved focus view.                                                   |
+| `#/i/<itemId>`         | A task as an unsaved focus view (its subtree).                                      |
+| `#/p/<personId>`       | A person's open and backlog items.                                                  |
+| `#/q/<def>`            | A query: an unsaved view definition (see [Queries](#queries)).                      |
+| `#/v/<viewId>/q/<def>` | A draft of that saved view; `#/a/…/q/…`, `#/i/…/q/…`, `#/p/…/q/…` alike.            |
+| `#/conflicts`          | The conflicts list.                                                                 |
 
 `<def>` is a view definition (contract §9) as percent-encoded JSON; one that the view validator
 rejects makes the hash unknown. Any other hash is replaced with `#/v/inbox`. A route whose row is
@@ -106,11 +106,19 @@ The chips open their pickers. Only the row is a tab stop (roving focus); its con
 the tab order, and clicking one keeps focus on the row, so every control is also a shortcut on the
 focused row.
 
-**Adding.** Every view but Trash ends with a dashed "New task" field. It adds where the view adds:
-in the area of an area view, as children of an item view, and in Inbox for every other scope. New
-rows take what the view's filter needs to stay visible — today's date in Today and This Week,
-`backlog` in Backlog, the person of a person view. `n` focuses it; Escape clears and leaves it.
-Where a view takes no rows, `n` opens quick add instead.
+**Done items.** Inbox, Today, This Week, Backlog, areas, tasks, people, and new views leave done
+items out, so a completed row leaves the view (the toast's **Undo** brings it back; focus moves to
+the next row). **Show done** in the query bar opens a [draft](#drafts) of the view with them back in
+place, under a Done group where the view groups by status. The **Logbook** seed view lists every
+done item by area, most recently completed first, with any open subtasks still under them; `o` on
+one opens it, and a done task's page (or a page under a done task) shows all of its subtasks, done
+ones included.
+
+**Adding.** Every view but Trash and a view of done items alone (the Logbook) ends with a dashed
+"New task" field. It adds where the view adds: in the area of an area view, as children of an item
+view, and in Inbox for every other scope. New rows take what the view's filter needs to stay visible
+— today's date in Today and This Week, `backlog` in Backlog, the person of a person view. `n`
+focuses it; Escape clears and leaves it. Where a view takes no rows, `n` opens quick add instead.
 
 **Codes when adding.** Quick add, the view's add field, and the palette's add option read short
 codes in the [Codes](#codes) notation: `+Area` puts the row at the root of that area (`+inbox` in
@@ -211,8 +219,8 @@ Besides the codes, a query reads these words. Each key appears at most once.
 Written back, a query takes one order: the scope (a person view's own person as `@Person`), the
 people, `status:`, the date, `group:`, `sort:`, then the text, leaving out the defaults. A name is
 written bare when it reads back as the same row, quoted when that name is unique, and as `id:<id>`
-otherwise. So Today reads `status:open !..today group:area sort:date`, Inbox `+inbox group:status`,
-and Everything with no filter is empty.
+otherwise. So Today reads `status:open !..today group:area sort:date`, Inbox
+`+inbox status:open,backlog group:status`, and Everything with no filter is empty.
 
 ### The query bar
 
@@ -226,6 +234,11 @@ Unassigned, Assigned, then the people, plus "Several people" when the query name
 narrow the view to an area, a person, or both, keeping the rest of the query. So a person's page
 with Home picked shows their items in Home: one query per pair, no saved view needed. A task's
 subtree and Trash have no Area select; Trash has no Person select either.
+
+Beside them, **Show done** (a toggle button, pressed while the view shows done items) adds `done` to
+the query's status list or takes it out; a query without a status list shows every status, and
+hiding done gives it `status:open,backlog`. It keeps focus, so a second press puts the view back.
+Trash and the Logbook (`done` alone) have none.
 
 ### Drafts
 
@@ -319,7 +332,7 @@ options, each shown with its shortcut. With an empty query it lists, in groups:
 - **Create** — new task in this view, quick add to Inbox, new area, new person;
 - **Views** — new view, plus edit, delete, and move for the focused saved view, **Save as view…**
   for a focus view, or **Save view**, **Save as view…**, and **Reset query** for a draft
-  ([Drafts](#drafts));
+  ([Drafts](#drafts)), and **Show done items** / **Hide done items** where the view has the toggle;
 - **General** — **Edit query** (where the view has one), Undo (naming what it undoes), Keyboard
   shortcuts, Sync status, **Getting started** (the sheet), and **Take the tour**.
 
@@ -421,15 +434,15 @@ was already in it; otherwise each step is announced. After the last step, "You'r
 **Done** and **More to explore** (the sheet).
 
 **The sheet.** Getting started lists every feature in two groups: **Basics** (the tour's steps) and
-**Go further** (dates, backlog, people, notes, moving, focus views, outliner typing, Trash,
-conflicts, every shortcut on wide screens, installing the app, and the command line). Each feature
-has an explored check, its shortcut on wide screens, one line of copy, and **Show me**, which closes
-the sheet and spotlights the feature where it lives with a single card (**Got it**). A feature
-counts as explored once it is used or shown; the sheet says "N of M explored". Below the groups,
-**Take the tour** restarts the tour at step 1 and **Show shortcut tips** switches tips on or off.
-The sheet opens from the navigation footer's **Getting started** button, the palette's **Getting
-started** (its **Take the tour** starts the tour directly), and the **Getting started** button in
-the keyboard shortcut sheet.
+**Go further** (dates, backlog, done items, people, notes, moving, focus views, outliner typing,
+Trash, conflicts, every shortcut on wide screens, installing the app, and the command line). Each
+feature has an explored check, its shortcut on wide screens, one line of copy, and **Show me**,
+which closes the sheet and spotlights the feature where it lives with a single card (**Got it**). A
+feature counts as explored once it is used or shown; the sheet says "N of M explored". Below the
+groups, **Take the tour** restarts the tour at step 1 and **Show shortcut tips** switches tips on or
+off. The sheet opens from the navigation footer's **Getting started** button, the palette's
+**Getting started** (its **Take the tour** starts the tour directly), and the **Getting started**
+button in the keyboard shortcut sheet.
 
 **Shortcut tips.** On the keyboard layout (a wide screen with a fine pointer), the first time an
 action with a shortcut is done with the pointer, its toast adds a tip under the message — "Tip:

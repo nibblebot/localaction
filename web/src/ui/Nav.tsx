@@ -6,7 +6,7 @@ import type { Area, Person, View } from '../contract.ts';
 import { comparePosition } from '../model/tree.ts';
 import { evaluateView, personFocusView, type ViewDef } from '../views/index.ts';
 import { AppContext } from './app.ts';
-import { colorHex, resultCount, rowName } from './format.ts';
+import { colorHex, resultCount, rowName, viewIcon } from './format.ts';
 import Icon from './Icon.tsx';
 import { formatRoute, sameRoute, type Route } from './router.ts';
 import { shortcutById, formatCombo } from './shortcuts.ts';
@@ -67,17 +67,7 @@ function ViewLink(props: { view: View; inDrawer: boolean }) {
       route={{ type: 'view', id: props.view.id }}
       label={props.view.name.trim() === '' ? 'Untitled view' : props.view.name}
       count={count()}
-      icon={
-        <Icon
-          name={
-            props.view.scope.type === 'inbox'
-              ? 'inbox'
-              : props.view.scope.type === 'trash'
-                ? 'trash'
-                : 'view'
-          }
-        />
-      }
+      icon={<Icon name={viewIcon(props.view)} />}
       inDrawer={props.inDrawer}
     />
   );

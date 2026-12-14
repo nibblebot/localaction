@@ -27,26 +27,27 @@ const world = tables({
 const ctx = { today: '2026-12-09' };
 
 describe('unsaved focus views', () => {
-  test('area: every item of the area, grouped by status, nested in outline order', () => {
+  test('area: its open and backlog items, grouped by status, nested in outline order', () => {
+    // "review" and "shipped" are done; "leftover" is hidden by its done parent.
     const result = evaluateView(areaFocusView('work'), world, ctx);
     expect(result).toMatchObject({ header: { table: 'areas', row: { id: 'work' } } });
-    expect(lines(result)).toEqual([
-      '# Open',
-      'launch',
-      '  spec',
-      '    review',
-      '  ideas',
-      '# Done',
-      'shipped',
-      '  leftover',
-    ]);
+    expect(lines(result)).toEqual(['# Open', 'launch', '  spec', '  ideas']);
   });
 
-  test('task: its descendants grouped by status, the item as header', () => {
-    const result = evaluateView(itemFocusView('launch'), world, ctx);
+  test('task: its open and backlog descendants grouped by status, the item as header', () => {
+    const result = evaluateView(itemFocusView('launch', world), world, ctx);
     expect(result).toMatchObject({ header: { table: 'items', row: { id: 'launch' } } });
-    expect(lines(result)).toEqual(['# Open', 'spec', '  review', '# Backlog', 'ideas']);
-    expect(lines(evaluateView(itemFocusView('spec'), world, ctx))).toEqual(['# Done', 'review']);
+    expect(lines(result)).toEqual(['# Open', 'spec', '# Backlog', 'ideas']);
+    expect(lines(evaluateView(itemFocusView('spec', world), world, ctx))).toEqual([]);
+  });
+
+  test('a done task, or a task under one, shows every descendant instead of nothing', () => {
+    expect(lines(evaluateView(itemFocusView('shipped', world), world, ctx))).toEqual([
+      '# Open',
+      'leftover',
+    ]);
+    expect(itemFocusView('leftover', world).filter).toEqual({});
+    expect(itemFocusView('spec', world).filter).toEqual({ status: ['open', 'backlog'] });
   });
 
   test('person: open and backlog items assigned to them, by area, by date', () => {
@@ -65,7 +66,12 @@ describe('unsaved focus views', () => {
   });
 
   test('every focus view is a valid definition, so it can be saved as a row', () => {
-    for (const def of [areaFocusView('work'), itemFocusView('launch'), personFocusView('ann')]) {
+    for (const def of [
+      areaFocusView('work'),
+      itemFocusView('launch', world),
+      itemFocusView('shipped', world),
+      personFocusView('ann'),
+    ]) {
       expect(validateViewDef(def)).toEqual({ ok: true, def });
     }
   });

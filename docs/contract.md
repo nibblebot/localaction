@@ -37,15 +37,16 @@ Spike findings that shaped this contract are recorded in [`spike.md`](./spike.md
 
 ## 2. Schema
 
-Defined by `internal/store/migrations/0001_init.sql`. `PRAGMA user_version` holds the schema
-version; `PRAGMA foreign_keys = ON` on every connection. Tables are `STRICT`.
+Defined by `internal/store/migrations/0001_init.sql`; `0002_logbook.sql` changes only seed rows
+(§9). `PRAGMA user_version` holds the schema version; `PRAGMA foreign_keys = ON` on every
+connection. Tables are `STRICT`.
 
 | Table       | Purpose                                                                   |
 | ----------- | ------------------------------------------------------------------------- |
 | `areas`     | Flat, ongoing containers. Colour, note, position.                         |
 | `items`     | Tasks in one tree.                                                        |
 | `people`    | Assignee labels; a person is not a login.                                 |
-| `views`     | Saved view definitions (§9); five seed rows.                              |
+| `views`     | Saved view definitions (§9); six seed rows.                               |
 | `conflicts` | One row per conflict-rule resolution (§7); syncs like any row.            |
 | `changes`   | Server-only change log: one row per accepted command. Not a synced table. |
 | `meta`      | Server-only key/value (`server_id`). Not a synced table.                  |
@@ -508,21 +509,28 @@ parent.
 `deleted_at`, optionally prefixed `-` for descending; nulls last; ties fall back to
 `(position, id)`. It orders top-level rows within a group and siblings within a parent.
 
-**Seed views** (migration `0001`, editable and deletable like any row):
+**Seed views** (migrations `0001` and `0002`, editable and deletable like any row), by position:
 
-| id        | name      | scope   | filter                                        | group_by | sort          |
-| --------- | --------- | ------- | --------------------------------------------- | -------- | ------------- |
-| `inbox`   | Inbox     | `inbox` | `{}`                                          | `status` | `position`    |
-| `today`   | Today     | `all`   | `{"status":["open"],"date":{"to":"today"}}`   | `area`   | `date`        |
-| `week`    | This Week | `all`   | `{"status":["open"],"date":{"to":"today+6"}}` | `date`   | `date`        |
-| `backlog` | Backlog   | `all`   | `{"status":["backlog"]}`                      | `area`   | `position`    |
-| `trash`   | Trash     | `trash` | `{}`                                          | `none`   | `-deleted_at` |
+| id        | name      | scope   | filter                                        | group_by | sort            |
+| --------- | --------- | ------- | --------------------------------------------- | -------- | --------------- |
+| `inbox`   | Inbox     | `inbox` | `{"status":["open","backlog"]}`               | `status` | `position`      |
+| `today`   | Today     | `all`   | `{"status":["open"],"date":{"to":"today"}}`   | `area`   | `date`          |
+| `week`    | This Week | `all`   | `{"status":["open"],"date":{"to":"today+6"}}` | `date`   | `date`          |
+| `backlog` | Backlog   | `all`   | `{"status":["backlog"]}`                      | `area`   | `position`      |
+| `logbook` | Logbook   | `all`   | `{"status":["done"]}`                         | `area`   | `-completed_at` |
+| `trash`   | Trash     | `trash` | `{}`                                          | `none`   | `-deleted_at`   |
 
-This Week is a rolling seven days: overdue items through `today+6`.
+This Week is a rolling seven days: overdue items through `today+6`. Logbook lists done items, most
+recently completed first. Migration `0002` sets Inbox's filter only while the row still has its
+`0001` definition (`{}`, `status`, `position`), so an edited Inbox keeps its edits; it inserts
+Logbook at position `a3V`, between Backlog and Trash, unless a row with id `logbook` exists.
 
-**Unsaved focus views**: area → `{"type":"area"}`, `{}`, `status`, `position`; task →
-`{"type":"item"}`, `{}`, `status`, `position`; person → `{"type":"person"}`,
-`{"status":["open","backlog"]}`, `area`, `date`.
+**Unsaved focus views**: area → `{"type":"area"}`, `{"status":["open","backlog"]}`, `status`,
+`position`; task → `{"type":"item"}`, `{"status":["open","backlog"]}`, `status`, `position`, or
+filter `{}` when the task or one of its ancestors is done (status hiding would otherwise leave
+nothing to show); person → `{"type":"person"}`, `{"status":["open","backlog"]}`, `area`, `date`.
+Apart from the Logbook and a done task's own page, these defaults leave done items out; adding
+`done` to a view's status filter brings them back.
 
 ## 10. Actions
 

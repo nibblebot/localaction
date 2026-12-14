@@ -5,11 +5,20 @@ import {
   addDays,
   isoWeekday,
   isValidDay,
+  onlyDone,
   type OutlineNode,
   type ViewDef,
   type ViewResult,
 } from '../views/index.ts';
 import type { Tables } from '../model/tree.ts';
+import type { IconName } from './Icon.tsx';
+
+/** A saved view's icon: Inbox and Trash by scope, a check for a view of done items alone. */
+export function viewIcon(view: ViewDef): IconName {
+  if (view.scope.type === 'inbox') return 'inbox';
+  if (view.scope.type === 'trash') return 'trash';
+  return onlyDone(view) ? 'check' : 'view';
+}
 
 /** The hex of an area colour from the contract palette, or null for none. */
 export function colorHex(color: Area['color']): string | null {

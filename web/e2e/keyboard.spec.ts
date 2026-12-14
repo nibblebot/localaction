@@ -32,14 +32,12 @@ test('primary flows work from the keyboard alone with a visible focus ring', asy
   await key('Home');
   await app.expectFocusRing(app.row('Alpha'));
 
-  // Complete in place: the row moves to the Done group and keeps focus.
+  // Complete: the row leaves Inbox and focus moves to the next row.
   await key('Space');
-  await expect(app.row('Alpha').getByRole('checkbox')).toBeChecked();
-  await app.expectFocusRing(app.row('Alpha'));
+  await expect(app.row('Alpha')).toHaveCount(0);
+  await app.expectFocusRing(app.row('Beta'));
 
   // The palette acts on the focused row, then hands focus back.
-  await key('Home');
-  await app.expectFocusRing(app.row('Beta'));
   await key('ControlOrMeta+k');
   await app.expectFocusRing(page.getByRole('combobox', { name: 'Command' }));
   await page.keyboard.type('send to backlog');

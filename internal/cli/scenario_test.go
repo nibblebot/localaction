@@ -351,7 +351,7 @@ func TestCLIScenario(t *testing.T) {
 	var people, views []M
 	sc.read("", &people, "ls", "people")
 	sc.read("", &views, "ls", "views")
-	if !slices.Equal(labels(people), []string{"Ann B"}) || len(views) != 5 {
+	if !slices.Equal(labels(people), []string{"Ann B"}) || len(views) != 6 {
 		t.Fatalf("ls people %v, ls views %d rows", labels(people), len(views))
 	}
 	shownReno := sc.show("open", reno.ID[:6])

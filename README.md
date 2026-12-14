@@ -55,11 +55,13 @@ bin/localaction serve --addr 127.0.0.1:0 --db /tmp/localaction-try/try.sqlite --
 
 ## Using the app
 
-Every screen is one outline: the five seed views (Inbox, Today, This Week, Backlog, Trash), your own
-saved views, and any area, task, or person opened as the focused view. Titles edit in place, rows
-nest to any depth, and every action is reachable three ways — the command palette, a keyboard
-shortcut, and the row's actions menu (the touch path). Nothing asks for confirmation: every change
-shows a toast with **Undo**, and deleted rows wait in Trash.
+Every screen is one outline: the six seed views (Inbox, Today, This Week, Backlog, Logbook, Trash),
+your own saved views, and any area, task, or person opened as the focused view. Completed tasks
+leave the view they were in; **Show done** under a view's query brings them back, and the Logbook
+lists them all, newest first. Titles edit in place, rows nest to any depth, and every action is
+reachable three ways — the command palette, a keyboard shortcut, and the row's actions menu (the
+touch path). Nothing asks for confirmation: every change shows a toast with **Undo**, and deleted
+rows wait in Trash.
 
 | Keys                | Does                                                   |
 | ------------------- | ------------------------------------------------------ |

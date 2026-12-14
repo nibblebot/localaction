@@ -39,11 +39,11 @@ func TestContractSchemaVersionIsNewestMigration(t *testing.T) {
 func TestOpenFromEmptyAppliesMigrationsAndSeeds(t *testing.T) {
 	ctx := context.Background()
 	s := openTest(t)
-	if s.Version() != 1 {
+	if s.Version() != contract.SchemaVersion() {
 		t.Fatalf("version %d", s.Version())
 	}
 	var userVersion int
-	if err := s.w.QueryRow(`PRAGMA user_version`).Scan(&userVersion); err != nil || userVersion != 1 {
+	if err := s.w.QueryRow(`PRAGMA user_version`).Scan(&userVersion); err != nil || userVersion != contract.SchemaVersion() {
 		t.Fatalf("user_version %d, err %v", userVersion, err)
 	}
 	var fk int
@@ -61,7 +61,7 @@ func TestOpenFromEmptyAppliesMigrationsAndSeeds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Cursor != 0 || snap.SchemaVersion != 1 {
+	if snap.Cursor != 0 || snap.SchemaVersion != contract.SchemaVersion() {
 		t.Fatalf("cursor %d version %d", snap.Cursor, snap.SchemaVersion)
 	}
 	if got := slices.Sorted(maps.Keys(snap.Tables)); !slices.Equal(got, slices.Sorted(slices.Values(contract.Tables()))) {
@@ -74,8 +74,47 @@ func TestOpenFromEmptyAppliesMigrationsAndSeeds(t *testing.T) {
 			t.Fatalf("scope travels as %T, want a JSON value", v["scope"])
 		}
 	}
-	if !slices.Equal(ids, []string{"backlog", "inbox", "today", "trash", "week"}) {
+	if !slices.Equal(ids, []string{"backlog", "inbox", "logbook", "today", "trash", "week"}) {
 		t.Fatalf("seed views %v", ids)
+	}
+}
+
+// 0002 hides done items in an Inbox that still has its first definition and leaves an edited one
+// alone; both databases gain the Logbook.
+func TestLogbookMigrationKeepsAnEditedInbox(t *testing.T) {
+	ctx := context.Background()
+	first := fstest.MapFS{"0001_init.sql": {Data: shipped(t)}}
+	paths := map[string]string{}
+	for _, name := range []string{"seeded", "edited"} {
+		paths[name] = filepath.Join(t.TempDir(), name+".sqlite")
+		s, err := OpenMigrations(ctx, paths[name], first)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "edited" {
+			if _, err := s.w.Exec(`UPDATE views SET group_by = 'none' WHERE id = 'inbox'`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s.Close()
+	}
+	for name, want := range map[string]string{
+		"seeded": `{"status":["open","backlog"]}`,
+		"edited": `{}`,
+	} {
+		s, err := Open(ctx, paths[name])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var filter, logbook string
+		if err := s.w.QueryRow(`SELECT filter FROM views WHERE id = 'inbox'`).Scan(&filter); err != nil || filter != want {
+			t.Errorf("%s: Inbox filter %s, want %s (err %v)", name, filter, want, err)
+		}
+		if err := s.w.QueryRow(`SELECT filter FROM views WHERE id = 'logbook'`).Scan(&logbook); err != nil ||
+			logbook != `{"status":["done"]}` {
+			t.Errorf("%s: Logbook filter %s (err %v)", name, logbook, err)
+		}
+		s.Close()
 	}
 }
 
@@ -97,7 +136,7 @@ func TestReopenKeepsServerIDAndSkipsAppliedMigrations(t *testing.T) {
 		t.Fatalf("server id changed: %s -> %s", id, b.ServerID())
 	}
 	var views int
-	if err := b.w.QueryRow(`SELECT COUNT(*) FROM views`).Scan(&views); err != nil || views != 5 {
+	if err := b.w.QueryRow(`SELECT COUNT(*) FROM views`).Scan(&views); err != nil || views != 6 {
 		t.Fatalf("views %d (seed re-applied?), err %v", views, err)
 	}
 }

@@ -34,6 +34,17 @@ describe('viewPlacement', () => {
     }
     expect(viewPlacement(def({ scope: { type: 'trash' } }))).toBeNull();
   });
+
+  test('a view of done items alone takes none: a new row starts open and would not show', () => {
+    expect(viewPlacement(def({ filter: { status: ['done'] } }))).toBeNull();
+    expect(
+      viewPlacement(def({ scope: { type: 'area', id: 'home' }, filter: { status: ['done'] } })),
+    ).toBeNull();
+    expect(viewPlacement(def({ filter: { status: ['open', 'done'] } }))).toEqual({
+      parent_id: null,
+      area_id: null,
+    });
+  });
 });
 
 describe('creationDefaults keep a new row inside the view it was added from', () => {

@@ -1,24 +1,42 @@
-// The five seed views, read from the initial migration, behave as contract §9 describes.
+// The six seed views, read from the migrations in order (rows they insert, then the filters
+// they update), behave as contract §9 describes.
 import { describe, expect, test } from 'bun:test';
 import { evaluateView, validateViewDef, type ViewDef } from '../../src/views/index.ts';
 import { area, item, lines, person, tables } from './fixtures.ts';
 
 const migrations = new URL('../../../internal/store/migrations/', import.meta.url);
-const init = await Bun.file(new URL('0001_init.sql', migrations)).text();
+const names = (
+  await Array.fromAsync(new Bun.Glob('*.sql').scan(Bun.fileURLToPath(migrations)))
+).sort();
+const scripts = await Promise.all(names.map((name) => Bun.file(new URL(name, migrations)).text()));
 
 const SEED_ROW = /\('(\w+)', '[^']*', '\w+', '([^']*)', '([^']*)',\s*'(\w+)',\s*'(-?\w+)',/g;
+const FILTER_UPDATE = /UPDATE views\s+SET filter = '([^']*)'[^;]*?WHERE id = '(\w+)'/g;
 
 function seedViews(): Map<string, ViewDef> {
+  const rows = new Map<string, { scope: string; filter: string; group_by: string; sort: string }>();
+  for (const sql of scripts) {
+    for (const [, id = '', scope = '', filter = '', group_by = '', sort = ''] of sql.matchAll(
+      SEED_ROW,
+    )) {
+      rows.set(id, { scope, filter, group_by, sort });
+    }
+    for (const [, filter = '', id = ''] of sql.matchAll(FILTER_UPDATE)) {
+      const row = rows.get(id);
+      if (!row) throw new Error(`update of unknown seed view ${id}`);
+      row.filter = filter;
+    }
+  }
   const views = new Map<string, ViewDef>();
-  for (const [, id, scope, filter, groupBy, sort] of init.matchAll(SEED_ROW)) {
+  for (const [id, row] of rows) {
     const checked = validateViewDef({
-      scope: JSON.parse(scope ?? ''),
-      filter: JSON.parse(filter ?? ''),
-      group_by: groupBy,
-      sort,
+      scope: JSON.parse(row.scope),
+      filter: JSON.parse(row.filter),
+      group_by: row.group_by,
+      sort: row.sort,
     });
     if (!checked.ok) throw new Error(`seed view ${id}: ${JSON.stringify(checked.errors)}`);
-    views.set(id ?? '', checked.def);
+    views.set(id, checked.def);
   }
   return views;
 }
@@ -45,16 +63,16 @@ const world = tables({
     // Inbox
     item('in-open', { position: 'a0', date: '2026-12-08' }),
     item('in-backlog', { position: 'a1', status: 'backlog' }),
-    item('in-done', { position: 'a2', status: 'done', date: '2026-12-09' }),
+    item('in-done', { position: 'a2', status: 'done', date: '2026-12-09', completed_at: at(3) }),
     item('in-parent', { position: 'a3' }),
-    item('in-child', { parent_id: 'in-parent', status: 'done' }),
+    item('in-child', { parent_id: 'in-parent', status: 'done', completed_at: at(2) }),
     item('call', { position: 'a4', date: '2026-12-09' }),
     item('trashed', { position: 'a5', date: '2026-12-09', deleted_at: at(5) }),
     // Work
     item('launch', { area_id: 'work', position: 'a0', date: '2026-12-11' }),
     item('spec', { parent_id: 'launch', position: 'a0', date: '2026-12-09' }),
     item('ideas', { parent_id: 'launch', position: 'a1', status: 'backlog' }),
-    item('shipped', { area_id: 'work', position: 'a1', status: 'done' }),
+    item('shipped', { area_id: 'work', position: 'a1', status: 'done', completed_at: at(4) }),
     item('leftover', { parent_id: 'shipped', position: 'a0', date: '2026-12-09' }),
     item('stale', { parent_id: 'shipped', position: 'a1', status: 'backlog' }),
     // Home
@@ -76,21 +94,32 @@ function show(id: string): string[] {
 }
 
 describe('seed views from the migrations', () => {
-  test('all five are present and valid', () => {
-    expect([...seeds.keys()]).toEqual(['inbox', 'today', 'week', 'backlog', 'trash']);
+  test('all six are present and valid', () => {
+    expect([...seeds.keys()]).toEqual(['inbox', 'today', 'week', 'backlog', 'trash', 'logbook']);
   });
 
-  test('Inbox: Inbox items by status, in outline order', () => {
+  test('Inbox: open and backlog Inbox items by status, in outline order', () => {
+    // "in-done" and the done child "in-child" stay out.
     expect(show('inbox')).toEqual([
       '# Open',
       'in-open',
       'in-parent',
-      '  in-child',
       'call',
       '# Backlog',
       'in-backlog',
-      '# Done',
+    ]);
+  });
+
+  test('Logbook: done items by area, most recently completed first, with their open subtasks', () => {
+    // "in-child" is a top-level row: its parent is open. "leftover" is open, so it comes along
+    // under "shipped"; the backlog "stale" does not.
+    expect(show('logbook')).toEqual([
+      '# Inbox',
       'in-done',
+      'in-child',
+      '# Work',
+      'shipped',
+      '  leftover',
     ]);
   });
 

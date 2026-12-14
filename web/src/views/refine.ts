@@ -1,7 +1,8 @@
-// Area and person pickers over any view definition (contract §9): read which area and person a
-// def narrows to, and swap either one while keeping every other filter key, `group_by`, and
-// `sort`. Person + Area is scope `area` plus `filter.assignee`. Pure: no Solid, no DOM.
-import type { ViewFilter, ViewScope } from '../contract.ts';
+// Area and person pickers and the done toggle over any view definition (contract §9): read which
+// area and person a def narrows to and whether it shows done items, and swap any of them while
+// keeping every other filter key, `group_by`, and `sort`. Person + Area is scope `area` plus
+// `filter.assignee`. Pure: no Solid, no DOM.
+import type { Status, ViewFilter, ViewScope } from '../contract.ts';
 import type { ViewDef } from './types.ts';
 
 /** `any`: every area (scope `all`); `inbox`: Inbox; `area:<id>`: that area. */
@@ -43,6 +44,41 @@ export function personChoice(def: ViewDef): PersonChoice | null {
   const ids = new Set(assignee);
   const [only] = ids;
   return ids.size === 1 && only !== undefined ? `person:${only}` : 'several';
+}
+
+/** The status filter lists `done` and nothing else, as the Logbook's does. */
+export function onlyDone(def: ViewDef): boolean {
+  const { status } = def.filter;
+  return status !== undefined && status.length > 0 && status.every((s) => s === 'done');
+}
+
+/**
+ * Whether a def shows done items: `shown` when its status filter allows `done` (no `status` key
+ * allows every status), `hidden` when it leaves done out. Null where the toggle does not apply:
+ * Trash, and a filter of `done` alone ({@link onlyDone}), which hiding would leave empty.
+ */
+export function doneChoice(def: ViewDef): 'shown' | 'hidden' | null {
+  if (def.scope.type === 'trash' || onlyDone(def)) return null;
+  const { status } = def.filter;
+  return status === undefined || status.includes('done') ? 'shown' : 'hidden';
+}
+
+const STATUS_ORDER: readonly Status[] = ['open', 'backlog', 'done'];
+
+/**
+ * `def` with done items shown or hidden, keeping every other key. Showing adds `done` to the status
+ * filter (a def without one already shows everything); hiding takes it out, and a def without a
+ * status filter gets `open, backlog`. Statuses keep the order open, backlog, done.
+ */
+export function withDone(def: ViewDef, show: boolean): ViewDef {
+  const filter: ViewFilter = { ...def.filter };
+  if (!show || filter.status !== undefined) {
+    const allowed = new Set<Status>(filter.status ?? STATUS_ORDER);
+    if (show) allowed.add('done');
+    else allowed.delete('done');
+    filter.status = STATUS_ORDER.filter((s) => allowed.has(s));
+  }
+  return { scope: def.scope, filter, group_by: def.group_by, sort: def.sort };
 }
 
 /**

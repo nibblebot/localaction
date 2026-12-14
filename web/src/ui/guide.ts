@@ -20,6 +20,7 @@ export type FeatureId =
   // go further
   | 'dates'
   | 'backlog'
+  | 'done'
   | 'people'
   | 'notes'
   | 'move'
@@ -58,6 +59,8 @@ const ROW_MENU = '[role="treeitem"] .row-menu';
 const SEARCH = '[data-guide="search"]';
 const MENU = '[data-guide="menu"]';
 const TRASH_LINK = '.nav a[href="#/v/trash"]';
+const LOGBOOK_LINK = '.nav a[href="#/v/logbook"]';
+const DONE_TOGGLE = '#view-query-done';
 const SYNC_BADGE = '.sync-badge';
 
 /** The same anchors on both layouts. */
@@ -143,11 +146,11 @@ export const FEATURES: readonly Feature[] = [
     tier: 'basics',
     title: 'Saved views',
     body:
-      'Inbox, Today, This Week, Backlog, and Trash are saved views. New view builds your own ' +
-      'from filters — area, dates, people, status — and keeps its count live.',
+      'Inbox, Today, This Week, Backlog, Logbook, and Trash are saved views. New view builds ' +
+      'your own from filters — area, dates, people, status — and keeps its count live.',
     touch:
-      'Inbox, Today, This Week, Backlog, and Trash are saved views, under Menu. New view ' +
-      'there builds your own from filters — area, dates, people, status.',
+      'Inbox, Today, This Week, Backlog, Logbook, and Trash are saved views, under Menu. New ' +
+      'view there builds your own from filters — area, dates, people, status.',
     anchors: sidebar('[data-guide="views"]'),
   },
   {
@@ -191,6 +194,15 @@ export const FEATURES: readonly Feature[] = [
       'bring it back.',
     shortcut: 'backlog-toggle',
     anchors: everywhere(ROW),
+  },
+  {
+    id: 'done',
+    tier: 'more',
+    title: 'Done items',
+    body:
+      'Completed rows leave the view. Show done, under the query, brings them back; the Logbook ' +
+      "lists everything you've finished, newest first.",
+    anchors: { wide: [DONE_TOGGLE, LOGBOOK_LINK], narrow: [DONE_TOGGLE, MENU] },
   },
   {
     id: 'people',
@@ -352,7 +364,10 @@ function exploredByRoute(route: Route): FeatureId | undefined {
     case 'person':
       return 'focus';
     case 'view':
-      return route.id === 'trash' ? 'trash' : undefined;
+      if (route.id === 'trash') return 'trash';
+      return route.id === 'logbook' ? 'done' : undefined;
+    case 'query':
+      return route.def.filter.status?.includes('done') ? 'done' : undefined;
     case 'conflicts':
       return 'conflicts';
   }

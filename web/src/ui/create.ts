@@ -3,14 +3,16 @@
 // Pure.
 import type { ItemCreateArgs } from '../actions/index.ts';
 import type { Placement } from '../model/tree.ts';
-import { isValidDay, resolveDateExpr, type ViewDef } from '../views/index.ts';
+import { isValidDay, onlyDone, resolveDateExpr, type ViewDef } from '../views/index.ts';
 import type { QuickAddParse } from './quickadd.ts';
 
 /**
  * The placement for rows added to a view as a whole (its inline add, `n`): the area, the item
- * (as children), or Inbox for every other scope. Null for Trash, which takes no new rows.
+ * (as children), or Inbox for every other scope. Null for Trash and for a view of done items alone
+ * (the Logbook), which take no new rows: a new row starts open, so it would not show there.
  */
 export function viewPlacement(def: ViewDef): Placement | null {
+  if (onlyDone(def)) return null;
   switch (def.scope.type) {
     case 'area':
       return { parent_id: null, area_id: def.scope.id };

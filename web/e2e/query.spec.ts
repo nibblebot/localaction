@@ -159,13 +159,14 @@ test('`/` and the palette edit queries, and Save as view keeps a query', async (
   await server.seed(seed.commands);
   await app.open();
   const field = page.getByRole('textbox', { name: 'Query', exact: true });
-  await expect(field).toHaveValue('+inbox group:status');
+  const inbox = '+inbox status:open,backlog group:status';
+  await expect(field).toHaveValue(inbox);
 
   // `/` focuses the field with its text selected.
   await page.keyboard.press('/');
   await expect(field).toBeFocused();
   await expect(field).toHaveJSProperty('selectionStart', 0);
-  await expect(field).toHaveJSProperty('selectionEnd', '+inbox group:status'.length);
+  await expect(field).toHaveJSProperty('selectionEnd', inbox.length);
   await field.press('Escape');
   await expect(field).not.toBeFocused();
 

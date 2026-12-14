@@ -1878,7 +1878,7 @@ select[aria-invalid='true'] {
   }
 }
 
-/* ── Query bar: the view's query, Area and Person selects, draft buttons ─────────────────── */
+/* ── Query bar: the view's query, Area and Person selects, Show done, draft buttons ──────── */
 
 .query-bar {
   display: flex;
@@ -1946,7 +1946,8 @@ select[aria-invalid='true'] {
   margin-top: var(--space-2);
 }
 
-.query-select {
+.query-select,
+.query-toggle {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
@@ -1971,20 +1972,29 @@ select[aria-invalid='true'] {
 }
 
 @media (hover: hover) {
-  .query-select:hover {
+  .query-select:hover,
+  .query-toggle:hover {
     border-color: var(--border-strong);
     background: var(--surface-hover);
     color: var(--text-h);
   }
 }
 
-.query-select:focus-visible {
+.query-select:focus-visible,
+.query-toggle:focus-visible {
   color: var(--text-h);
 }
 
-.query-select:active {
+.query-select:active,
+.query-toggle:active {
   background: var(--surface-active);
   color: var(--text-h);
+}
+
+.query-toggle[aria-pressed='true'] {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent);
 }
 
 /* Narrow screens: the selects share a row beneath the field; the buttons wrap below them. */
@@ -1997,6 +2007,7 @@ select[aria-invalid='true'] {
 @media (pointer: coarse) {
   .query-input,
   .query-select,
+  .query-toggle,
   .query-controls .button {
     min-height: 40px;
   }

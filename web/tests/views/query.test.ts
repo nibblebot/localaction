@@ -67,7 +67,11 @@ function messages(text: string): string[] {
 
 // Contract §9 seed views.
 const SEEDS = {
-  inbox: def({ scope: { type: 'inbox' }, group_by: 'status' }),
+  inbox: def({
+    scope: { type: 'inbox' },
+    filter: { status: ['open', 'backlog'] },
+    group_by: 'status',
+  }),
   today: def({
     filter: { status: ['open'], date: { to: 'today' } },
     group_by: 'area',
@@ -79,6 +83,7 @@ const SEEDS = {
     sort: 'date',
   }),
   backlog: def({ filter: { status: ['backlog'] }, group_by: 'area' }),
+  logbook: def({ filter: { status: ['done'] }, group_by: 'area', sort: '-completed_at' }),
   trash: def({ scope: { type: 'trash' }, sort: '-deleted_at' }),
 };
 
@@ -318,16 +323,21 @@ describe('date codes in queries', () => {
 
 describe('formatQuery', () => {
   test('seed views in canonical text', () => {
-    expect(formatQuery(SEEDS.inbox, world)).toBe('+inbox group:status');
+    expect(formatQuery(SEEDS.inbox, world)).toBe('+inbox status:open,backlog group:status');
     expect(formatQuery(SEEDS.today, world)).toBe('status:open !..today group:area sort:date');
     expect(formatQuery(SEEDS.week, world)).toBe('status:open !..+6d group:date sort:date');
     expect(formatQuery(SEEDS.backlog, world)).toBe('status:backlog group:area');
+    expect(formatQuery(SEEDS.logbook, world)).toBe('status:done group:area sort:-completed');
     expect(formatQuery(SEEDS.trash, world)).toBe('in:trash sort:-deleted');
   });
 
   test('focus views; a person scope writes @Person', () => {
-    expect(formatQuery(areaFocusView('home'), world)).toBe('+Home group:status');
-    expect(formatQuery(itemFocusView('trip'), world)).toBe('under:"Plan trip" group:status');
+    expect(formatQuery(areaFocusView('home'), world)).toBe(
+      '+Home status:open,backlog group:status',
+    );
+    expect(formatQuery(itemFocusView('trip', world), world)).toBe(
+      'under:"Plan trip" status:open,backlog group:status',
+    );
     expect(formatQuery(personFocusView('ann'), world)).toBe(
       '@Ann status:open,backlog group:area sort:date',
     );
@@ -374,7 +384,9 @@ describe('formatQuery', () => {
     expect(formatQuery(def({ filter: { assignee: ['none-person', 'gone'] } }), world)).toBe(
       '@"None" @id:gone',
     );
-    expect(formatQuery(itemFocusView('scrap'), world)).toBe('under:id:scrap group:status');
+    expect(formatQuery(itemFocusView('scrap', world), world)).toBe(
+      'under:id:scrap status:open,backlog group:status',
+    );
   });
 
   test('dates as codes', () => {
@@ -411,9 +423,9 @@ describe('round trip: parseQuery(formatQuery(def)) is the same view', () => {
     areaFocusView('errands-2'),
     areaFocusView('quoted'),
     areaFocusView('old'),
-    itemFocusView('trip'),
-    itemFocusView('tickets'),
-    itemFocusView('scrap'),
+    itemFocusView('trip', world),
+    itemFocusView('tickets', world),
+    itemFocusView('scrap', world),
     personFocusView('ann'),
     personFocusView('none-person'),
     personFocusView('gone'),

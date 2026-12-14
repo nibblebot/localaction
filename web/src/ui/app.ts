@@ -482,7 +482,7 @@ export function createApp(options: AppOptions): App {
       case 'item': {
         const item = tables.items[r.id];
         return item
-          ? { kind: 'item', item, def: itemFocusView(r.id), ref: itemRef(item) }
+          ? { kind: 'item', item, def: itemFocusView(r.id, tables), ref: itemRef(item) }
           : { kind: 'missing', route: r };
       }
       case 'person': {
@@ -528,7 +528,7 @@ export function createApp(options: AppOptions): App {
       case 'area':
         return areaFocusView(base.id);
       case 'item':
-        return itemFocusView(base.id);
+        return itemFocusView(base.id, engine.current());
       case 'person':
         return personFocusView(base.id);
     }

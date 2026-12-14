@@ -18,10 +18,12 @@ import { COLORS, type Area, type Item, type Person, type View } from '../contrac
 import { ancestors, comparePosition, isItemInTrash } from '../model/tree.ts';
 import {
   areaChoice,
+  doneChoice,
   formatQuery,
   parseQuery,
   personChoice,
   withArea,
+  withDone,
   withPerson,
   type AreaChoice,
   type PersonChoice,
@@ -125,7 +127,8 @@ function withChosen(
 /**
  * The view's query as text (the code grammar of docs/ux.md "Queries"): Enter applies it, Escape
  * puts the view's query back. The Area and Person selects combine an area with a person without a
- * saved view; a draft (query route) adds Save (into its saved view), Save as view…, and Reset.
+ * saved view, and Show done adds or removes done items; a draft (query route) adds Save (into its
+ * saved view), Save as view…, and Reset.
  */
 function QueryBar(props: { def: ViewDef }) {
   const app = useContext(AppContext);
@@ -149,6 +152,7 @@ function QueryBar(props: { def: ViewDef }) {
 
   const area = createMemo(() => areaChoice(props.def));
   const person = createMemo(() => personChoice(props.def));
+  const done = createMemo(() => doneChoice(props.def));
   const areas = createMemo(() =>
     withChosen(
       Object.values(app.tables.areas)
@@ -237,7 +241,7 @@ function QueryBar(props: { def: ViewDef }) {
       <p id={errorId} class="query-error" aria-live="polite">
         {shownError()}
       </p>
-      <Show when={area() !== null || person() !== null || draft() !== null}>
+      <Show when={area() !== null || person() !== null || done() !== null || draft() !== null}>
         <div class="query-controls">
           <Show when={area()}>
             {(choice) => (
@@ -301,6 +305,22 @@ function QueryBar(props: { def: ViewDef }) {
                   )}
                 </For>
               </select>
+            )}
+          </Show>
+          <Show when={done()}>
+            {(choice) => (
+              <button
+                id="view-query-done"
+                type="button"
+                class="query-toggle"
+                aria-pressed={choice() === 'shown' ? 'true' : 'false'}
+                onClick={() => {
+                  setError(null);
+                  app.applyDef(withDone(props.def, choice() !== 'shown'));
+                }}
+              >
+                Show done
+              </button>
             )}
           </Show>
           <Show when={draft()}>

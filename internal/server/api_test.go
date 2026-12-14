@@ -301,7 +301,7 @@ func TestQueryEndpoint(t *testing.T) {
 			t.Errorf("%v: %d %v", req, status, body)
 		}
 	}
-	if _, snap := e.get("/api/v1/snapshot"); len(snap["tables"].(M)["views"].([]any)) != 5 {
+	if _, snap := e.get("/api/v1/snapshot"); len(snap["tables"].(M)["views"].([]any)) != 6 {
 		t.Fatal("a query changed the views")
 	}
 }

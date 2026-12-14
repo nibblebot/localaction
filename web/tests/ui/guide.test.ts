@@ -134,6 +134,34 @@ describe('exploredBy', () => {
     [{ type: 'route', route: { type: 'person', id: 'ann' } }, ['focus']],
     [{ type: 'route', route: { type: 'view', id: 'trash' } }, ['trash']],
     [{ type: 'route', route: { type: 'view', id: 'inbox' } }, []],
+    [{ type: 'route', route: { type: 'view', id: 'logbook' } }, ['done']],
+    [
+      {
+        type: 'route',
+        route: {
+          type: 'query',
+          def: {
+            scope: { type: 'area', id: 'home' },
+            filter: { status: ['open', 'backlog', 'done'] },
+            group_by: 'status',
+            sort: 'position',
+          },
+          base: { type: 'area', id: 'home' },
+        },
+      },
+      ['done'],
+    ],
+    [
+      {
+        type: 'route',
+        route: {
+          type: 'query',
+          def: { scope: { type: 'all' }, filter: {}, group_by: 'none', sort: 'position' },
+          base: null,
+        },
+      },
+      [],
+    ],
     [{ type: 'route', route: { type: 'conflicts' } }, ['conflicts']],
     [{ type: 'undo' }, ['undo']],
   ];

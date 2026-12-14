@@ -21,6 +21,8 @@ in [`ux.md`](./ux.md).
   view unless the view's filter includes that status.
 - **Backlog** — the shelved status: kept, but out of the way until restored to `open`. The Backlog
   seed view lists it.
+- **Logbook** — the seed view of done items, most recently completed first. Every other default view
+  leaves done items out; **Show done** in a view's header brings them back in place.
 - **Position** — the fractional-index key that orders siblings, compared with the id as a tie-break,
   `(position, id)` in byte order. Stored as `position` because `ORDER` is an SQL keyword.
 - **Inbox** — the roots without an area, and the seed view that lists them. Quick add lands here.
@@ -32,8 +34,8 @@ in [`ux.md`](./ux.md).
 
 - **View** — a synced `views` row: scope, filter, grouping, sort. The view engine evaluates it over
   the visible rows; one outline renderer draws every view.
-- **Seed view** — one of the five views the first migration ships: Inbox, Today, This Week, Backlog,
-  Trash. Editable and deletable like any other view.
+- **Seed view** — one of the six views the migrations ship: Inbox, Today, This Week, Backlog,
+  Logbook, Trash. Editable and deletable like any other view.
 - **Focused view** — the one view the main pane shows: a saved view, the unsaved focus view of an
   opened area, task, or person, or a draft; any of them can be saved as a view.
 - **Query** — the text form of a view's definition, shown and edited in every view's header

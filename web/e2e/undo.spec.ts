@@ -16,7 +16,8 @@ test('undo reverses the latest actions in order', async ({ app, page, server, is
     await app.rowKey('Alpha', 'Space');
     await app.rowKey('Beta', 'Delete');
   }
-  await expect(app.row('Alpha').getByRole('checkbox')).toBeChecked();
+  // Completed rows leave Inbox.
+  await expect(app.row('Alpha')).toHaveCount(0);
   await expect(app.row('Beta')).toHaveCount(0);
   await expect(app.toast).toHaveText('Deleted “Beta”');
 
@@ -24,7 +25,7 @@ test('undo reverses the latest actions in order', async ({ app, page, server, is
   else await page.keyboard.press('ControlOrMeta+z');
   await expect(app.toast).toHaveText('Undid: Deleted “Beta”');
   await expect(app.row('Beta')).toBeVisible();
-  await expect(app.row('Alpha').getByRole('checkbox')).toBeChecked();
+  await expect(app.row('Alpha')).toHaveCount(0);
 
   if (isMobile) await app.palette('undo', 'Undo');
   else await page.keyboard.press('ControlOrMeta+z');

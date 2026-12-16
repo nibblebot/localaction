@@ -1887,10 +1887,19 @@ select[aria-invalid='true'] {
   touch-action: manipulation;
 }
 
+/* One wrapping row: the selects and Show done, then the field taking the rest of the line, then a
+   draft's buttons. When the line is too narrow the field wraps beneath the selects. */
+.query-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* Quiet at rest (DESIGN.md: quiet controls that wake under the hand): a faint border on the canvas
    and muted text; hover lifts the border, focus gives the field a surface and full ink. */
 .query-input {
-  width: 100%;
+  flex: 1 1 14rem;
   min-width: 0;
   min-height: var(--icon-button-control);
   padding: var(--space-1) var(--space-2);
@@ -1936,14 +1945,6 @@ select[aria-invalid='true'] {
 
 .query-error:not(:empty) {
   margin-top: var(--space-1);
-}
-
-.query-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
 }
 
 .query-select,
@@ -1997,7 +1998,7 @@ select[aria-invalid='true'] {
   color: var(--accent);
 }
 
-/* Narrow screens: the selects share a row beneath the field; the buttons wrap below them. */
+/* Narrow screens: the selects share the first line; the field and the buttons wrap below them. */
 @media (max-width: 767px) {
   .query-select {
     flex: 1 1 8rem;
@@ -2008,7 +2009,7 @@ select[aria-invalid='true'] {
   .query-input,
   .query-select,
   .query-toggle,
-  .query-controls .button {
+  .query-row .button {
     min-height: 40px;
   }
 }

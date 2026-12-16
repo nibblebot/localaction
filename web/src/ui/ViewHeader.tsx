@@ -125,10 +125,10 @@ function withChosen(
 }
 
 /**
- * The view's query as text (the code grammar of docs/ux.md "Queries"): Enter applies it, Escape
- * puts the view's query back. The Area and Person selects combine an area with a person without a
- * saved view, and Show done adds or removes done items; a draft (query route) adds Save (into its
- * saved view), Save as view…, and Reset.
+ * One row: the Area and Person selects combine an area with a person without a saved view, Show
+ * done adds or removes done items, then the view's query as text (the code grammar of docs/ux.md
+ * "Queries"): Enter applies it, Escape puts the view's query back. A draft (query route) ends the
+ * row with Save (into its saved view), Save as view…, and Reset.
  */
 function QueryBar(props: { def: ViewDef }) {
   const app = useContext(AppContext);
@@ -213,152 +213,146 @@ function QueryBar(props: { def: ViewDef }) {
         app.applyDef(parsed.def);
       }}
     >
-      <input
-        ref={(el) => (input = el)}
-        id="view-query"
-        class="query-input"
-        type="text"
-        aria-label="Query"
-        aria-invalid={shownError() ? 'true' : undefined}
-        aria-describedby={shownError() ? errorId : undefined}
-        placeholder="+area @person !date words"
-        enterkeyhint="search"
-        autocomplete="off"
-        spellcheck={false}
-        onInput={() => {
-          edited = true;
-          setError(null);
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || event.isComposing) return;
-          event.preventDefault();
-          input.value = text();
-          edited = false;
-          setError(null);
-          input.blur();
-        }}
-      />
+      <div class="query-row">
+        <Show when={area()}>
+          {(choice) => (
+            <select
+              id="view-query-area"
+              class="query-select"
+              aria-label="Area"
+              onChange={(event) => {
+                setError(null);
+                const value = event.currentTarget.value as AreaChoice;
+                app.applyDef(withArea(props.def, value));
+              }}
+            >
+              <option value="any" selected={choice() === 'any'}>
+                Any area
+              </option>
+              <option value="inbox" selected={choice() === 'inbox'}>
+                Inbox
+              </option>
+              <For each={areas()} keyed={(c) => c.value}>
+                {(c) => (
+                  <option value={c().value} selected={choice() === c().value}>
+                    {c().label}
+                  </option>
+                )}
+              </For>
+            </select>
+          )}
+        </Show>
+        <Show when={person()}>
+          {(choice) => (
+            <select
+              id="view-query-person"
+              class="query-select"
+              aria-label="Person"
+              onChange={(event) => {
+                setError(null);
+                const value = event.currentTarget.value as Exclude<PersonChoice, 'several'>;
+                app.applyDef(withPerson(props.def, value));
+              }}
+            >
+              <option value="any" selected={choice() === 'any'}>
+                Anyone
+              </option>
+              <option value="none" selected={choice() === 'none'}>
+                Unassigned
+              </option>
+              <option value="assigned" selected={choice() === 'assigned'}>
+                Assigned
+              </option>
+              <Show when={choice() === 'several'}>
+                <option value="several" disabled selected>
+                  Several people
+                </option>
+              </Show>
+              <For each={people()} keyed={(c) => c.value}>
+                {(c) => (
+                  <option value={c().value} selected={choice() === c().value}>
+                    {c().label}
+                  </option>
+                )}
+              </For>
+            </select>
+          )}
+        </Show>
+        <Show when={done()}>
+          {(choice) => (
+            <button
+              id="view-query-done"
+              type="button"
+              class="query-toggle"
+              aria-pressed={choice() === 'shown' ? 'true' : 'false'}
+              onClick={() => {
+                setError(null);
+                app.applyDef(withDone(props.def, choice() !== 'shown'));
+              }}
+            >
+              Show done
+            </button>
+          )}
+        </Show>
+        <input
+          ref={(el) => (input = el)}
+          id="view-query"
+          class="query-input"
+          type="text"
+          aria-label="Query"
+          aria-invalid={shownError() ? 'true' : undefined}
+          aria-describedby={shownError() ? errorId : undefined}
+          placeholder="+area @person !date words"
+          enterkeyhint="search"
+          autocomplete="off"
+          spellcheck={false}
+          onInput={() => {
+            edited = true;
+            setError(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.isComposing) return;
+            event.preventDefault();
+            input.value = text();
+            edited = false;
+            setError(null);
+            input.blur();
+          }}
+        />
+        <Show when={draft()}>
+          {(d) => (
+            <>
+              <Show when={savable()}>
+                <button type="button" class="button small primary" onClick={() => app.saveDraft()}>
+                  Save
+                </button>
+              </Show>
+              <button
+                type="button"
+                class="button small"
+                aria-haspopup="dialog"
+                onClick={() =>
+                  app.openDialog({
+                    type: 'view-editor',
+                    viewId: null,
+                    form: formFromDef(queryTitle(app.tables, d().base), props.def),
+                  })
+                }
+              >
+                Save as view…
+              </button>
+              <Show when={d().base !== null}>
+                <button type="button" class="button small quiet" onClick={() => app.resetDraft()}>
+                  Reset
+                </button>
+              </Show>
+            </>
+          )}
+        </Show>
+      </div>
       <p id={errorId} class="query-error" aria-live="polite">
         {shownError()}
       </p>
-      <Show when={area() !== null || person() !== null || done() !== null || draft() !== null}>
-        <div class="query-controls">
-          <Show when={area()}>
-            {(choice) => (
-              <select
-                id="view-query-area"
-                class="query-select"
-                aria-label="Area"
-                onChange={(event) => {
-                  setError(null);
-                  const value = event.currentTarget.value as AreaChoice;
-                  app.applyDef(withArea(props.def, value));
-                }}
-              >
-                <option value="any" selected={choice() === 'any'}>
-                  Any area
-                </option>
-                <option value="inbox" selected={choice() === 'inbox'}>
-                  Inbox
-                </option>
-                <For each={areas()} keyed={(c) => c.value}>
-                  {(c) => (
-                    <option value={c().value} selected={choice() === c().value}>
-                      {c().label}
-                    </option>
-                  )}
-                </For>
-              </select>
-            )}
-          </Show>
-          <Show when={person()}>
-            {(choice) => (
-              <select
-                id="view-query-person"
-                class="query-select"
-                aria-label="Person"
-                onChange={(event) => {
-                  setError(null);
-                  const value = event.currentTarget.value as Exclude<PersonChoice, 'several'>;
-                  app.applyDef(withPerson(props.def, value));
-                }}
-              >
-                <option value="any" selected={choice() === 'any'}>
-                  Anyone
-                </option>
-                <option value="none" selected={choice() === 'none'}>
-                  Unassigned
-                </option>
-                <option value="assigned" selected={choice() === 'assigned'}>
-                  Assigned
-                </option>
-                <Show when={choice() === 'several'}>
-                  <option value="several" disabled selected>
-                    Several people
-                  </option>
-                </Show>
-                <For each={people()} keyed={(c) => c.value}>
-                  {(c) => (
-                    <option value={c().value} selected={choice() === c().value}>
-                      {c().label}
-                    </option>
-                  )}
-                </For>
-              </select>
-            )}
-          </Show>
-          <Show when={done()}>
-            {(choice) => (
-              <button
-                id="view-query-done"
-                type="button"
-                class="query-toggle"
-                aria-pressed={choice() === 'shown' ? 'true' : 'false'}
-                onClick={() => {
-                  setError(null);
-                  app.applyDef(withDone(props.def, choice() !== 'shown'));
-                }}
-              >
-                Show done
-              </button>
-            )}
-          </Show>
-          <Show when={draft()}>
-            {(d) => (
-              <>
-                <Show when={savable()}>
-                  <button
-                    type="button"
-                    class="button small primary"
-                    onClick={() => app.saveDraft()}
-                  >
-                    Save
-                  </button>
-                </Show>
-                <button
-                  type="button"
-                  class="button small"
-                  aria-haspopup="dialog"
-                  onClick={() =>
-                    app.openDialog({
-                      type: 'view-editor',
-                      viewId: null,
-                      form: formFromDef(queryTitle(app.tables, d().base), props.def),
-                    })
-                  }
-                >
-                  Save as view…
-                </button>
-                <Show when={d().base !== null}>
-                  <button type="button" class="button small quiet" onClick={() => app.resetDraft()}>
-                    Reset
-                  </button>
-                </Show>
-              </>
-            )}
-          </Show>
-        </div>
-      </Show>
     </form>
   );
 }

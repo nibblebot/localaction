@@ -224,21 +224,23 @@ otherwise. So Today reads `status:open !..today group:area sort:date`, Inbox
 
 ### The query bar
 
-Every view's header ends with a **Query** field; `/` or the palette's **Edit query** focuses it with
-its text selected. It shows the view's query and follows the view while it is not being edited.
-Enter applies an edited query; an error marks the field invalid, says what is wrong under it, and
-selects the token at fault. Escape puts the view's query back and leaves the field.
+Every view's header ends with one row of controls: the Area and Person selects and **Show done**,
+then a **Query** field taking the rest of the line (on a narrow screen the selects take the first
+line, and Show done and the field wrap beneath them). `/` or the palette's **Edit query** focuses
+the field with its text selected. It shows the view's query and follows the view while it is not
+being edited. Enter applies an edited query; an error marks the field invalid, says what is wrong
+under it, and selects the token at fault. Escape puts the view's query back and leaves the field.
 
-Beneath it, an **Area** select (Any area, Inbox, then the areas) and a **Person** select (Anyone,
-Unassigned, Assigned, then the people, plus "Several people" when the query names more than one)
-narrow the view to an area, a person, or both, keeping the rest of the query. So a person's page
-with Home picked shows their items in Home: one query per pair, no saved view needed. A task's
-subtree and Trash have no Area select; Trash has no Person select either.
+The **Area** select (Any area, Inbox, then the areas) and the **Person** select (Anyone, Unassigned,
+Assigned, then the people, plus "Several people" when the query names more than one) narrow the view
+to an area, a person, or both, keeping the rest of the query. So a person's page with Home picked
+shows their items in Home: one query per pair, no saved view needed. A task's subtree and Trash have
+no Area select; Trash has no Person select either.
 
-Beside them, **Show done** (a toggle button, pressed while the view shows done items) adds `done` to
-the query's status list or takes it out; a query without a status list shows every status, and
-hiding done gives it `status:open,backlog`. It keeps focus, so a second press puts the view back.
-Trash and the Logbook (`done` alone) have none.
+**Show done** (a toggle button, pressed while the view shows done items) adds `done` to the query's
+status list or takes it out; a query without a status list shows every status, and hiding done gives
+it `status:open,backlog`. It keeps focus, so a second press puts the view back. Trash and the
+Logbook (`done` alone) have none.
 
 ### Drafts
 

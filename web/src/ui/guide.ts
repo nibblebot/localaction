@@ -200,7 +200,7 @@ export const FEATURES: readonly Feature[] = [
     tier: 'more',
     title: 'Done items',
     body:
-      'Completed rows leave the view. Show done, under the query, brings them back; the Logbook ' +
+      'Completed rows leave the view. Show done, beside the query, brings them back; the Logbook ' +
       "lists everything you've finished, newest first.",
     anchors: { wide: [DONE_TOGGLE, LOGBOOK_LINK], narrow: [DONE_TOGGLE, MENU] },
   },

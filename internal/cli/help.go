@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/nibblebot/localaction/internal/contract"
@@ -22,6 +23,7 @@ const (
 	exParent = "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9"
 	exTask   = "3f2a9c1e-5b7d-4c1a-9e8f-0a1b2c3d4e5f"
 	exPerson = "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a"
+	exSub    = "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a" // a sub-area of exArea
 )
 
 // exTaskRow is a full item row as the API sends it.
@@ -32,11 +34,12 @@ var exTaskRow = `{"area_id":null,"assignee_id":null,"body":"Two coats","complete
 
 func helpEntries() []helpEntry {
 	colors := strings.Join(contract.Enum("color"), ", ")
+	version := strconv.Itoa(contract.SchemaVersion())
 	return []helpEntry{
 		{
 			path:    "add",
 			summary: "create an area, task, or person",
-			about: `localaction add area <name> [--color C] [--body TEXT|-]
+			about: `localaction add area <name> [--parent ID] [--color C] [--body TEXT|-]
 localaction add task <title> [--parent ID|--area ID] [--date D] [--assignee ID]
                      [--status open|backlog] [--body TEXT|-] [--before ID|--after ID]
 localaction add person <name>
@@ -46,10 +49,13 @@ derived from the key, so a retried invocation creates the same row once. Words a
 join into the title or name. A task goes under --parent, at the root of --area, or in the Inbox
 (neither flag). Without --before/--after the row is appended last among its siblings;
 --before/--after place it next to that sibling and, without --parent/--area, in that sibling's
-placement.`,
+placement. An area is top-level, or with --parent a sub-area of that area, appended last among
+its sub-areas; areas nest two levels deep, so the parent must be a live top-level area (a
+sub-area, an area in Trash, or an unknown id fails before anything is sent: usage error, exit 2,
+or exit 3 for an unknown id).`,
 			flags: []string{
 				"--area ID            (task) root of this area; default the Inbox",
-				"--parent ID          (task) child of this task",
+				"--parent ID          (task) child of this task; (area) sub-area of this top-level area",
 				"--before ID          (task) right before this sibling",
 				"--after ID           (task) right after this sibling",
 				"--date D             (task) YYYY-MM-DD, today, tomorrow, or +N days",
@@ -61,6 +67,8 @@ placement.`,
 			examples: []string{
 				"$ localaction add area Home --color blue",
 				"created area " + exArea + ": Home",
+				"$ localaction add area Garden --parent 0b6c1d2e",
+				"created area " + exSub + ": Garden",
 				"$ localaction add task Renovate --area 0b6c1d2e",
 				"created task " + exParent + ": Renovate",
 				`$ echo "Two coats" | localaction add task "Paint the hall" --parent 5e6f7a8b --date 2026-12-07 --body - --json`,
@@ -79,20 +87,23 @@ localaction ls areas|people|views [--all]
 localaction ls trash
 
 Without a type, lists open items as an outline grouped by area (Inbox first, then areas in
-order); children nest under their parent. Items in Trash never appear, and a done or backlog
+order, each followed by its sub-areas, headed "Parent › Sub"); children nest under their parent.
+--area of a top-level area lists its sub-areas' items too, one group each. Items in Trash (an item
+of an area whose parent area is deleted included) never appear, and a done or backlog
 parent hides its subtree unless --status (or --all) includes that status. An item whose parent is
 filtered out moves up to its nearest listed ancestor. tasks lists the same selection flat. Human
 lines read "<short id> <[ ] open | [-] backlog | [x] done> <title>" plus the date and
-"@assignee".
+"@assignee". ls areas lists areas in the same outline order, each sub-area indented under its
+parent; its rows carry "parent_id" (null for a top-level area).
 
 --json prints an array of rows in outline order. ls trash prints {"table","id","row"} entries
 (deleted areas, items, and people, most recently deleted first).`,
 			flags: []string{
-				"--area ID            only items of this area",
+				"--area ID            only items of this area and, for a top-level area, its sub-areas",
 				"--inbox              only items in the Inbox",
 				"--parent ID          only descendants of this task",
 				"--status S[,S]       statuses to list: open, backlog, done (default open)",
-				"--all                every status; for areas, people, views also rows in Trash",
+				"--all                every status; for areas, people, views also rows in Trash (a sub-area of a deleted area included)",
 				"--assignee ID        only items assigned to this person",
 				"--date-from D        only items dated on or after D",
 				"--date-to D          only items dated on or before D",
@@ -104,21 +115,28 @@ lines read "<short id> <[ ] open | [-] backlog | [x] done> <title>" plus the dat
 				"Home  0b6c1d2e",
 				"  5e6f7a8b [ ] Renovate",
 				"    3f2a9c1e [ ] Paint the hall  2026-12-07  @Ann",
+				"Home › Garden  2d3e4f5a",
+				"  4a5b6c7d [ ] Weed the beds",
+				"$ localaction ls areas",
+				"0b6c1d2e  Home  (blue)",
+				"  2d3e4f5a  Garden",
 				"$ localaction ls tasks --status open,backlog --date-to today --json",
 				`[` + exTaskRow + `]`,
 				"$ localaction ls trash --json",
-				`[{"table":"areas","id":"` + exArea + `","row":{"body":"","color":"blue","created_at":"…","deleted_at":"2026-12-06T10:00:00.000Z","id":"` + exArea + `","name":"Home","position":"a0","updated_at":"…"}}]`,
+				`[{"table":"areas","id":"` + exArea + `","row":{"body":"","color":"blue","created_at":"…","deleted_at":"2026-12-06T10:00:00.000Z","id":"` + exArea + `","name":"Home","parent_id":null,"position":"a0","updated_at":"…"}}]`,
 			},
 		},
 		{
 			path:    "show",
-			summary: "show one row with its children, contents, or assigned items",
+			summary: "show one row with its children, sub-areas and contents, or assigned items",
 			about: `localaction show <id>
 
 Shows any row by id or unique id prefix (at least 6 characters). An item comes with its
-children, an area with its root items, a person with the items assigned to them (all statuses,
-not in Trash). --json prints {"table","row"} plus "children" (items), "contents" (areas), or
-"assigned" (people), each an array of rows in order.`,
+children, an area with its sub-areas and its own root items, a person with the items assigned to
+them (all statuses, not in Trash). A top-level area's contents leave out its sub-areas' items:
+list them with "ls --area". --json prints {"table","row"} plus "children" (items), "sub_areas"
+and "contents" (areas; sub_areas holds the live sub-areas, [] for a sub-area), or "assigned"
+(people), each an array of rows in order.`,
 			examples: []string{
 				"$ localaction show 5e6f7a8b",
 				"task " + exParent,
@@ -130,6 +148,17 @@ not in Trash). --json prints {"table","row"} plus "children" (items), "contents"
 				"  3f2a9c1e [ ] Paint the hall  2026-12-07",
 				"$ localaction show 5e6f7a8b --json",
 				`{"children":[` + exTaskRow + `],"row":{"area_id":"` + exArea + `","title":"Renovate","…":"…"},"table":"items"}`,
+				"$ localaction show 0b6c1d2e",
+				"area " + exArea,
+				"id: " + exArea,
+				"name: Home",
+				"…",
+				"sub_areas:",
+				"  2d3e4f5a  Garden",
+				"contents:",
+				"  5e6f7a8b [ ] Renovate",
+				"$ localaction show 0b6c1d2e --json",
+				`{"contents":[{"title":"Renovate","…":"…"}],"row":{"id":"` + exArea + `","name":"Home","parent_id":null,"…":"…"},"sub_areas":[{"id":"` + exSub + `","name":"Garden","parent_id":"` + exArea + `","…":"…"}],"table":"areas"}`,
 			},
 		},
 		{
@@ -161,36 +190,47 @@ in Trash applies but reports conflict edit_in_trash (exit 5).`,
 		},
 		{
 			path:    "mv",
-			summary: "move or reorder an item, or reorder an area or view",
+			summary: "move or reorder an item, nest or reorder an area, or reorder a view",
 			about: `localaction mv <id> [--area ID|--inbox|--parent ID]
                     [--before ID|--after ID|--first|--last|--up|--down]
+localaction mv <area id> [--parent ID|--top] [--before ID|--after ID|--first|--last|--up|--down]
 localaction mv <id> --indent|--outdent
 
 Placement flags move a task: to the root of an area or the Inbox, or under another task. Order
 flags place it among its siblings (in the new placement when one is given; --before/--after
 alone use that sibling's placement). --up/--down swap it with the adjacent sibling. --indent
 moves a task under its previous sibling, last among that sibling's children; --outdent moves it
-into its parent's placement, right after the parent. Areas and views take order flags only. A
-move that changes nothing sends nothing. Moves the server cannot carry out (a missing target, a
-cycle, a target in Trash) leave the item in place and exit 5 with the conflict rule.`,
+into its parent's placement, right after the parent. Views take order flags only. An area takes
+--parent (nest it under a top-level area, appended last among that area's sub-areas) or --top (move
+it to the top level, appended last); its siblings are the areas with the same parent, and
+--before/--after alone use that sibling's parent. Areas nest two levels deep: nesting under a
+sub-area, under itself, under an area in Trash, or an area that has live sub-areas of its own fails
+before anything is sent (usage error, exit 2). A move that changes nothing sends nothing. Moves
+the server cannot carry out (a missing target, a cycle, a target in Trash) leave the item in place
+and exit 5 with the conflict rule.`,
 			flags: []string{
-				"--area ID            to the root of this area",
-				"--inbox              to the root of the Inbox",
-				"--parent ID          under this task (appended last unless an order flag says)",
+				"--area ID            (task) to the root of this area",
+				"--inbox              (task) to the root of the Inbox",
+				"--parent ID          (task) under this task; (area) under this top-level area; appended last unless an order flag says",
+				"--top                (area) to the top level",
 				"--before ID          right before this sibling",
 				"--after ID           right after this sibling",
 				"--first              first among its siblings",
 				"--last               last among its siblings",
 				"--up                 swap with the previous sibling",
 				"--down               swap with the next sibling",
-				"--indent             under the previous sibling",
-				"--outdent            to after its parent",
+				"--indent             (task) under the previous sibling",
+				"--outdent            (task) to after its parent",
 			},
 			examples: []string{
 				"$ localaction mv 3f2a9c1e --up",
 				"moved task " + exTask + ": Paint the hall",
 				"$ localaction mv 3f2a9c1e --area 0b6c1d2e --first --json",
 				`{"ok":true,"results":[{"id":"` + exTask + `","seq":16,"duplicate":false,"row":{"area_id":"` + exArea + `","parent_id":null,"position":"Zz","…":"…"},"conflicts":[]}]}`,
+				"$ localaction mv 2d3e4f5a --parent 0b6c1d2e --json",
+				`{"ok":true,"results":[{"id":"` + exSub + `","seq":17,"duplicate":false,"row":{"name":"Garden","parent_id":"` + exArea + `","position":"a1","…":"…"},"conflicts":[]}]}`,
+				"$ localaction mv 2d3e4f5a --top",
+				"moved area " + exSub + ": Garden",
 			},
 		},
 		statusEntry("done", "done", "mark tasks done (stamps completed_at)"),
@@ -201,8 +241,9 @@ cycle, a target in Trash) leave the item in place and exit 5 with the conflict r
 			about: `localaction rm <id>…
 
 Soft-deletes each row: areas, tasks, people, views; on a conflict row it dismisses the conflict.
-Deleting an area or task sends everything under it to Trash with it. Deleting a row that is
-already deleted succeeds and changes nothing ("row": null in --json output).`,
+Deleting an area or task sends everything under it to Trash with it; for an area that includes
+its sub-areas and their items. Deleting a row that is already deleted succeeds and changes
+nothing ("row": null in --json output).`,
 			examples: []string{
 				"$ localaction rm 3f2a9c1e 0b6c1d2e",
 				"deleted task " + exTask + ": Paint the hall",
@@ -217,7 +258,9 @@ already deleted succeeds and changes nothing ("row": null in --json output).`,
 			about: `localaction restore <id>…
 
 Undoes rm. Restoring an area brings back everything in it. An item whose parent or area is still
-in Trash is restored to the end of the Inbox instead (conflict restore_to_inbox, exit 5).`,
+in Trash is restored to the end of the Inbox instead (conflict restore_to_inbox, exit 5). A
+sub-area whose parent area is still in Trash, or has become a sub-area itself, is restored as a
+top-level area, last (conflict restore_to_top_level, exit 5).`,
 			examples: []string{
 				"$ localaction restore 0b6c1d2e --json",
 				`{"ok":true,"results":[{"id":"` + exArea + `","seq":19,"duplicate":false,"row":{"deleted_at":null,"id":"` + exArea + `","name":"Home","…":"…"},"conflicts":[]}]}`,
@@ -295,7 +338,7 @@ assignments) fail with read_only, exit 4. Human output is tab-separated with a h
 "enums":{…}}.`,
 			examples: []string{
 				"$ localaction schema --json",
-				`{"enums":{"color":["purple","…"],"status":["open","backlog","done"],"…":["…"]},"schema_version":1,"tables":[{"name":"areas","columns":[{"name":"id","type":"TEXT","nullable":false},"…"]},"…"]}`,
+				`{"enums":{"color":["purple","…"],"status":["open","backlog","done"],"…":["…"]},"schema_version":` + version + `,"tables":[{"name":"areas","columns":[{"name":"id","type":"TEXT","nullable":false},"…"]},"…"]}`,
 			},
 		},
 		{
@@ -316,7 +359,7 @@ nothing. --json only changes how errors print.`,
 				"$ localaction export | jq '.tables.items | length'",
 				"12",
 				"$ localaction export",
-				`{"schema_version":1,"server_id":"…","exported_at":"2026-12-07T17:00:00.000Z","cursor":42,"tables":{"areas":[{"id":"` + exArea + `","name":"Home","…":"…"}],"items":[` + exTaskRow + `],"people":[],"views":[{"…":"…"}],"conflicts":[]},"changes":[{"seq":1,"client_id":"cli:1c0e…","client_seq":1,"created_at":"2026-12-06T09:00:00.000Z","command":{"id":"` + exArea + `","op":"put","table":"areas","values":{"…":"…"}},"rows":[{"table":"areas","id":"` + exArea + `","row":{"…":"…"}}]},"…"]}`,
+				`{"schema_version":` + version + `,"server_id":"…","exported_at":"2026-12-07T17:00:00.000Z","cursor":42,"tables":{"areas":[{"id":"` + exArea + `","name":"Home","…":"…"}],"items":[` + exTaskRow + `],"people":[],"views":[{"…":"…"}],"conflicts":[]},"changes":[{"seq":1,"client_id":"cli:1c0e…","client_seq":1,"created_at":"2026-12-06T09:00:00.000Z","command":{"id":"` + exArea + `","op":"put","table":"areas","values":{"…":"…"}},"rows":[{"table":"areas","id":"` + exArea + `","row":{"…":"…"}}]},"…"]}`,
 			},
 		},
 		{

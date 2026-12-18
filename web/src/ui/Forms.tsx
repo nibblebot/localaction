@@ -1,11 +1,11 @@
 // Small dialogs: a row's note, quick add to Inbox, and new area / new person.
-import { createMemo, createSignal, createUniqueId, Show, useContext } from 'solid-js';
+import { createMemo, createSignal, createUniqueId, For, Show, untrack, useContext } from 'solid-js';
 import type { EntityRef } from '../actions/index.ts';
 import { AppContext } from './app.ts';
 import CodePreview, { codePreview } from './CodePreview.tsx';
 import { createCodeSuggest } from './CodeSuggest.tsx';
 import Dialog, { DialogHeader } from './Dialog.tsx';
-import { refName } from './format.ts';
+import { liveAreas, refName, rowName } from './format.ts';
 import { NoteView } from './Note.tsx';
 
 /** A row's note: write or preview; leaving the dialog saves, "Discard changes" does not. */
@@ -144,10 +144,17 @@ export function QuickAdd() {
   );
 }
 
-/** New area or new person: a name, then the new row opens. */
-export function CreateDialog(props: { kind: 'area' | 'person' }) {
+/**
+ * New area or new person: a name, then the new row opens. A new area can go inside a top-level
+ * area (making it a sub-area); the Inside field starts on `parentId`, else on Top level.
+ */
+export function CreateDialog(props: { kind: 'area' | 'person'; parentId?: string }) {
   const app = useContext(AppContext);
   const [name, setName] = createSignal('');
+  const parents = createMemo(() => liveAreas(app.tables).filter((a) => a.parent_id === null));
+  const [inside, setInside] = createSignal(
+    untrack(() => (parents().some((a) => a.id === props.parentId) ? (props.parentId ?? '') : '')),
+  );
   const title = (): string => (props.kind === 'area' ? 'New area' : 'New person');
   return (
     <Dialog label={title()} class="sheet small" onClose={() => app.closeDialog()}>
@@ -162,7 +169,9 @@ export function CreateDialog(props: { kind: 'area' | 'person' }) {
           app.closeDialog();
           const plan =
             kind === 'area'
-              ? app.perform('area.create', {}, { name: text })
+              ? app.perform('area.create', inside() === '' ? {} : { parent_id: inside() }, {
+                  name: text,
+                })
               : app.perform('person.create', null, { name: text });
           const id = plan?.commands[0]?.id;
           if (id)
@@ -181,6 +190,23 @@ export function CreateDialog(props: { kind: 'area' | 'person' }) {
             autofocus
           />
         </label>
+        <Show when={props.kind === 'area' && parents().length > 0}>
+          <label class="field">
+            <span>Inside</span>
+            <select aria-label="Inside" onChange={(event) => setInside(event.currentTarget.value)}>
+              <option value="" selected={inside() === ''}>
+                Top level
+              </option>
+              <For each={parents()} keyed={(a) => a.id}>
+                {(a) => (
+                  <option value={a().id} selected={inside() === a().id}>
+                    {rowName(a())}
+                  </option>
+                )}
+              </For>
+            </select>
+          </label>
+        </Show>
         <div class="dialog-actions">
           <button type="submit" class="button primary">
             {props.kind === 'area' ? 'Add area' : 'Add person'}

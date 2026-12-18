@@ -15,7 +15,7 @@ import {
 } from 'solid-js';
 import { checkAction, type EntityRef } from '../actions/index.ts';
 import { COLORS, type Area, type Item, type Person, type View } from '../contract.ts';
-import { ancestors, comparePosition, isItemInTrash } from '../model/tree.ts';
+import { ancestors, areaPath, isItemInTrash } from '../model/tree.ts';
 import {
   areaChoice,
   doneChoice,
@@ -30,7 +30,16 @@ import {
   type ViewDef,
 } from '../views/index.ts';
 import { AppContext, baseName, queryTitle } from './app.ts';
-import { colorHex, dayLabel, isOverdue, itemTitle, longDayLabel, rowName } from './format.ts';
+import {
+  areaLabel,
+  colorHex,
+  dayLabel,
+  isOverdue,
+  itemTitle,
+  liveAreas,
+  longDayLabel,
+  rowName,
+} from './format.ts';
 import Icon from './Icon.tsx';
 import InlineText from './InlineText.tsx';
 import type { BaseRoute } from './router.ts';
@@ -116,11 +125,11 @@ function withChosen(
   live: Choice[],
   chosen: string | null,
   prefix: 'area' | 'person',
-  row: (id: string) => Area | Person | undefined,
+  name: (id: string) => string | undefined,
 ): Choice[] {
   if (!chosen?.startsWith(`${prefix}:`) || live.some((c) => c.value === chosen)) return live;
-  const found = row(chosen.slice(prefix.length + 1));
-  const label = found ? `${rowName(found)} (in Trash)` : `Unknown ${prefix}`;
+  const found = name(chosen.slice(prefix.length + 1));
+  const label = found === undefined ? `Unknown ${prefix}` : `${found} (in Trash)`;
   return [...live, { value: chosen, label }];
 }
 
@@ -155,13 +164,16 @@ function QueryBar(props: { def: ViewDef }) {
   const done = createMemo(() => doneChoice(props.def));
   const areas = createMemo(() =>
     withChosen(
-      Object.values(app.tables.areas)
-        .filter((a) => a.deleted_at === null)
-        .sort(comparePosition)
-        .map((a) => ({ value: `area:${a.id}`, label: rowName(a) })),
+      liveAreas(app.tables).map((a) => ({
+        value: `area:${a.id}`,
+        label: areaLabel(app.tables, a),
+      })),
       area(),
       'area',
-      (id) => app.tables.areas[id],
+      (id) => {
+        const found = app.tables.areas[id];
+        return found && areaLabel(app.tables, found);
+      },
     ),
   );
   const people = createMemo(() =>
@@ -172,7 +184,10 @@ function QueryBar(props: { def: ViewDef }) {
         .map((p) => ({ value: `person:${p.id}`, label: rowName(p) })),
       person(),
       'person',
-      (id) => app.tables.people[id],
+      (id) => {
+        const found = app.tables.people[id];
+        return found && rowName(found);
+      },
     ),
   );
   /** The focused draft, on a query route. */
@@ -390,9 +405,21 @@ function AreaHeader(props: { area: Area; def: ViewDef }) {
   const app = useContext(AppContext);
   const ref = (): EntityRef => ({ type: 'area', id: props.area.id });
   const colorLabel = () => COLORS.find((c) => c.id === props.area.color)?.label ?? 'none';
+  /** The parent area of a sub-area, linked above its name. */
+  const parent = () => areaPath(app.tables.areas, props.area).at(-2);
   return (
     <header class="pane-header">
-      <p class="eyebrow">Area</p>
+      <Show when={parent()} fallback={<p class="eyebrow">Area</p>}>
+        {(p) => (
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <ol>
+              <li>
+                <a href={`#/a/${p().id}`}>{rowName(p())}</a>
+              </li>
+            </ol>
+          </nav>
+        )}
+      </Show>
       <div class="title-row">
         <button
           type="button"

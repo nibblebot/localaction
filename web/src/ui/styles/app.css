@@ -364,6 +364,12 @@ kbd {
   list-style: none;
 }
 
+/* Sub-areas: a list nested in the parent's item, indented to sit under the parent's name. */
+.nav-sub {
+  margin-top: 2px;
+  padding-inline-start: var(--space-4);
+}
+
 .nav-link {
   display: flex;
   align-items: center;

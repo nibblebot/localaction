@@ -8,7 +8,7 @@ import GuideSheet from './GuideSheet.tsx';
 import Nav from './Nav.tsx';
 import Palette from './Palette.tsx';
 import { HelpSheet, SyncDialog } from './Panels.tsx';
-import { ColorPicker, DatePicker, MovePicker, PersonPicker } from './Pickers.tsx';
+import { AreaNestPicker, ColorPicker, DatePicker, MovePicker, PersonPicker } from './Pickers.tsx';
 import ViewEditor from './ViewEditor.tsx';
 
 export default function Dialogs() {
@@ -35,7 +35,7 @@ export default function Dialogs() {
         <QuickAdd />
       </Match>
       <Match when={of('new-area')}>
-        <CreateDialog kind="area" />
+        {(d) => <CreateDialog kind="area" parentId={d().parentId} />}
       </Match>
       <Match when={of('new-person')}>
         <CreateDialog kind="person" />
@@ -47,6 +47,7 @@ export default function Dialogs() {
       <Match when={of('move')}>
         {(d) => <MovePicker target={d().ref} area={d().area} under={d().under} />}
       </Match>
+      <Match when={of('nest')}>{(d) => <AreaNestPicker target={d().ref} />}</Match>
       <Match when={of('note')}>{(d) => <NoteDialog target={d().ref} />}</Match>
       <Match when={of('view-editor')}>
         {(d) => <ViewEditor viewId={d().viewId} form={d().form} />}

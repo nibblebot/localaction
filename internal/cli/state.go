@@ -24,16 +24,21 @@ type state struct {
 	rows   map[string]map[string]row
 	kids   map[string][]row // live and deleted children by parent id, in sibling order
 	roots  map[string][]row // root items by area id ("" = Inbox), in sibling order
+	areas  map[string][]row // live and deleted areas by parent area id ("" = top level), in sibling order
 	shorts map[string]string
 }
 
 func newState(snap *apiclient.Snapshot) *state {
-	s := &state{snap: snap, rows: map[string]map[string]row{}, kids: map[string][]row{}, roots: map[string][]row{}}
+	s := &state{snap: snap, rows: map[string]map[string]row{}, kids: map[string][]row{}, roots: map[string][]row{},
+		areas: map[string][]row{}}
 	for _, t := range syncedTables {
 		s.rows[t] = map[string]row{}
 		for _, r := range snap.Tables[t] {
 			s.rows[t][str(r, "id")] = r
 		}
+	}
+	for _, a := range snap.Tables["areas"] {
+		s.areas[str(a, "parent_id")] = append(s.areas[str(a, "parent_id")], a)
 	}
 	for _, it := range snap.Tables["items"] {
 		if p := str(it, "parent_id"); p != "" {
@@ -42,7 +47,7 @@ func newState(snap *apiclient.Snapshot) *state {
 			s.roots[str(it, "area_id")] = append(s.roots[str(it, "area_id")], it)
 		}
 	}
-	for _, m := range []map[string][]row{s.kids, s.roots} {
+	for _, m := range []map[string][]row{s.kids, s.roots, s.areas} {
 		for _, list := range m {
 			slices.SortFunc(list, byPosition)
 		}
@@ -189,7 +194,49 @@ func (s *state) liveSiblings(p placement, except string) []row {
 	return out
 }
 
-// liveFlat returns the non-deleted rows of a flat ordered table (areas, views), leaving out except.
+// liveAreas returns the non-deleted areas under parent ("" = top level) in sibling order, leaving
+// out except. A sub-area's siblings are the areas with the same parent.
+func (s *state) liveAreas(parent, except string) []row {
+	var out []row
+	for _, r := range s.areas[parent] {
+		if !deleted(r) && str(r, "id") != except {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// areaOutline lists every area, deleted ones included, in outline order: each top-level area by
+// position followed by its sub-areas by position.
+func (s *state) areaOutline() []row {
+	var out []row
+	for _, top := range s.areas[""] {
+		out = append(out, top)
+		out = append(out, s.areas[str(top, "id")]...)
+	}
+	return out
+}
+
+// areaTitle is an area's name, "Parent › Sub" for a sub-area.
+func (s *state) areaTitle(a row) string {
+	name := cmp.Or(str(a, "name"), "(unnamed area)")
+	if parent, ok := s.rows["areas"][str(a, "parent_id")]; ok {
+		return cmp.Or(str(parent, "name"), "(unnamed area)") + " › " + name
+	}
+	return name
+}
+
+// areaInTrash reports whether an area is in Trash: deleted itself or through its parent area
+// (contract §2).
+func (s *state) areaInTrash(a row) bool {
+	if deleted(a) {
+		return true
+	}
+	parent, ok := s.rows["areas"][str(a, "parent_id")]
+	return ok && deleted(parent)
+}
+
+// liveFlat returns the non-deleted rows of a flat ordered table (views), leaving out except.
 func (s *state) liveFlat(table, except string) []row {
 	var out []row
 	for _, r := range s.rows[table] {
@@ -226,13 +273,15 @@ func (s *state) rootArea(item row) string {
 	return str(chain[len(chain)-1], "area_id")
 }
 
-// inTrash reports whether a row is in Trash: deleted itself or, for items, through an ancestor
-// or its root's area (contract §2).
+// inTrash reports whether a row is in Trash: deleted itself, for areas through the parent area,
+// and for items through an ancestor or its root's area, which counts its parent area (contract §2).
 func (s *state) inTrash(table string, r row) bool {
-	if deleted(r) {
+	switch {
+	case table == "areas":
+		return s.areaInTrash(r)
+	case deleted(r):
 		return true
-	}
-	if table != "items" {
+	case table != "items":
 		return false
 	}
 	for _, a := range s.ancestors(r) {
@@ -241,7 +290,7 @@ func (s *state) inTrash(table string, r row) bool {
 		}
 	}
 	area, ok := s.rows["areas"][s.rootArea(r)]
-	return ok && deleted(area)
+	return ok && s.areaInTrash(area)
 }
 
 // short is the display id: the shortest prefix of at least 8 characters that no other row

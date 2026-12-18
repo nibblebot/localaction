@@ -21,7 +21,17 @@ const OPS = ['put', 'patch', 'move', 'delete', 'restore'] as const;
 
 /** Every column of each synced table, as row images carry them. */
 export const COLUMNS: { readonly [T in TableName]: readonly string[] } = {
-  areas: ['id', 'name', 'body', 'position', 'color', 'created_at', 'updated_at', 'deleted_at'],
+  areas: [
+    'id',
+    'name',
+    'body',
+    'position',
+    'color',
+    'created_at',
+    'updated_at',
+    'deleted_at',
+    'parent_id',
+  ],
   items: [
     'id',
     'title',
@@ -77,9 +87,9 @@ interface TableRules {
 
 const RULES: { readonly [T in TableName]: TableRules } = {
   areas: {
-    put: { name: true, body: false, color: false, position: false },
+    put: { name: true, body: false, color: false, position: false, parent_id: false },
     patch: ['name', 'body', 'color'],
-    move: ['position'],
+    move: ['parent_id', 'position'],
     softDelete: true,
   },
   items: {
@@ -274,6 +284,9 @@ export function validateCommand(command: unknown): (ApiError & { code: RejectCod
           return reject('invalid_placement', 'parent_id and area_id are both set');
         }
       }
+      if (tableName === 'areas' && values.parent_id === id) {
+        return reject('invalid_placement', 'an area cannot be its own parent');
+      }
       break;
     }
     case 'patch': {
@@ -301,8 +314,11 @@ export function validateCommand(command: unknown): (ApiError & { code: RejectCod
         if (placement.parent_id !== null && placement.area_id !== null) {
           return reject('invalid_placement', 'parent_id and area_id are both set');
         }
-      } else if (!('position' in placement)) {
-        return reject('missing_value', 'move needs a position');
+      } else {
+        if (!('position' in placement)) return reject('missing_value', 'move needs a position');
+        if (tableName === 'areas' && placement.parent_id === id) {
+          return reject('invalid_placement', 'an area cannot be its own parent');
+        }
       }
       break;
     }

@@ -11,7 +11,7 @@ import {
 export const STAMP = '2026-12-06T09:30:00.000Z';
 
 export function area(id: string, position: string, extra: Partial<Area> = {}): Area {
-  const base = { id, name: id, body: '', position, color: null };
+  const base = { id, name: id, body: '', position, color: null, parent_id: null };
   return { ...base, created_at: STAMP, updated_at: STAMP, deleted_at: null, ...extra };
 }
 

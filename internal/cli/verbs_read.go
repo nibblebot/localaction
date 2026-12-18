@@ -127,7 +127,8 @@ type group struct {
 	lines  []line
 }
 
-// outline lists the matching items by group (Inbox, then areas by position) in outline order.
+// outline lists the matching items by group (Inbox, then areas in outline order: each top-level
+// area followed by its sub-areas) in outline order.
 // A matching item nests under its nearest displayed ancestor; one without becomes top-level.
 func (s *state) outline(f itemFilter) []group {
 	var groups []group
@@ -156,8 +157,9 @@ func (s *state) outline(f itemFilter) []group {
 		groups = append(groups, g)
 	}
 	if !f.inbox {
-		for _, a := range s.liveFlat("areas", "") {
-			if f.area == "" || str(a, "id") == f.area {
+		for _, a := range s.areaOutline() {
+			// --area X lists X and its sub-areas, each its own group.
+			if !deleted(a) && (f.area == "" || str(a, "id") == f.area || str(a, "parent_id") == f.area) {
 				g := group{area: a, headed: true}
 				walk(&g, s.roots[str(a, "id")], 0)
 				groups = append(groups, g)
@@ -239,7 +241,7 @@ func runLs(c *call) error {
 		case g.headed && g.area == nil:
 			c.printf("Inbox\n")
 		case g.headed:
-			c.printf("%s  %s\n", cmp.Or(str(g.area, "name"), "(unnamed area)"), st.short(str(g.area, "id")))
+			c.printf("%s  %s\n", st.areaTitle(g.area), st.short(str(g.area, "id")))
 		}
 		indent := 0
 		if g.headed {
@@ -256,32 +258,52 @@ func runLs(c *call) error {
 	return nil
 }
 
-// lsTable lists areas or views (by position) or people (by name), deleted ones only with --all.
+// areaLine is an area's human line: short id, name, colour.
+func (s *state) areaLine(a row) string {
+	line := s.short(str(a, "id")) + "  " + cmp.Or(str(a, "name"), "(unnamed)")
+	if col := str(a, "color"); col != "" {
+		line += "  (" + col + ")"
+	}
+	return line
+}
+
+// lsTable lists areas (outline order: each top-level area by position, then its sub-areas, indented
+// in human output), views (by position), or people (by name); rows in Trash only with --all.
 func (c *call) lsTable(st *state, table string) error {
-	var rows []row
-	for _, r := range st.rows[table] {
-		if c.p.has("all") || !deleted(r) {
+	var all []row
+	switch table {
+	case "areas":
+		all = st.areaOutline()
+	case "people":
+		for _, r := range st.rows[table] {
+			all = append(all, r)
+		}
+		slices.SortFunc(all, func(a, b row) int {
+			return cmp.Or(strings.Compare(str(a, "name"), str(b, "name")), strings.Compare(str(a, "id"), str(b, "id")))
+		})
+	default:
+		for _, r := range st.rows[table] {
+			all = append(all, r)
+		}
+		slices.SortFunc(all, byPosition)
+	}
+	rows := []row{}
+	for _, r := range all {
+		if c.p.has("all") || !st.inTrash(table, r) {
 			rows = append(rows, r)
 		}
 	}
-	if table == "people" {
-		slices.SortFunc(rows, func(a, b row) int {
-			return cmp.Or(strings.Compare(str(a, "name"), str(b, "name")), strings.Compare(str(a, "id"), str(b, "id")))
-		})
-	} else {
-		slices.SortFunc(rows, byPosition)
-	}
 	if c.json {
-		return c.emit(append([]row{}, rows...))
+		return c.emit(rows)
 	}
 	for _, r := range rows {
 		id := st.short(str(r, "id"))
 		switch table {
 		case "areas":
-			c.printf("%s  %s", id, cmp.Or(str(r, "name"), "(unnamed)"))
-			if col := str(r, "color"); col != "" {
-				c.printf("  (%s)", col)
+			if str(r, "parent_id") != "" {
+				c.printf("  ")
 			}
+			c.printf("%s", st.areaLine(r))
 		case "people":
 			c.printf("%s  %s", id, cmp.Or(str(r, "name"), "(unnamed)"))
 		case "views":
@@ -290,7 +312,7 @@ func (c *call) lsTable(st *state, table string) error {
 			c.printf("%s  %s  scope=%s filter=%s group_by=%s sort=%s", id, str(r, "name"), scope, filter,
 				str(r, "group_by"), str(r, "sort"))
 		}
-		if deleted(r) {
+		if st.inTrash(table, r) {
 			c.printf("  (in Trash)")
 		}
 		c.printf("\n")
@@ -342,7 +364,7 @@ func runShow(c *call) error {
 	}
 	out := map[string]any{"table": t.table, "row": t.row}
 	var section string
-	var related []row
+	var related, subAreas []row
 	switch t.table {
 	case "items":
 		section = "children"
@@ -352,12 +374,16 @@ func runShow(c *call) error {
 			}
 		}
 	case "areas":
+		// contents are the area's own root items; its sub-areas are listed apart, and ls --area is
+		// where their items join.
 		section = "contents"
 		for _, r := range st.roots[t.id] {
 			if !deleted(r) {
 				related = append(related, r)
 			}
 		}
+		subAreas = st.liveAreas(t.id, "")
+		out["sub_areas"] = append([]row{}, subAreas...)
 	case "people":
 		section = "assigned"
 		for _, g := range st.outline(itemFilter{assignee: t.id}) {
@@ -400,6 +426,12 @@ func runShow(c *call) error {
 		default:
 			data, _ := json.Marshal(v)
 			c.printf("%s: %s\n", col, data)
+		}
+	}
+	if len(subAreas) > 0 {
+		c.printf("sub_areas:\n")
+		for _, a := range subAreas {
+			c.printf("  %s\n", st.areaLine(a))
 		}
 	}
 	if section != "" {

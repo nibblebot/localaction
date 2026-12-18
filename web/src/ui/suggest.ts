@@ -12,9 +12,9 @@ import {
   type Token,
   tokenize,
 } from '../model/codes.ts';
-import { comparePosition, type Tables } from '../model/tree.ts';
+import type { Tables } from '../model/tree.ts';
 import { isValidDay, resolveDateExpr } from '../views/index.ts';
-import { colorHex, rowName, shortDayLabel } from './format.ts';
+import { areaLabel, colorHex, liveAreas, rowName, shortDayLabel } from './format.ts';
 import type { IconName } from './Icon.tsx';
 import { rankEntries, startsWords, type Rankable } from './rank.ts';
 
@@ -23,8 +23,8 @@ export interface CodeSuggestion {
   /** Unique within one list: `area:<id>`, `person:<id>`, `inbox`, `none`, `date:<word>`. */
   id: string;
   /**
-   * The area or person name (`rowName`), `Inbox`, `Unassigned`, or the date word (`tomorrow`,
-   * `week_end`).
+   * The area (`areaLabel`: "Parent › Sub" for a sub-area) or person name (`rowName`), `Inbox`,
+   * `Unassigned`, or the date word (`tomorrow`, `week_end`).
    */
   label: string;
   /** Date words only: the day it resolves to today, as `shortDayLabel` ("Tue, Dec 8"). */
@@ -219,18 +219,15 @@ function options(sigil: Sigil, tables: Tables, today: string): Option[] {
   switch (sigil) {
     case '+':
       return [
-        ...Object.values(tables.areas)
-          .filter((area) => area.deleted_at === null)
-          .sort(comparePosition)
-          .map((area) =>
-            toOption({
-              id: `area:${area.id}`,
-              label: rowName(area),
-              icon: 'area',
-              dot: colorHex(area.color),
-              code: formatRef('+', 'area', area.id, tables),
-            }),
-          ),
+        ...liveAreas(tables).map((area) =>
+          toOption({
+            id: `area:${area.id}`,
+            label: areaLabel(tables, area),
+            icon: 'area',
+            dot: colorHex(area.color),
+            code: formatRef('+', 'area', area.id, tables),
+          }),
+        ),
         toOption({ id: 'inbox', label: 'Inbox', icon: 'inbox', code: '+inbox' }),
       ];
     case '@':

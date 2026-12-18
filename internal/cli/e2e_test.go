@@ -18,6 +18,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/nibblebot/localaction/internal/contract"
 )
 
 // binary is the localaction binary built once for the package's end-to-end tests.
@@ -178,7 +180,7 @@ func (s *testServer) env() []string {
 // push sends commands straight to the API, for setups the CLI cannot express.
 func (s *testServer) push(t *testing.T, commands ...map[string]any) {
 	t.Helper()
-	body, _ := json.Marshal(map[string]any{"client_id": "test-setup", "schema_version": 1, "commands": commands})
+	body, _ := json.Marshal(map[string]any{"client_id": "test-setup", "schema_version": contract.SchemaVersion(), "commands": commands})
 	req, _ := http.NewRequest("POST", s.base+"api/v1/push", bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+s.token)
 	resp, err := http.DefaultClient.Do(req)

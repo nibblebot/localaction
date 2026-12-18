@@ -1,9 +1,10 @@
-// Navigation: saved views (by position, live counts), areas (colour dot, name, open count), people,
-// Conflicts, and "New view". The same list renders in the sidebar and in the mobile drawer.
+// Navigation: saved views (by position, live counts), areas (colour dot, name, open count; a
+// sub-area nests under its parent), people, Conflicts, and "New view". The same list renders in the
+// sidebar and in the mobile drawer.
 import type { JSX } from '@solidjs/web';
 import { createMemo, createUniqueId, For, Show, useContext } from 'solid-js';
 import type { Area, Person, View } from '../contract.ts';
-import { comparePosition } from '../model/tree.ts';
+import { areaOutline, areaPath, comparePosition, subAreas } from '../model/tree.ts';
 import { evaluateView, personFocusView, type ViewDef } from '../views/index.ts';
 import { AppContext } from './app.ts';
 import { colorHex, resultCount, rowName, viewIcon } from './format.ts';
@@ -21,6 +22,8 @@ function NavLink(props: {
   inDrawer: boolean;
   /** Anchor name for the onboarding guide (`data-guide`). */
   guide?: string;
+  /** Nested rows shown under the link, inside the same list item. */
+  children?: JSX.Element;
 }) {
   const app = useContext(AppContext);
   const countId = createUniqueId();
@@ -53,6 +56,7 @@ function NavLink(props: {
           </span>
         </Show>
       </a>
+      {props.children}
     </li>
   );
 }
@@ -73,8 +77,12 @@ function ViewLink(props: { view: View; inDrawer: boolean }) {
   );
 }
 
-function AreaLink(props: { area: Area; inDrawer: boolean }) {
+/** An area's link; a top-level area carries its sub-areas as a nested list under it. */
+function AreaLink(props: { area: Area; inDrawer: boolean; sub?: boolean }) {
   const app = useContext(AppContext);
+  const subs = createMemo(() =>
+    props.sub ? [] : subAreas(app.tables.areas, props.area.id).filter((a) => a.deleted_at === null),
+  );
   const count = createMemo(() => {
     const def: ViewDef = {
       scope: { type: 'area', id: props.area.id },
@@ -97,7 +105,15 @@ function AreaLink(props: { area: Area; inDrawer: boolean }) {
         />
       }
       inDrawer={props.inDrawer}
-    />
+    >
+      <Show when={subs().length > 0}>
+        <ul class="nav-list nav-sub" aria-label={`Areas in ${rowName(props.area)}`}>
+          <For each={subs()} keyed={(a) => a.id}>
+            {(area) => <AreaLink area={area()} inDrawer={props.inDrawer} sub />}
+          </For>
+        </ul>
+      </Show>
+    </NavLink>
   );
 }
 
@@ -126,10 +142,11 @@ export default function Nav(props: { inDrawer?: boolean }) {
       .filter((v) => v.deleted_at === null)
       .sort(comparePosition),
   );
+  // The top-level areas in outline order; each link nests its own sub-areas.
   const areas = createMemo(() =>
-    Object.values(app.tables.areas)
-      .filter((a) => a.deleted_at === null)
-      .sort(comparePosition),
+    areaOutline(app.tables.areas).filter(
+      (a) => a.deleted_at === null && areaPath(app.tables.areas, a).length === 1,
+    ),
   );
   const people = createMemo(() =>
     Object.values(app.tables.people)

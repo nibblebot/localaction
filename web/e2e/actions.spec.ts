@@ -328,6 +328,28 @@ const JOURNEYS: Record<ActionId, Journey> = {
       return { id: seed.id('Quarterly report'), values: { area_id: seed.id('Work') } };
     },
   },
+  'area.nest': {
+    via: 'M and the nest picker, or Nest in area… in the header menu',
+    seed: (s) => void s.area('Home').area('Garden'),
+    start: (s) => `#/a/${s.id('Garden')}`,
+    async run({ app, page, mobile, seed }) {
+      if (mobile) await app.headerMenu('Garden', 'Nest in area…');
+      else await page.keyboard.press('m');
+      const dialog = app.dialog('Nest in area');
+      if (mobile) {
+        await app.press(dialog.getByRole('option', { name: 'Home' }));
+      } else {
+        await page.keyboard.type('Home');
+        await expect(dialog.getByRole('option', { selected: true })).toHaveText('Home');
+        await page.keyboard.press('Enter');
+      }
+      await expect(app.toast).toHaveText('Nested “Garden” in Home');
+      await expect(
+        page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Home' }),
+      ).toBeVisible();
+      return { id: seed.id('Garden'), values: { parent_id: seed.id('Home') } };
+    },
+  },
   indent: {
     via: 'Tab, or Indent in the row menu',
     seed: (s) => void s.task('Groceries').task('Milk'),

@@ -175,8 +175,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
     keys: ['m'],
     scope: 'target',
     group: 'Outline',
-    label: 'Move to an area, Inbox, or under an item…',
-    actions: ['area.move', 'move.under'],
+    label: 'Move to an area, Inbox, under an item; nest an area…',
+    actions: ['area.move', 'move.under', 'area.nest'],
   },
   {
     id: 'row-menu',

@@ -22,6 +22,8 @@ export interface Area extends RowBase {
   body: string;
   position: string;
   color: ColorId | null;
+  /** The top-level area this is a sub-area of; null = top-level area (contract §2, two levels). */
+  parent_id: string | null;
 }
 
 export interface Item extends RowBase {
@@ -89,6 +91,8 @@ export type ConflictRule =
   | 'assignee_unavailable'
   | 'edit_in_trash'
   | 'restore_to_inbox'
+  | 'restore_to_top_level'
+  | 'area_too_deep'
   | 'missing_row'
   | 'row_exists'
   | 'unknown_table'

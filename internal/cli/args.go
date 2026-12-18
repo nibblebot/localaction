@@ -24,7 +24,8 @@ var flagTable = map[string]flagDef{
 	// Verb flags.
 	"area":      {"ID", "area"},
 	"inbox":     {"", "the Inbox (no area)"},
-	"parent":    {"ID", "parent task"},
+	"parent":    {"ID", "parent task (tasks) or parent area (areas)"},
+	"top":       {"", "move an area to the top level"},
 	"before":    {"ID", "place right before this sibling"},
 	"after":     {"ID", "place right after this sibling"},
 	"first":     {"", "place first among its siblings"},

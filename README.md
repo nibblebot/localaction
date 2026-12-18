@@ -2,9 +2,9 @@
 
 **Offline-first, self-hosted task manager with multi-device sync.**
 
-Areas and tasks nested to any depth, with dates, assignees, notes, and saved views; deletes go to
-Trash and undo always brings them back. One Go binary owns a SQLite database, serves the web app,
-and doubles as a command-line client that scripts and agents can drive.
+Areas with sub-areas and tasks nested to any depth, with dates, assignees, notes, and saved views;
+deletes go to Trash and undo always brings them back. One Go binary owns a SQLite database, serves
+the web app, and doubles as a command-line client that scripts and agents can drive.
 
 The web app is an installable PWA that keeps working offline: every edit applies at once and waits
 in a local outbox. The server applies commands in order, resolves conflicts by fixed rules (each
@@ -63,21 +63,21 @@ reachable three ways — the command palette, a keyboard shortcut, and the row's
 touch path). Nothing asks for confirmation: every change shows a toast with **Undo**, and deleted
 rows wait in Trash.
 
-| Keys                | Does                                                   |
-| ------------------- | ------------------------------------------------------ |
-| `Mod+K`             | Command palette: actions, go to anything, add to Inbox |
-| `q` / `n`           | Quick add to Inbox / new task in this view             |
-| `↑` / `↓`           | Move between rows                                      |
-| `Enter`             | Rename; on a row just added, starts the next row       |
-| `Tab` / `Shift+Tab` | Indent / outdent                                       |
-| `Alt+Shift+↑` / `↓` | Move up / down                                         |
-| `Space`             | Complete / reopen                                      |
-| `o` / `m`           | Open as the focused view / move to an area or item     |
-| `d` / `p` / `b`     | Date / assignee / backlog                              |
-| `Delete`            | Delete (to Trash)                                      |
-| `Mod+Z`             | Undo                                                   |
-| `?`                 | All shortcuts                                          |
-| `/`                 | Edit the view's query (`+Area @Person !date text`)     |
+| Keys                | Does                                                                |
+| ------------------- | ------------------------------------------------------------------- |
+| `Mod+K`             | Command palette: actions, go to anything, add to Inbox              |
+| `q` / `n`           | Quick add to Inbox / new task in this view                          |
+| `↑` / `↓`           | Move between rows                                                   |
+| `Enter`             | Rename; on a row just added, starts the next row                    |
+| `Tab` / `Shift+Tab` | Indent / outdent                                                    |
+| `Alt+Shift+↑` / `↓` | Move up / down                                                      |
+| `Space`             | Complete / reopen                                                   |
+| `o` / `m`           | Open as the focused view / move to an area or item, or nest an area |
+| `d` / `p` / `b`     | Date / assignee / backlog                                           |
+| `Delete`            | Delete (to Trash)                                                   |
+| `Mod+Z`             | Undo                                                                |
+| `?`                 | All shortcuts                                                       |
+| `/`                 | Edit the view's query (`+Area @Person !date text`)                  |
 
 `Mod` is ⌘ on macOS and Ctrl elsewhere. Below 768px the navigation moves into a drawer and a bottom
 bar holds Menu, Search, and Quick add. The sync badge says whether changes are synced, pending, or

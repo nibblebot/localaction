@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 )
@@ -10,6 +11,20 @@ func runAddArea(c *call) error {
 		return err
 	}
 	values := map[string]any{"name": strings.Join(c.args, " ")}
+	if c.p.has("parent") {
+		st, err := c.state()
+		if err != nil {
+			return err
+		}
+		parent, err := st.resolveIn(c.p.get("parent"), "--parent", "area")
+		if err != nil {
+			return err
+		}
+		if err := st.nestErr("", parent.row); err != nil {
+			return err
+		}
+		values["parent_id"] = parent.id
+	}
 	if c.p.has("color") {
 		values["color"] = c.p.get("color")
 	}
@@ -275,7 +290,7 @@ func runMv(c *call) error {
 	if err := c.argCount(1, 1); err != nil {
 		return err
 	}
-	where, err := c.p.exclusive("area", "inbox", "parent")
+	where, err := c.p.exclusive("area", "inbox", "parent", "top")
 	if err != nil {
 		return err
 	}
@@ -291,7 +306,7 @@ func runMv(c *call) error {
 	case shift != "" && (where != "" || order != ""):
 		return usageErr("--%s cannot be combined with placement or order flags", shift)
 	case where == "" && order == "" && shift == "":
-		return usageErr("mv needs a placement (--area, --inbox, --parent), an order (--before, --after, " +
+		return usageErr("mv needs a placement (--area, --inbox, --parent, --top), an order (--before, --after, " +
 			"--first, --last, --up, --down), or --indent/--outdent")
 	case (order == "up" || order == "down") && where != "":
 		return usageErr("--%s reorders within the current placement; it cannot be combined with --%s", order, where)
@@ -305,13 +320,21 @@ func runMv(c *call) error {
 		return err
 	}
 	switch t.table {
-	case "areas", "views":
+	case "areas":
+		if where == "area" || where == "inbox" || shift != "" {
+			return usageErr("--%s is for tasks; an area nests with --parent or --top and reorders with --before, "+
+				"--after, --first, --last, --up, or --down", cmp.Or(where, shift))
+		}
+		return c.mvArea(st, t, where, order)
+	case "views":
 		if where != "" || shift != "" {
-			return usageErr("a %s has no placement; reorder it with --before, --after, --first, --last, --up, or --down",
-				singular(t.table))
+			return usageErr("a view has no placement; reorder it with --before, --after, --first, --last, --up, or --down")
 		}
 		return c.mvFlat(st, t, order)
 	case "items":
+		if where == "top" {
+			return usageErr("--top moves an area to the top level; a task goes to an area (--area), the Inbox (--inbox), or under a task (--parent)")
+		}
 	default:
 		return usageErr("a %s cannot be moved", singular(t.table))
 	}
@@ -429,7 +452,96 @@ func orderIndex(others []keyed, r row, sibID, order string) (int, error) {
 	return at, nil
 }
 
-// mvFlat reorders an area or view.
+// nestErr reports why an area cannot be nested under the area parent: it is itself, a sub-area (areas
+// nest two levels deep), or in Trash; or, when area is the id of an existing area, because that area
+// has live sub-areas of its own. area "" is a new area. These are the cases the server would turn
+// into area_too_deep, a no-op move, or a top-level create; the CLI fails before sending.
+func (s *state) nestErr(area string, parent row) error {
+	id := str(parent, "id")
+	switch {
+	case id == area:
+		return usageErr("an area cannot be nested in itself")
+	case str(parent, "parent_id") != "":
+		return usageErr("areas nest two levels deep: %s is a sub-area, so nothing can nest under it", id)
+	case area != "" && len(s.liveAreas(area, "")) > 0:
+		return usageErr("areas nest two levels deep: %s has sub-areas, so it cannot become one", area)
+	case s.areaInTrash(parent):
+		return usageErr("area %s is in Trash; restore it or pick another parent", id)
+	}
+	return nil
+}
+
+// mvArea nests, un-nests, and reorders an area. Siblings are the areas with the same parent: a
+// placement flag (--parent, --top) names the new parent, order flags position the area among its
+// siblings there, and --before/--after alone use that sibling's parent. Depth is checked against
+// current state before anything is sent (nestErr). The command always carries the new position
+// (contract §3); re-spacing moves stay in the destination's sibling group.
+func (c *call) mvArea(st *state, t target, where, order string) error {
+	var parent, sib target
+	var err error
+	if where == "parent" {
+		if parent, err = st.resolveIn(c.p.get("parent"), "--parent", "area"); err != nil {
+			return err
+		}
+	}
+	if order == "before" || order == "after" {
+		if sib, err = st.resolveIn(c.p.get(order), "--"+order, "area"); err != nil {
+			return err
+		}
+		if sib.id == t.id {
+			return usageErr("--%s names the area being moved", order)
+		}
+	}
+	cmd := map[string]any{"op": "move", "table": "areas", "id": t.id}
+	p := &planned{cmd: cmd, subject: t.row, derived: []string{"position"}, extends: true}
+	switch {
+	case where == "parent":
+		cmd["parent_id"] = parent.id
+	case where == "top":
+		cmd["parent_id"] = nil
+	case sib.id != "":
+		p.derived = append(p.derived, "parent_id")
+	}
+	p.fill = func(cmd map[string]any) ([]map[string]any, error) {
+		from := str(t.row, "parent_id")
+		to := from
+		switch {
+		case where == "parent":
+			to = parent.id
+		case where == "top":
+			to = ""
+		case sib.id != "":
+			to = str(sib.row, "parent_id")
+		}
+		if sib.id != "" && where != "" && str(sib.row, "parent_id") != to {
+			return nil, usageErr("--%s %s is not under the parent --%s names", order, sib.id, where)
+		}
+		if to != from && to != "" {
+			if err := st.nestErr(t.id, st.rows["areas"][to]); err != nil {
+				return nil, err
+			}
+		}
+		if sib.id != "" && where == "" {
+			cmd["parent_id"] = nullable(to)
+		}
+		others := keysOf(st.liveAreas(to, t.id))
+		index := len(others) // a placement flag alone appends
+		if order != "" {
+			if index, err = orderIndex(others, t.row, sib.id, order); err != nil {
+				return nil, err
+			}
+		}
+		if to == from && (order == "" || (!deleted(t.row) && index == indexAmong(others, t.row))) {
+			return nil, errNoChange
+		}
+		position, respace := keyAt(others, index)
+		cmd["position"] = position
+		return flatMoves("areas", respace), nil
+	}
+	return c.write([]*planned{p})
+}
+
+// mvFlat reorders a view.
 func (c *call) mvFlat(st *state, t target, order string) error {
 	var sib target
 	if order == "before" || order == "after" {

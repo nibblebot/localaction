@@ -1,15 +1,28 @@
 // Pickers for actions that take a value: date (native date input plus quick picks), person
-// (search, or create a new person), colour (the contract palette), and move-to (Inbox, an area,
-// or under another item).
+// (search, or create a new person), colour (the contract palette), move-to (Inbox, an area, or
+// under another item), and nest-in (the area an area goes inside, or the top level).
 import { createMemo, createSignal, For, Show, useContext } from 'solid-js';
-import { checkAction, moveUnderTargets, type EntityRef } from '../actions/index.ts';
+import {
+  areaNestTargets,
+  checkAction,
+  moveUnderTargets,
+  type EntityRef,
+} from '../actions/index.ts';
 import { COLORS } from '../contract.ts';
-import { comparePosition, effectiveAreaId } from '../model/tree.ts';
+import { effectiveAreaId } from '../model/tree.ts';
 import { addDays, weekStart } from '../views/index.ts';
 import { AppContext } from './app.ts';
 import Combobox, { type ComboOption } from './Combobox.tsx';
 import Dialog, { DialogHeader } from './Dialog.tsx';
-import { colorHex, itemTitle, refName, rowName, shortDayLabel } from './format.ts';
+import {
+  areaLabel,
+  colorHex,
+  itemTitle,
+  liveAreas,
+  refName,
+  rowName,
+  shortDayLabel,
+} from './format.ts';
 import { rankEntries, type Rankable } from './rank.ts';
 
 export function DatePicker(props: { target: EntityRef }) {
@@ -201,11 +214,11 @@ export function MovePicker(props: { target: EntityRef; area: boolean; under: boo
           run: () => app.finish('area.move', props.target, { area_id: null }),
         });
       }
-      for (const area of Object.values(tables.areas).sort(comparePosition)) {
-        if (area.deleted_at !== null || area.id === item.area_id) continue;
+      for (const area of liveAreas(tables)) {
+        if (area.id === item.area_id) continue;
         out.push({
           id: `area:${area.id}`,
-          label: rowName(area),
+          label: areaLabel(tables, area),
           dot: colorHex(area.color),
           group: 'Areas',
           run: () => app.finish('area.move', props.target, { area_id: area.id }),
@@ -221,7 +234,7 @@ export function MovePicker(props: { target: EntityRef; area: boolean; under: boo
           id: `item:${dest.id}`,
           label: itemTitle(dest),
           icon: 'check',
-          detail: [area ? rowName(area) : 'Inbox', parent ? itemTitle(parent) : null]
+          detail: [area ? areaLabel(tables, area) : 'Inbox', parent ? itemTitle(parent) : null]
             .filter(Boolean)
             .join(' › '),
           group: 'Under an item',
@@ -247,6 +260,55 @@ export function MovePicker(props: { target: EntityRef; area: boolean; under: boo
         onQuery={setQuery}
         options={options()}
         empty="No matching destination."
+        mac={app.mac}
+      />
+    </Dialog>
+  );
+}
+
+/**
+ * Nest in area…: the top-level areas an area can go inside (`areaNestTargets`), plus "Top level"
+ * for a sub-area.
+ */
+export function AreaNestPicker(props: { target: EntityRef }) {
+  const app = useContext(AppContext);
+  const [query, setQuery] = createSignal('');
+  const name = () => refName(app.tables, props.target) ?? 'Untitled';
+  const options = createMemo((): Option[] => {
+    const tables = app.tables;
+    const area = tables.areas[props.target.id];
+    if (!area) return [];
+    const out: Option[] = [];
+    if (area.parent_id !== null) {
+      out.push({
+        id: 'top',
+        label: 'Top level',
+        icon: 'area',
+        group: 'Nest in',
+        run: () => app.finish('area.nest', props.target, { parent_id: null }),
+      });
+    }
+    for (const parent of areaNestTargets(tables, area.id)) {
+      out.push({
+        id: `area:${parent.id}`,
+        label: rowName(parent),
+        dot: colorHex(parent.color),
+        group: 'Nest in',
+        run: () => app.finish('area.nest', props.target, { parent_id: parent.id }),
+      });
+    }
+    return rankEntries(out, query(), 100);
+  });
+  return (
+    <Dialog label="Nest in area" class="sheet picker" onClose={() => app.closeDialog()}>
+      <DialogHeader title={`Nest “${name()}”`} onClose={() => app.closeDialog()} />
+      <Combobox
+        label="Area"
+        placeholder="Search areas…"
+        query={query()}
+        onQuery={setQuery}
+        options={options()}
+        empty="No area to nest it in."
         mac={app.mac}
       />
     </Dialog>

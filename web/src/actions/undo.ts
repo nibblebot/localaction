@@ -6,8 +6,9 @@ import type { Tables } from '../model/tree.ts';
 /**
  * The commands that undo `commands`, computed from `tables` as they were before `commands` ran:
  * `put` → `delete`, `delete` ↔ `restore`, `patch` → `patch` of the same columns back to their
- * previous values, `move` → `move` back to the previous placement and position. Returned in reverse
- * order. Every row a `patch` or `move` names must be in `tables`, and no row may appear twice.
+ * previous values, `move` → `move` back to the previous placement and position (an area move that
+ * names `parent_id` goes back to the previous parent). Returned in reverse order. Every row a
+ * `patch` or `move` names must be in `tables`, and no row may appear twice.
  */
 export function invertCommands(tables: Tables, commands: readonly Command[]): Command[] {
   return commands.map((command) => invertCommand(tables, command)).reverse();
@@ -39,15 +40,19 @@ function invertCommand(tables: Tables, c: Command): Command {
           position: item.position,
         };
       }
-      const row = present(
-        c.table === 'areas'
-          ? tables.areas[c.id]
-          : c.table === 'views'
-            ? tables.views[c.id]
-            : undefined,
-        c.table,
-        c.id,
-      );
+      if (c.table === 'areas') {
+        const area = present(tables.areas[c.id], c.table, c.id);
+        return 'parent_id' in c
+          ? {
+              op: 'move',
+              table: 'areas',
+              id: c.id,
+              parent_id: area.parent_id,
+              position: area.position,
+            }
+          : { op: 'move', table: 'areas', id: c.id, position: area.position };
+      }
+      const row = present(c.table === 'views' ? tables.views[c.id] : undefined, c.table, c.id);
       return { op: 'move', table: c.table, id: c.id, position: row.position };
     }
   }

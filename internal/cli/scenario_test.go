@@ -232,6 +232,10 @@ func TestCLIScenario(t *testing.T) {
 	if url, _ := withPhoto.Row["avatar"].(string); !commandpkg.ValidAvatar(url) || !strings.HasPrefix(url, "data:image/jpeg;base64,") {
 		t.Fatalf("avatar.set: avatar %.40q", url)
 	}
+	if r := sc.run("", "", "show", ann.ID); r.code != 0 || !strings.Contains(r.stdout, "\navatar: image/jpeg, ") ||
+		strings.Contains(r.stdout, "base64") {
+		t.Fatalf("show prints the photo whole or not at all\n%s", r)
+	}
 	wantRow(t, sc.one("avatar.clear", "set", ann.ID, "--no-avatar"), "avatar", nil)
 	sc.fail("", exitUsage, "usage", "set", home.ID, "--avatar", photo)
 	sc.fail("", exitUsage, "usage", "set", ann.ID, "--avatar", filepath.Join(t.TempDir(), "missing.png"))

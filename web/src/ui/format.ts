@@ -36,6 +36,21 @@ export function rowName(row: Area | Person): string {
   return row.name.trim() === '' ? UNTITLED : row.name;
 }
 
+/**
+ * A person's fallback avatar text: the first letters of the first and last words of the name,
+ * uppercased ("Ann Lee Brown" → "AB", "ann" → "A"), or "?" for a blank name.
+ */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  const ends = words.length === 1 ? words : [words[0]!, words[words.length - 1]!];
+  // Array.from splits by code point, so a name starting with an emoji or astral letter stays whole.
+  return ends
+    .map((word) => Array.from(word)[0])
+    .join('')
+    .toLocaleUpperCase();
+}
+
 /** The ref an item is addressed by in actions: every item is a task. */
 export function itemRef(item: Pick<Item, 'id'>): EntityRef {
   return { type: 'task', id: item.id };

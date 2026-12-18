@@ -30,6 +30,7 @@ import {
   type ViewDef,
 } from '../views/index.ts';
 import { AppContext, baseName, queryTitle } from './app.ts';
+import Avatar from './Avatar.tsx';
 import { colorHex, dayLabel, isOverdue, itemTitle, longDayLabel, rowName } from './format.ts';
 import Icon from './Icon.tsx';
 import InlineText from './InlineText.tsx';
@@ -526,7 +527,9 @@ function ItemHeader(props: { item: Item; def: ViewDef }) {
             aria-label={assignee() ? `Assigned to ${rowName(assignee()!)}. Change` : 'Assign'}
             onClick={() => app.invoke('assignee.set', ref())}
           >
-            <Icon name="person" />
+            <Show when={assignee()} fallback={<Icon name="person" />}>
+              {(person) => <Avatar person={person()} />}
+            </Show>
             {assignee() ? rowName(assignee()!) : 'Assign'}
           </button>
           <Show when={assignee()}>
@@ -557,7 +560,15 @@ function PersonHeader(props: { person: Person; def: ViewDef }) {
     <header class="pane-header">
       <p class="eyebrow">Person · open and backlog items</p>
       <div class="title-row">
-        <Icon name="person" class="title-icon" />
+        <button
+          type="button"
+          class="avatar-button"
+          aria-haspopup="dialog"
+          aria-label={`${props.person.avatar === null ? 'Add a photo of' : 'Change the photo of'} ${rowName(props.person)}`}
+          onClick={() => app.invoke('avatar.set', ref())}
+        >
+          <Avatar person={props.person} size="large" />
+        </button>
         <h1 id="pane-title" class="pane-title" tabindex="-1">
           <InlineText
             class="title-input"

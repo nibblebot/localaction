@@ -40,7 +40,15 @@ function area(id: string, fields: Partial<Area> = {}): Area {
 }
 
 function person(id: string, fields: Partial<Person> = {}): Person {
-  return { id, name: id, created_at: T0, updated_at: T0, deleted_at: null, ...fields };
+  return {
+    id,
+    name: id,
+    avatar: null,
+    created_at: T0,
+    updated_at: T0,
+    deleted_at: null,
+    ...fields,
+  };
 }
 
 function tables(rows: { areas?: Area[]; items?: Item[]; people?: Person[] } = {}): Tables {
@@ -379,6 +387,28 @@ describe('validation', () => {
       [{ op: 'patch', table: 'areas', id: 'x', values: { color: 'teal' } }, 'bad_value'],
       [{ op: 'patch', table: 'views', id: 'x', values: { sort: '-rank' } }, 'bad_value'],
       [{ op: 'patch', table: 'views', id: 'x', values: { scope: { type: 'area' } } }, 'bad_value'],
+      [
+        { op: 'patch', table: 'people', id: 'x', values: { avatar: 'https://x/a.png' } },
+        'bad_value',
+      ],
+      [
+        { op: 'patch', table: 'people', id: 'x', values: { avatar: 'data:image/gif;base64,R0lG' } },
+        'bad_value',
+      ],
+      [
+        { op: 'patch', table: 'people', id: 'x', values: { avatar: 'data:image/png;base64,abc' } },
+        'bad_value',
+      ],
+      [
+        {
+          op: 'patch',
+          table: 'people',
+          id: 'x',
+          values: { avatar: `data:image/jpeg;base64,${'A'.repeat(65_536)}` },
+        },
+        'bad_value',
+      ],
+      [{ op: 'patch', table: 'items', id: 'x', values: { avatar: null } }, 'unknown_column'],
     ];
     for (const [command, code] of cases) {
       expect({ command, code: validateCommand(command)?.code }).toEqual({ command, code });
@@ -414,6 +444,19 @@ describe('validation', () => {
         },
       },
       { op: 'restore', table: 'people', id: 'x' },
+      {
+        op: 'put',
+        table: 'people',
+        id: 'x',
+        values: { name: 'A', avatar: 'data:image/png;base64,iVBORw0KGgo=' },
+      },
+      {
+        op: 'patch',
+        table: 'people',
+        id: 'x',
+        values: { avatar: 'data:image/webp;base64,UklGRg==' },
+      },
+      { op: 'patch', table: 'people', id: 'x', values: { avatar: null } },
     ];
     for (const command of ok)
       expect({ command, error: validateCommand(command) }).toEqual({ command, error: null });

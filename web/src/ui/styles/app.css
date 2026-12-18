@@ -194,6 +194,66 @@ button.chip:active {
   height: 14px;
 }
 
+/* A person's photo, or their initials over a quiet neutral when they have none. */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-active);
+  color: var(--text-secondary);
+  font-size: calc(var(--avatar-sm) * 0.45);
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+
+.avatar[data-initials]::before {
+  content: attr(data-initials);
+}
+
+.avatar.large {
+  width: var(--avatar-lg);
+  height: var(--avatar-lg);
+  font-size: calc(var(--avatar-lg) * 0.4);
+}
+
+.avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: var(--icon-button-control);
+  min-height: var(--icon-button-control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) {
+  .avatar-button:hover .avatar {
+    outline: 2px solid var(--border-strong);
+    outline-offset: 1px;
+  }
+}
+
+.avatar-button:active .avatar {
+  outline: 2px solid var(--accent-border);
+  outline-offset: 1px;
+}
+
 .dot.empty {
   border: 1.5px dashed var(--border-strong);
 }
@@ -1310,6 +1370,77 @@ select[aria-invalid='true'] {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
   gap: var(--space-2);
+}
+
+.avatar-current {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.avatar-current .muted {
+  font-size: var(--text-sm);
+}
+
+/* The image fitted in a square stage; the crop square dims everything outside it. */
+.crop-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, var(--crop-stage));
+  aspect-ratio: 1;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--surface-active);
+}
+
+.crop-frame {
+  position: relative;
+  max-height: 100%;
+  overflow: hidden;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+.crop-frame:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.crop-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.crop-square {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 100vmax var(--backdrop);
+  pointer-events: none;
+}
+
+.crop-help {
+  font-size: var(--text-sm);
+}
+
+.field input[type='range'] {
+  min-height: var(--icon-button-control);
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+  touch-action: manipulation;
+}
+
+/* The file input is visually hidden inside its button-styled label; show its keyboard focus. */
+.file-button:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .swatch {

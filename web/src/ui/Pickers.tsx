@@ -94,7 +94,7 @@ export function PersonPicker(props: { target: EntityRef }) {
       people.map((person) => ({
         id: person.id,
         label: rowName(person),
-        icon: 'person' as const,
+        person,
         detail: person.id === current ? 'Assigned' : undefined,
         run: () =>
           person.id === current

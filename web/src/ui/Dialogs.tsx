@@ -2,6 +2,7 @@
 import { Match, Switch, useContext } from 'solid-js';
 import ActionMenu from './ActionMenu.tsx';
 import { AppContext, type DialogState } from './app.ts';
+import AvatarDialog from './AvatarDialog.tsx';
 import Dialog from './Dialog.tsx';
 import { CreateDialog, NoteDialog, QuickAdd } from './Forms.tsx';
 import GuideSheet from './GuideSheet.tsx';
@@ -44,6 +45,7 @@ export default function Dialogs() {
       <Match when={of('date')}>{(d) => <DatePicker target={d().ref} />}</Match>
       <Match when={of('person')}>{(d) => <PersonPicker target={d().ref} />}</Match>
       <Match when={of('color')}>{(d) => <ColorPicker target={d().ref} />}</Match>
+      <Match when={of('avatar')}>{(d) => <AvatarDialog target={d().ref} />}</Match>
       <Match when={of('move')}>
         {(d) => <MovePicker target={d().ref} area={d().area} under={d().under} />}
       </Match>

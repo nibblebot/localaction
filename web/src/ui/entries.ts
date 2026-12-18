@@ -56,6 +56,7 @@ const REORDERS: readonly {
 const PICKERS: Partial<Record<EntityActionId, true>> = {
   'note.edit': true,
   'color.set': true,
+  'avatar.set': true,
   'date.set': true,
   'assignee.set': true,
   'area.move': true,

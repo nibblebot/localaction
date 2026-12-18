@@ -8,6 +8,7 @@ import type { Page } from '@playwright/test';
 import type { ActionId } from '../src/actions/index.ts';
 import type { AppDriver } from './app.ts';
 import { expect, test } from './fixtures.ts';
+import { png, redBlue, RED } from './images.ts';
 import { expectCommand, REGISTRY, type Expected } from './registry.ts';
 import { Seed } from './seed.ts';
 
@@ -182,6 +183,43 @@ const JOURNEYS: Record<ActionId, Journey> = {
       await app.press(app.dialog('Change colour').getByRole('button', { name: 'Blue' }));
       await expect(app.page.getByRole('button', { name: 'Colour: Blue' })).toBeVisible();
       return { id: seed.id('Home'), table: 'areas', values: { color: 'blue' } };
+    },
+  },
+  'avatar.set': {
+    via: 'the photo button on a person, or their header menu; choose an image and save',
+    seed: (s) => void s.person('Ada'),
+    start: (s) => `#/p/${s.id('Ada')}`,
+    async run({ app, page, mobile, seed }) {
+      if (mobile) await app.headerMenu('Ada', 'Set photo…');
+      else await app.press(page.getByRole('button', { name: 'Add a photo of Ada' }));
+      const dialog = app.dialog('Photo');
+      await dialog.getByLabel('Choose image').setInputFiles(redBlue());
+      await expect(dialog.getByRole('application', { name: 'Photo crop' })).toBeVisible();
+      await app.press(dialog.getByRole('button', { name: 'Save photo' }));
+      await expect(dialog).toHaveCount(0);
+      await expect(app.toast).toHaveText('Set the photo of “Ada”');
+      const photo = page.getByRole('button', { name: 'Change the photo of Ada' });
+      await expect(photo.locator('img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+      return { id: seed.id('Ada') };
+    },
+  },
+  'avatar.clear': {
+    via: 'the palette on a person, or their header menu',
+    seed: (s) =>
+      void s.person('Ada', {
+        avatar: `data:image/png;base64,${png(4, 4, () => RED).toString('base64')}`,
+      }),
+    start: (s) => `#/p/${s.id('Ada')}`,
+    async run({ app, page, mobile, seed }) {
+      const photo = page.getByRole('button', { name: 'Change the photo of Ada' });
+      await expect(photo.locator('img')).toBeVisible();
+      if (mobile) await app.headerMenu('Ada', 'Remove photo');
+      else await app.palette('remove photo', 'Remove photo');
+      await expect(app.toast).toHaveText('Removed the photo of “Ada”');
+      await expect(
+        page.getByRole('button', { name: 'Add a photo of Ada' }).locator('.avatar'),
+      ).toHaveAttribute('data-initials', 'A');
+      return { id: seed.id('Ada'), values: { avatar: null } };
     },
   },
   'date.set': {

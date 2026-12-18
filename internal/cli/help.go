@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/nibblebot/localaction/internal/contract"
@@ -32,6 +33,7 @@ var exTaskRow = `{"area_id":null,"assignee_id":null,"body":"Two coats","complete
 
 func helpEntries() []helpEntry {
 	colors := strings.Join(contract.Enum("color"), ", ")
+	avatarSize := strconv.Itoa(contract.Avatar().Size)
 	return []helpEntry{
 		{
 			path:    "add",
@@ -136,16 +138,21 @@ not in Trash). --json prints {"table","row"} plus "children" (items), "contents"
 			path:    "set",
 			summary: "change fields of a row (one patch command)",
 			about: `localaction set <id> [--title T|--name T] [--body TEXT|-] [--color C|--no-color]
-                [--date D|--no-date] [--assignee ID|--unassign] [--status open|backlog]
+                [--avatar FILE|--no-avatar] [--date D|--no-date] [--assignee ID|--unassign]
+                [--status open|backlog]
 
 Sends one patch with every field given. --title and --name both rename: tasks have a title,
-areas, people, and views a name. --status done is what "localaction done" sends. Editing a row
-in Trash applies but reports conflict edit_in_trash (exit 5).`,
+areas, people, and views a name. --avatar reads a PNG, JPEG, or GIF file and sends its centred
+square, scaled to ` + avatarSize + ` pixels, as the person's photo (the web app lets you pick the
+square). --status done is what "localaction done" sends. Editing a row in Trash applies but
+reports conflict edit_in_trash (exit 5).`,
 			flags: []string{
 				"--title T, --name T  rename (any row but a conflict)",
 				"--body TEXT|-        (area, task) note; - reads it from stdin",
 				"--color C            (area) " + colors,
 				"--no-color           (area) clear the colour",
+				"--avatar FILE        (person) photo from a PNG, JPEG, or GIF file",
+				"--no-avatar          (person) remove the photo",
 				"--date D             (task) YYYY-MM-DD, today, tomorrow, or +N days",
 				"--no-date            (task) clear the date",
 				"--assignee ID        (task) assign to this person",

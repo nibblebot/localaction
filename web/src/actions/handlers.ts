@@ -11,6 +11,7 @@ import {
   type TableName,
   type Values,
 } from '../contract.ts';
+import { isValidAvatar } from '../sync/schema.ts';
 import { isItemInTrash, isSelfOrDescendant, type Placement, type Tables } from '../model/tree.ts';
 import {
   insertionIndex,
@@ -231,6 +232,7 @@ function refOf(s: Subject): EntityRef {
 const anyRow = (s: Subject): Subject => s;
 const itemRow = (s: Subject): Item | null => (s.table === 'items' ? s.row : null);
 const areaRow = (s: Subject): Area | null => (s.table === 'areas' ? s.row : null);
+const personRow = (s: Subject): Person | null => (s.table === 'people' ? s.row : null);
 
 interface EntityHooks<A extends EntityActionId, R> {
   /** Target-only state checks beyond the registry type and Trash. */
@@ -428,6 +430,16 @@ export const ACTION_HANDLERS: { readonly [A in ActionId]: ActionHandler<A> } = {
   }),
   'color.set': onEntity('color.set', areaRow, {
     plan: (ctx, area, { color }) => patchPlan(ctx.tables, 'areas', area, { color }),
+  }),
+  'avatar.set': onEntity('avatar.set', personRow, {
+    plan: (ctx, person, { avatar }) =>
+      isValidAvatar(avatar)
+        ? patchPlan(ctx.tables, 'people', person, { avatar })
+        : no('invalid_value'),
+  }),
+  'avatar.clear': onEntity('avatar.clear', personRow, {
+    check: (_tables, person) => (person.avatar === null ? 'unset' : null),
+    plan: (ctx, person) => patchPlan(ctx.tables, 'people', person, { avatar: null }),
   }),
   'date.set': onEntity('date.set', itemRow, {
     plan: (ctx, item, { date }) =>

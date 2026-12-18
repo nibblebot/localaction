@@ -40,6 +40,8 @@ export interface Item extends RowBase {
 
 export interface Person extends RowBase {
   name: string;
+  /** The person's square photo as a base64 data URL ({@link AVATAR}), or null. */
+  avatar: string | null;
 }
 
 export type ViewScope =
@@ -215,6 +217,13 @@ export interface ActionDef {
 }
 
 export const ACTIONS: readonly ActionDef[] = contractJson.actions as ActionDef[];
+
+/** Bounds of a person's photo (§3): a base64 data URL of `size`×`size` pixels. */
+export const AVATAR: {
+  readonly size: number;
+  readonly max_length: number;
+  readonly media_types: readonly string[];
+} = contractJson.avatar;
 
 export const COLORS: readonly { id: ColorId; label: string; hex: string }[] =
   contractJson.colors as { id: ColorId; label: string; hex: string }[];

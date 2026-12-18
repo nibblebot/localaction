@@ -1,6 +1,8 @@
 // The searchable list behind the palette and the pickers: an ARIA combobox (the text field keeps
 // focus) driving a listbox through aria-activedescendant. Options may be grouped under headings.
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from 'solid-js';
+import type { Person } from '../contract.ts';
+import Avatar from './Avatar.tsx';
 import Icon, { type IconName } from './Icon.tsx';
 import { comboKeys } from './shortcuts.ts';
 
@@ -17,6 +19,8 @@ export interface ComboOption {
   icon?: IconName;
   /** An area colour shown as a dot instead of an icon. */
   dot?: string | null;
+  /** A person shown by their avatar instead of an icon. */
+  person?: Pick<Person, 'name' | 'avatar'>;
   run: () => void;
 }
 
@@ -166,7 +170,16 @@ export default function Combobox(props: ComboboxProps) {
                     <Show
                       when={entry().option.dot !== undefined}
                       fallback={
-                        <Show when={entry().option.icon}>{(name) => <Icon name={name()} />}</Show>
+                        <Show
+                          when={entry().option.person}
+                          fallback={
+                            <Show when={entry().option.icon}>
+                              {(name) => <Icon name={name()} />}
+                            </Show>
+                          }
+                        >
+                          {(person) => <Avatar person={person()} />}
+                        </Show>
                       }
                     >
                       <span

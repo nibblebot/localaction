@@ -25,6 +25,8 @@ const SAMPLE_ARGS: { [A in EntityActionId]: ArgsOf<A> } = {
   open: {},
   reorder: { to: 'first' },
   'color.set': { color: 'pink' },
+  'avatar.set': { avatar: 'data:image/png;base64,iVBORw0KGgo=' },
+  'avatar.clear': {},
   'date.set': { date: '2027-01-04' },
   'date.clear': {},
   'assignee.set': { assignee_id: 'ann' },

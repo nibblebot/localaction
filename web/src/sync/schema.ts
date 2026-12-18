@@ -2,7 +2,14 @@
 // op, value rules, and the stateless validation the server applies before accepting a command. The
 // optimistic apply skips a command this module rejects, because the server would reject it too.
 import { generateKeyBetween } from 'fractional-indexing';
-import { COLORS, TABLES, type ApiError, type RejectCode, type TableName } from '../contract.ts';
+import {
+  AVATAR,
+  COLORS,
+  TABLES,
+  type ApiError,
+  type RejectCode,
+  type TableName,
+} from '../contract.ts';
 
 export const STATUSES = ['open', 'backlog', 'done'] as const;
 export const GROUP_BYS = ['none', 'status', 'area', 'date', 'assignee'] as const;
@@ -37,7 +44,7 @@ export const COLUMNS: { readonly [T in TableName]: readonly string[] } = {
     'updated_at',
     'deleted_at',
   ],
-  people: ['id', 'name', 'created_at', 'updated_at', 'deleted_at'],
+  people: ['id', 'name', 'created_at', 'updated_at', 'deleted_at', 'avatar'],
   views: [
     'id',
     'name',
@@ -97,7 +104,7 @@ const RULES: { readonly [T in TableName]: TableRules } = {
     move: ['parent_id', 'area_id', 'position'],
     softDelete: true,
   },
-  people: { put: { name: true }, patch: ['name'], softDelete: true },
+  people: { put: { name: true, avatar: false }, patch: ['name', 'avatar'], softDelete: true },
   views: {
     put: { name: true, scope: true, filter: false, group_by: false, sort: false, position: false },
     patch: ['name', 'scope', 'filter', 'group_by', 'sort'],
@@ -140,6 +147,15 @@ export function isValidPosition(value: unknown): value is string {
       return false;
     }
   }
+}
+
+const BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+/** A person's photo as §3 allows it: a base64 data URL of a contract media type, not too long. */
+export function isValidAvatar(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > AVATAR.max_length) return false;
+  const m = /^data:([^;,]+);base64,(.+)$/.exec(value);
+  return m !== null && AVATAR.media_types.includes(m[1]!) && BASE64_RE.test(m[2]!);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -208,6 +224,7 @@ const VALUE_RULES: Record<string, (v: unknown) => boolean> = {
   body: (v) => typeof v === 'string',
   status: (v) => isEnum(STATUSES, v),
   color: nullable((v) => typeof v === 'string' && COLOR_IDS.has(v)),
+  avatar: nullable(isValidAvatar),
   date: nullable(isValidDate),
   assignee_id: nullable(isValidId),
   parent_id: nullable(isValidId),

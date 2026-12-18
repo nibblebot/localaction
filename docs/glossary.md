@@ -15,6 +15,8 @@ in [`ux.md`](./ux.md).
 - **Root task** — a task with no parent. Roots carry the area (`area_id`, none = Inbox); descendants
   inherit their root's area. Only roots move between areas.
 - **Person** — an assignee label, not a login. An item has at most one assignee.
+- **Avatar** — how a person appears next to their name: their **photo** (a square the user cropped,
+  stored inline on the person as `avatar`) or, without one, their initials.
 - **Note** — the Markdown `body` of an area or task; one per row.
 - **Status** — `open`, `backlog`, or `done`, stored on every item and never derived from children.
   `completed_at` is set exactly while an item is done. A done or backlog item hides its subtree in a

@@ -97,6 +97,11 @@ func (a *applier) put() error {
 			vals["completed_at"] = a.now
 		}
 		siblings = func() (string, []any) { return itemSiblings(vals["parent_id"], vals["area_id"]) }
+	case "areas":
+		if err := a.resolveAreaPutPlacement(vals); err != nil {
+			return err
+		}
+		siblings = func() (string, []any) { return areaSiblings(vals["parent_id"]) }
 	default:
 		if a.spec.canWrite(OpPut, "position") {
 			siblings = func() (string, []any) { return "1 = 1", nil }
@@ -140,7 +145,9 @@ func (a *applier) resolvePutPlacement(vals map[string]any) error {
 		exists, trashed, err = a.itemTrash(target)
 	case vals["area_id"] != nil:
 		key, target = "area_id", vals["area_id"].(string)
-		exists, trashed, err = a.deletedState("areas", target)
+		var st areaState
+		st, err = a.areaState(target)
+		exists, trashed = st.exists, st.trashed
 	default:
 		return nil
 	}
@@ -153,6 +160,34 @@ func (a *applier) resolvePutPlacement(vals map[string]any) error {
 	}
 	a.conflict(rule, map[string]any{key: target})
 	vals["parent_id"], vals["area_id"] = nil, nil
+	return nil
+}
+
+// resolveAreaPutPlacement applies placement_missing, placement_trashed, and area_too_deep (the
+// first that hits): a new area under a parent that is missing, in Trash, or itself a sub-area is
+// created at the top level.
+func (a *applier) resolveAreaPutPlacement(vals map[string]any) error {
+	parent, ok := vals["parent_id"].(string)
+	if !ok {
+		return nil
+	}
+	st, err := a.areaState(parent)
+	if err != nil {
+		return err
+	}
+	var rule string
+	switch {
+	case !st.exists:
+		rule = contract.RulePlacementMissing
+	case st.trashed:
+		rule = contract.RulePlacementTrashed
+	case st.parent != "":
+		rule = contract.RuleAreaTooDeep
+	default:
+		return nil
+	}
+	a.conflict(rule, map[string]any{"parent_id": parent})
+	vals["parent_id"] = nil
 	return nil
 }
 
@@ -216,7 +251,44 @@ func (a *applier) move() error {
 			vals["position"] = pos
 		}
 	}
+	if _, ok := vals["parent_id"]; ok && a.cmd.Table == "areas" {
+		rule, err := a.areaMoveRule(vals["parent_id"])
+		if err != nil {
+			return err
+		}
+		if rule != "" {
+			a.conflict(rule, maps.Clone(a.cmd.Values))
+			return nil
+		}
+	}
 	return a.edit(vals)
+}
+
+// areaMoveRule returns the rule that turns an area move under parent into a no-op, if any. The
+// first that hits wins: move_target_missing, area_too_deep (the parent is a sub-area, or the area
+// has sub-areas of its own), move_target_trashed. A move to the top level always applies.
+func (a *applier) areaMoveRule(parent any) (string, error) {
+	id, ok := parent.(string)
+	if !ok {
+		return "", nil
+	}
+	st, err := a.areaState(id)
+	if err != nil || !st.exists {
+		return contract.RuleMoveTargetMissing, err
+	}
+	if st.parent != "" {
+		return contract.RuleAreaTooDeep, nil
+	}
+	nested, err := a.hasLiveSubAreas(a.cmd.ID)
+	switch {
+	case err != nil:
+		return "", err
+	case nested:
+		return contract.RuleAreaTooDeep, nil
+	case st.trashed:
+		return contract.RuleMoveTargetTrashed, nil
+	}
+	return "", nil
 }
 
 // moveRule returns the placement rule that turns an item move into a no-op, if any. The first
@@ -238,13 +310,13 @@ func (a *applier) moveRule(parent, area any) (string, error) {
 			return contract.RuleMoveTargetTrashed, nil
 		}
 	case area != nil:
-		exists, deleted, err := a.deletedState("areas", area.(string))
+		st, err := a.areaState(area.(string))
 		switch {
 		case err != nil:
 			return "", err
-		case !exists:
+		case !st.exists:
 			return contract.RuleMoveTargetMissing, nil
-		case deleted:
+		case st.trashed:
 			return contract.RuleMoveTargetTrashed, nil
 		}
 	}
@@ -259,9 +331,14 @@ func (a *applier) edit(vals map[string]any) error {
 	}
 	var trashed bool
 	var err error
-	if a.cmd.Table == "items" {
+	switch a.cmd.Table {
+	case "items":
 		_, trashed, err = a.itemTrash(a.cmd.ID)
-	} else {
+	case "areas":
+		var st areaState
+		st, err = a.areaState(a.cmd.ID)
+		trashed = st.trashed
+	default:
 		_, trashed, err = a.deletedState(a.cmd.Table, a.cmd.ID)
 	}
 	if err != nil {
@@ -285,13 +362,32 @@ func (a *applier) restore(row store.Row) error {
 		return nil
 	}
 	vals := map[string]any{"deleted_at": nil}
+	if parent, ok := row["parent_id"].(string); ok && a.cmd.Table == "areas" {
+		st, err := a.areaState(parent)
+		if err != nil {
+			return err
+		}
+		if st.trashed || st.parent != "" {
+			a.conflict(contract.RuleRestoreToTop, map[string]any{
+				"parent_id": parent, "position": row["position"],
+			})
+			where, args := areaSiblings(nil)
+			pos, err := a.appendPosition("areas", where+" AND id <> ?", append(args, a.cmd.ID)...)
+			if err != nil {
+				return err
+			}
+			vals["parent_id"], vals["position"] = nil, pos
+		}
+	}
 	if a.cmd.Table == "items" {
 		var trashed bool
 		var err error
 		if parent, ok := row["parent_id"].(string); ok {
 			_, trashed, err = a.itemTrash(parent)
 		} else if area, ok := row["area_id"].(string); ok {
-			_, trashed, err = a.deletedState("areas", area)
+			var st areaState
+			st, err = a.areaState(area)
+			trashed = st.trashed
 		}
 		if err != nil {
 			return err
@@ -380,6 +476,14 @@ func itemSiblings(parent, area any) (string, []any) {
 	}
 }
 
+// areaSiblings returns the WHERE clause selecting the areas under parent (nil = top level).
+func areaSiblings(parent any) (string, []any) {
+	if parent == nil {
+		return "parent_id IS NULL", nil
+	}
+	return "parent_id = ?", []any{parent}
+}
+
 // appendPosition returns a key after the greatest position among the selected rows, deleted
 // rows included.
 func (a *applier) appendPosition(table, where string, args ...any) (string, error) {
@@ -403,8 +507,52 @@ func (a *applier) deletedState(table, id string) (exists, deleted bool, err erro
 	return err == nil, deletedAt.Valid, err
 }
 
+// areaState is what the placement rules need to know about an area.
+type areaState struct {
+	exists  bool
+	trashed bool   // it or an ancestor area is deleted (contract §2 "Trash")
+	parent  string // its parent_id; "" for a top-level area
+}
+
+// areaState reads the area's parent and whether it is in Trash.
+func (a *applier) areaState(id string) (areaState, error) {
+	var st areaState
+	cur := id
+	for range maxDepth {
+		var parent, deletedAt sql.NullString
+		err := a.tx.QueryRowContext(a.ctx, `SELECT parent_id, deleted_at FROM areas WHERE id = ?`, cur).
+			Scan(&parent, &deletedAt)
+		switch {
+		case errors.Is(err, sql.ErrNoRows) && cur == id:
+			return st, nil
+		case err != nil:
+			return st, err
+		}
+		if cur == id {
+			st.exists, st.parent = true, parent.String
+		}
+		if deletedAt.Valid {
+			st.trashed = true
+			return st, nil
+		}
+		if !parent.Valid {
+			return st, nil
+		}
+		cur = parent.String
+	}
+	return st, fmt.Errorf("parents of area %s nest deeper than %d", id, maxDepth)
+}
+
+// hasLiveSubAreas reports whether an area that is not deleted itself names id as its parent.
+func (a *applier) hasLiveSubAreas(id string) (bool, error) {
+	var n int
+	err := a.tx.QueryRowContext(a.ctx,
+		`SELECT EXISTS (SELECT 1 FROM areas WHERE parent_id = ? AND deleted_at IS NULL)`, id).Scan(&n)
+	return n == 1, err
+}
+
 // itemTrash reports whether the item exists and whether it is in Trash: it, an ancestor, or its
-// root's area is deleted (contract §2).
+// root's area is in Trash (contract §2).
 func (a *applier) itemTrash(id string) (exists, trashed bool, err error) {
 	cur := id
 	for range maxDepth {
@@ -422,8 +570,8 @@ func (a *applier) itemTrash(id string) (exists, trashed bool, err error) {
 		case parent.Valid:
 			cur = parent.String
 		case area.Valid:
-			_, deleted, err := a.deletedState("areas", area.String)
-			return true, deleted, err
+			st, err := a.areaState(area.String)
+			return true, st.trashed, err
 		default:
 			return true, false, nil
 		}

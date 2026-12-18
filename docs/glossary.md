@@ -6,9 +6,9 @@ in [`ux.md`](./ux.md).
 
 ## Things you track
 
-- **Area** — a flat, ongoing container with no end state: name, colour, note, position. Areas never
-  nest and have no date, assignee, or status. Deleting an area sends everything in it to Trash with
-  it; restoring the area brings it all back.
+- **Area** — a flat, ongoing container with no end state: name, colour, icon, note, position. Areas
+  never nest and have no date, assignee, or status. Deleting an area sends everything in it to Trash
+  with it; restoring the area brings it all back.
 - **Item** — a row of `items`: a task. Items form one tree.
 - **Task** — the unit of action. It sits under another task, to any depth, or loose as a root in an
   area or the Inbox.

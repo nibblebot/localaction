@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "tables": [
     "areas",
     "items",
@@ -20,6 +20,20 @@
       "pink",
       "amber",
       "gray"
+    ],
+    "icon": [
+      "home",
+      "work",
+      "health",
+      "learn",
+      "money",
+      "shop",
+      "travel",
+      "star",
+      "nature",
+      "code",
+      "music",
+      "family"
     ],
     "scope": [
       "all",
@@ -76,6 +90,56 @@
       "id": "gray",
       "label": "Gray",
       "hex": "#9aa3ad"
+    }
+  ],
+  "icons": [
+    {
+      "id": "home",
+      "label": "Home"
+    },
+    {
+      "id": "work",
+      "label": "Work"
+    },
+    {
+      "id": "health",
+      "label": "Health"
+    },
+    {
+      "id": "learn",
+      "label": "Learning"
+    },
+    {
+      "id": "money",
+      "label": "Money"
+    },
+    {
+      "id": "shop",
+      "label": "Shopping"
+    },
+    {
+      "id": "travel",
+      "label": "Travel"
+    },
+    {
+      "id": "star",
+      "label": "Star"
+    },
+    {
+      "id": "nature",
+      "label": "Nature"
+    },
+    {
+      "id": "code",
+      "label": "Code"
+    },
+    {
+      "id": "music",
+      "label": "Music"
+    },
+    {
+      "id": "family",
+      "label": "Family"
     }
   ],
   "conflict_rules": [
@@ -345,6 +409,24 @@
         ]
       },
       "cli": "set <id> --color <color>|--no-color",
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
+    },
+    {
+      "id": "icon.set",
+      "label": "Change icon",
+      "applies_to": [
+        "area"
+      ],
+      "command": {
+        "op": "patch",
+        "columns": [
+          "icon"
+        ]
+      },
+      "cli": "set <id> --icon <icon>|--no-icon",
       "conflict_rules": [
         "missing_row",
         "edit_in_trash"

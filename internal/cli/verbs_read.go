@@ -282,6 +282,9 @@ func (c *call) lsTable(st *state, table string) error {
 			if col := str(r, "color"); col != "" {
 				c.printf("  (%s)", col)
 			}
+			if icon := str(r, "icon"); icon != "" {
+				c.printf("  [%s]", icon)
+			}
 		case "people":
 			c.printf("%s  %s", id, cmp.Or(str(r, "name"), "(unnamed)"))
 		case "views":
@@ -412,7 +415,7 @@ func runShow(c *call) error {
 }
 
 var preferredColumns = []string{"id", "title", "name", "status", "date", "assignee_id", "area_id",
-	"parent_id", "position", "color", "rule", "op", "row_table", "row_id", "seq", "client_id", "client_seq",
+	"parent_id", "position", "color", "icon", "rule", "op", "row_table", "row_id", "seq", "client_id", "client_seq",
 	"scope", "filter", "group_by", "sort", "body", "command", "detail", "created_at", "updated_at",
 	"completed_at", "deleted_at"}
 

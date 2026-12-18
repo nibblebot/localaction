@@ -1,6 +1,6 @@
 // Display helpers: names, date chips, timestamps, and live counts. Pure.
 import type { EntityRef } from '../actions/index.ts';
-import { COLORS, type Area, type Item, type Person } from '../contract.ts';
+import { COLORS, type Area, type AreaIconId, type Item, type Person } from '../contract.ts';
 import {
   addDays,
   isoWeekday,
@@ -23,6 +23,17 @@ export function viewIcon(view: ViewDef): IconName {
 /** The hex of an area colour from the contract palette, or null for none. */
 export function colorHex(color: Area['color']): string | null {
   return COLORS.find((c) => c.id === color)?.hex ?? null;
+}
+
+/** How an area is marked wherever it appears: its icon in its colour, else its colour dot. */
+export interface AreaLook {
+  /** `colorHex` of the area colour. */
+  hex: string | null;
+  icon: AreaIconId | null;
+}
+
+export function areaLook(area: Pick<Area, 'color' | 'icon'>): AreaLook {
+  return { hex: colorHex(area.color), icon: area.icon };
 }
 
 /** What an untitled row shows. */

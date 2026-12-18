@@ -9,6 +9,20 @@ export const TABLES: readonly TableName[] = ['areas', 'items', 'people', 'views'
 
 export type Status = 'open' | 'backlog' | 'done';
 export type ColorId = 'purple' | 'blue' | 'green' | 'pink' | 'amber' | 'gray';
+/** An area icon (`contract.json` → `icons`); the sprite draws it as `area-<id>-icon`. */
+export type AreaIconId =
+  | 'home'
+  | 'work'
+  | 'health'
+  | 'learn'
+  | 'money'
+  | 'shop'
+  | 'travel'
+  | 'star'
+  | 'nature'
+  | 'code'
+  | 'music'
+  | 'family';
 
 export interface RowBase {
   id: string;
@@ -22,6 +36,8 @@ export interface Area extends RowBase {
   body: string;
   position: string;
   color: ColorId | null;
+  /** Drawn in the area's colour; null keeps the colour dot. */
+  icon: AreaIconId | null;
 }
 
 export interface Item extends RowBase {
@@ -218,6 +234,11 @@ export const ACTIONS: readonly ActionDef[] = contractJson.actions as ActionDef[]
 
 export const COLORS: readonly { id: ColorId; label: string; hex: string }[] =
   contractJson.colors as { id: ColorId; label: string; hex: string }[];
+
+export const AREA_ICONS: readonly { id: AreaIconId; label: string }[] = contractJson.icons as {
+  id: AreaIconId;
+  label: string;
+}[];
 
 export const CONFLICT_RULES: readonly { id: ConflictRule; summary: string }[] =
   contractJson.conflict_rules as { id: ConflictRule; summary: string }[];

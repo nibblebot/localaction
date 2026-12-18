@@ -32,11 +32,12 @@ var exTaskRow = `{"area_id":null,"assignee_id":null,"body":"Two coats","complete
 
 func helpEntries() []helpEntry {
 	colors := strings.Join(contract.Enum("color"), ", ")
+	icons := strings.Join(contract.Enum("icon"), ", ")
 	return []helpEntry{
 		{
 			path:    "add",
 			summary: "create an area, task, or person",
-			about: `localaction add area <name> [--color C] [--body TEXT|-]
+			about: `localaction add area <name> [--color C] [--icon I] [--body TEXT|-]
 localaction add task <title> [--parent ID|--area ID] [--date D] [--assignee ID]
                      [--status open|backlog] [--body TEXT|-] [--before ID|--after ID]
 localaction add person <name>
@@ -57,9 +58,10 @@ placement.`,
 				"--status S           (task) open (default) or backlog",
 				"--body TEXT|-        (area, task) note; - reads it from stdin",
 				"--color C            (area) " + colors,
+				"--icon I             (area) " + icons,
 			},
 			examples: []string{
-				"$ localaction add area Home --color blue",
+				"$ localaction add area Home --color blue --icon home",
 				"created area " + exArea + ": Home",
 				"$ localaction add task Renovate --area 0b6c1d2e",
 				"created task " + exParent + ": Renovate",
@@ -107,7 +109,7 @@ lines read "<short id> <[ ] open | [-] backlog | [x] done> <title>" plus the dat
 				"$ localaction ls tasks --status open,backlog --date-to today --json",
 				`[` + exTaskRow + `]`,
 				"$ localaction ls trash --json",
-				`[{"table":"areas","id":"` + exArea + `","row":{"body":"","color":"blue","created_at":"…","deleted_at":"2026-12-06T10:00:00.000Z","id":"` + exArea + `","name":"Home","position":"a0","updated_at":"…"}}]`,
+				`[{"table":"areas","id":"` + exArea + `","row":{"body":"","color":"blue","created_at":"…","deleted_at":"2026-12-06T10:00:00.000Z","icon":"home","id":"` + exArea + `","name":"Home","position":"a0","updated_at":"…"}}]`,
 			},
 		},
 		{
@@ -136,7 +138,8 @@ not in Trash). --json prints {"table","row"} plus "children" (items), "contents"
 			path:    "set",
 			summary: "change fields of a row (one patch command)",
 			about: `localaction set <id> [--title T|--name T] [--body TEXT|-] [--color C|--no-color]
-                [--date D|--no-date] [--assignee ID|--unassign] [--status open|backlog]
+                [--icon I|--no-icon] [--date D|--no-date] [--assignee ID|--unassign]
+                [--status open|backlog]
 
 Sends one patch with every field given. --title and --name both rename: tasks have a title,
 areas, people, and views a name. --status done is what "localaction done" sends. Editing a row
@@ -146,6 +149,8 @@ in Trash applies but reports conflict edit_in_trash (exit 5).`,
 				"--body TEXT|-        (area, task) note; - reads it from stdin",
 				"--color C            (area) " + colors,
 				"--no-color           (area) clear the colour",
+				"--icon I             (area) " + icons,
+				"--no-icon            (area) clear the icon",
 				"--date D             (task) YYYY-MM-DD, today, tomorrow, or +N days",
 				"--no-date            (task) clear the date",
 				"--assignee ID        (task) assign to this person",

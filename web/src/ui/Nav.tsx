@@ -6,7 +6,8 @@ import type { Area, Person, View } from '../contract.ts';
 import { comparePosition } from '../model/tree.ts';
 import { evaluateView, personFocusView, type ViewDef } from '../views/index.ts';
 import { AppContext } from './app.ts';
-import { colorHex, resultCount, rowName, viewIcon } from './format.ts';
+import AreaMark from './AreaMark.tsx';
+import { areaLook, resultCount, rowName, viewIcon } from './format.ts';
 import Icon from './Icon.tsx';
 import { formatRoute, sameRoute, type Route } from './router.ts';
 import { shortcutById, formatCombo } from './shortcuts.ts';
@@ -89,13 +90,7 @@ function AreaLink(props: { area: Area; inDrawer: boolean }) {
       route={{ type: 'area', id: props.area.id }}
       label={rowName(props.area)}
       count={count()}
-      icon={
-        <span
-          class="dot"
-          style={{ background: colorHex(props.area.color) ?? 'transparent' }}
-          aria-hidden="true"
-        />
-      }
+      icon={<AreaMark look={areaLook(props.area)} />}
       inDrawer={props.inDrawer}
     />
   );

@@ -31,6 +31,7 @@ export type ShortcutId =
   | 'unassign'
   | 'note'
   | 'color'
+  | 'icon'
   | 'child-add'
   | 'delete'
   | 'restore'
@@ -256,6 +257,14 @@ export const SHORTCUTS: readonly Shortcut[] = [
     group: 'Edit',
     label: 'Change colour (areas)',
     actions: ['color.set'],
+  },
+  {
+    id: 'icon',
+    keys: ['i'],
+    scope: 'target',
+    group: 'Edit',
+    label: 'Change icon (areas)',
+    actions: ['icon.set'],
   },
   {
     id: 'delete',

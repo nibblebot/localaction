@@ -20,7 +20,7 @@ import { AppContext, queryTitle, refOfRow } from './app.ts';
 import CodePreview, { codePreview } from './CodePreview.tsx';
 import { createCodeSuggest } from './CodeSuggest.tsx';
 import { viewPlacement } from './create.ts';
-import { itemTitle, nodesCount, rowName, timestampLabel } from './format.ts';
+import { colorHex, itemTitle, nodesCount, rowName, timestampLabel } from './format.ts';
 import Icon from './Icon.tsx';
 import { OutlineContext } from './outline.ts';
 import OutlineRow from './OutlineRow.tsx';
@@ -43,11 +43,24 @@ function OutlineGroup(props: {
   def: ViewDef;
   fallbackLabel: string;
 }) {
+  const app = useContext(AppContext);
   const headingId = createUniqueId();
+  // An area's group heads with the area's icon, when it has one.
+  const area = () =>
+    props.group.key.startsWith('area:') ? app.tables.areas[props.group.key.slice(5)] : undefined;
   return (
     <section class="group" aria-labelledby={props.group.label === null ? undefined : headingId}>
       <Show when={props.group.label !== null}>
         <h2 class="group-head" id={headingId}>
+          <Show when={area()?.icon}>
+            {(icon) => (
+              <Icon
+                name={`area-${icon()}`}
+                class="area-icon"
+                color={colorHex(area()?.color ?? null)}
+              />
+            )}
+          </Show>
           <span>{props.group.label}</span>
           <span class="count">{nodesCount(props.group.rows, props.def)}</span>
         </h2>
@@ -91,16 +104,29 @@ function TrashRow(props: { entry: EntityRow }) {
       class="row-item"
     >
       <div class="row trash-row">
-        <Icon
-          name={
-            props.entry.table === 'areas'
-              ? 'area'
-              : props.entry.table === 'people'
-                ? 'person'
-                : 'check'
+        <Show
+          when={props.entry.table === 'areas' ? props.entry.row.icon : null}
+          fallback={
+            <Icon
+              name={
+                props.entry.table === 'areas'
+                  ? 'area'
+                  : props.entry.table === 'people'
+                    ? 'person'
+                    : 'check'
+              }
+              class="kind-icon"
+            />
           }
-          class="kind-icon"
-        />
+        >
+          {(icon) => (
+            <Icon
+              name={`area-${icon()}`}
+              class="kind-icon"
+              color={props.entry.table === 'areas' ? colorHex(props.entry.row.color) : null}
+            />
+          )}
+        </Show>
         <span class="row-title-text">{name()}</span>
         <span class="row-meta" id={metaId}>
           <span class="chip quiet">{TRASH_TYPE[props.entry.table]}</span>

@@ -1,6 +1,8 @@
 // The searchable list behind the palette and the pickers: an ARIA combobox (the text field keeps
 // focus) driving a listbox through aria-activedescendant. Options may be grouped under headings.
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from 'solid-js';
+import AreaMark from './AreaMark.tsx';
+import type { AreaLook } from './format.ts';
 import Icon, { type IconName } from './Icon.tsx';
 import { comboKeys } from './shortcuts.ts';
 
@@ -15,8 +17,8 @@ export interface ComboOption {
   /** Shortcut combo to show, e.g. `Mod+k`. */
   combo?: string;
   icon?: IconName;
-  /** An area colour shown as a dot instead of an icon. */
-  dot?: string | null;
+  /** An area's mark (its icon or colour dot) shown instead of `icon`. */
+  mark?: AreaLook;
   run: () => void;
 }
 
@@ -164,16 +166,12 @@ export default function Combobox(props: ComboboxProps) {
                     class={['combobox-option', { active: active() === entry().index }]}
                   >
                     <Show
-                      when={entry().option.dot !== undefined}
+                      when={entry().option.mark}
                       fallback={
                         <Show when={entry().option.icon}>{(name) => <Icon name={name()} />}</Show>
                       }
                     >
-                      <span
-                        class="dot"
-                        style={{ background: entry().option.dot ?? 'transparent' }}
-                        aria-hidden="true"
-                      />
+                      {(mark) => <AreaMark look={mark()} />}
                     </Show>
                     <span class="combobox-label">{entry().option.label}</span>
                     <Show when={entry().option.detail}>

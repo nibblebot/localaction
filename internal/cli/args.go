@@ -38,6 +38,8 @@ var flagTable = map[string]flagDef{
 	"body":      {"TEXT|-", "note text; - reads it from stdin"},
 	"color":     {"C", "area colour: purple, blue, green, pink, amber, gray"},
 	"no-color":  {"", "clear the area colour"},
+	"icon":      {"I", "area icon: home, work, health, learn, money, shop, travel, star, nature, code, music, family"},
+	"no-icon":   {"", "clear the area icon"},
 	"date":      {"D", "date: YYYY-MM-DD, today, tomorrow, or +N days"},
 	"no-date":   {"", "clear the date"},
 	"assignee":  {"ID", "person id"},

@@ -25,11 +25,17 @@ The navigation lists, top to bottom:
 
 - **Search…** (wide screens only) — opens the palette and shows its shortcut.
 - **Views** — saved views by position, each with its live count, then **New view**.
-- **Areas** — colour dot, name, and open-item count; **+** creates an area.
+- **Areas** — mark (the area's icon in its colour, else its colour dot), name, and open-item count;
+  **+** creates an area.
 - **People** — by name, with the count of their open and backlog items; **+** creates a person.
 - **Conflicts** — with the count of undismissed conflicts.
 - A footer with the sync badge and buttons for the Getting started sheet and the keyboard shortcut
   sheet.
+
+An area's **mark** is its icon (`i`, or **Change icon…**) drawn in its colour, or, without an icon,
+its colour dot. It appears wherever the area is offered or named: the navigation, the area header,
+the palette, the Move to picker, the `+area` suggestions and preview of the add fields, and — only
+when the area has an icon — its group heading (grouped by area) and its Trash row.
 
 Counts include nested rows. Done rows count only in views whose filter asks for `done`; Trash counts
 every row.
@@ -66,8 +72,8 @@ One renderer draws every view: a header, the view engine's groups, and an add fi
 **Header.**
 
 - A saved view shows its name and **Edit view**.
-- An **area** shows the "Area" eyebrow, its colour button, an editable name, **Save as view**, the
-  actions menu button, and its note.
+- An **area** shows the "Area" eyebrow, its colour button (showing the area's mark), an editable
+  name, **Save as view**, the actions menu button, and its note.
 - A **task** shows a breadcrumb (area or Inbox, then its ancestors), a completion checkbox, an
   editable title, **Save as view**, the actions menu button, then chips for the **Backlog** toggle
   (disabled while done), the date (with clear), and the assignee (with unassign), and its note.
@@ -307,6 +313,7 @@ Where each key works:
 | `Shift+P`               | target   | Unassign                                               |
 | `e`                     | target   | Edit note                                              |
 | `c`                     | target   | Change colour (areas)                                  |
+| `i`                     | target   | Change icon (areas)                                    |
 | `Delete` or `Backspace` | target   | Delete (undo brings it back)                           |
 | `r`                     | target   | Restore from Trash                                     |
 
@@ -350,6 +357,7 @@ the text parses as one, the query ([Palette queries](#drafts)).
 - **Assign** — a searchable list of people; typing a new name offers **New person “…”**, which
   creates the person and assigns them as one undo step; **Unassign** when someone is assigned.
 - **Colour** — the area palette from `contract.json` plus **No colour**.
+- **Icon** — the area icons from `contract.json`, drawn in the area's colour, plus **No icon**.
 - **Move to** — one searchable list of Inbox and areas (for root tasks) and tasks to move under,
   each with its breadcrumb. `m` opens it with every destination that applies; the row menu offers
   **Move to area…** and **Move under…** separately.

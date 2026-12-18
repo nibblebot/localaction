@@ -1,5 +1,5 @@
 // Action layer types: the target, arguments, and result of every registry action (contract §10).
-import type { ColorId, Command } from '../contract.ts';
+import type { AreaIconId, ColorId, Command } from '../contract.ts';
 import type { Placement, Tables } from '../model/tree.ts';
 
 /** Entity types a target names; every item is a `task`. */
@@ -47,7 +47,7 @@ export type NoArgs = Record<string, never>;
 export interface ActionSignatures {
   'area.create': {
     target: AreaCreateTarget;
-    args: { name: string; body?: string; color?: ColorId | null };
+    args: { name: string; body?: string; color?: ColorId | null; icon?: AreaIconId | null };
   };
   'task.create': { target: ItemCreateTarget; args: ItemCreateArgs };
   'person.create': { target: null; args: { name: string } };
@@ -59,6 +59,7 @@ export interface ActionSignatures {
   open: { target: EntityRef; args: NoArgs };
   reorder: { target: EntityRef; args: ReorderArgs };
   'color.set': { target: EntityRef; args: { color: ColorId | null } };
+  'icon.set': { target: EntityRef; args: { icon: AreaIconId | null } };
   'date.set': { target: EntityRef; args: { date: string } };
   'date.clear': { target: EntityRef; args: NoArgs };
   'assignee.set': { target: EntityRef; args: { assignee_id: string } };

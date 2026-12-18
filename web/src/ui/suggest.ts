@@ -14,7 +14,7 @@ import {
 } from '../model/codes.ts';
 import { comparePosition, type Tables } from '../model/tree.ts';
 import { isValidDay, resolveDateExpr } from '../views/index.ts';
-import { colorHex, rowName, shortDayLabel } from './format.ts';
+import { areaLook, rowName, shortDayLabel, type AreaLook } from './format.ts';
 import type { IconName } from './Icon.tsx';
 import { rankEntries, startsWords, type Rankable } from './rank.ts';
 
@@ -31,8 +31,8 @@ export interface CodeSuggestion {
   detail?: string;
   /** 'area' | 'inbox' | 'person' | 'calendar'. */
   icon: IconName;
-  /** Areas only: the area colour (`colorHex`), shown as a dot instead of the icon. */
-  dot?: string | null;
+  /** Areas only: the area's mark (`areaLook`), shown instead of the icon. */
+  mark?: AreaLook;
   /**
    * The code that replaces the typed one: `formatRef` output (`+Home`, `@"Aunt May"`, `@id:p1`),
    * `+inbox`, `@none`, `!tomorrow`.
@@ -227,7 +227,7 @@ function options(sigil: Sigil, tables: Tables, today: string): Option[] {
               id: `area:${area.id}`,
               label: rowName(area),
               icon: 'area',
-              dot: colorHex(area.color),
+              mark: areaLook(area),
               code: formatRef('+', 'area', area.id, tables),
             }),
           ),

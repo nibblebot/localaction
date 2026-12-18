@@ -198,6 +198,16 @@ button.chip:active {
   border: 1.5px dashed var(--border-strong);
 }
 
+/* An area icon: the area's hue comes inline (`Icon` `color`); without a colour, muted ink. */
+.area-icon {
+  color: var(--text-muted);
+}
+
+.area-icon.large {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+
 .count {
   font-size: var(--text-label);
   font-variant-numeric: tabular-nums;
@@ -383,6 +393,11 @@ kbd {
 
 .nav-link .icon {
   color: var(--text-muted);
+}
+
+/* A colour dot centres in the icon column, so areas with and without icons align. */
+.nav-link .dot {
+  margin-inline: calc((var(--icon-sm) - 8px) / 2);
 }
 
 @media (hover: hover) {
@@ -577,6 +592,11 @@ kbd {
 .color-button .dot.large {
   width: 16px;
   height: 16px;
+}
+
+.color-button .area-icon.large {
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
 }
 
 .header-meta {

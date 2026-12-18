@@ -12,6 +12,7 @@ export function area(id: string, fields: Partial<Area> = {}): Area {
     body: '',
     position: 'a0',
     color: null,
+    icon: null,
     created_at: STAMP,
     updated_at: STAMP,
     deleted_at: null,

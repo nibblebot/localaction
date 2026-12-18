@@ -1,15 +1,16 @@
 // Pickers for actions that take a value: date (native date input plus quick picks), person
-// (search, or create a new person), colour (the contract palette), and move-to (Inbox, an area,
-// or under another item).
+// (search, or create a new person), colour (the contract palette), icon (the contract's area
+// icons, drawn in the area colour), and move-to (Inbox, an area, or under another item).
 import { createMemo, createSignal, For, Show, useContext } from 'solid-js';
 import { checkAction, moveUnderTargets, type EntityRef } from '../actions/index.ts';
-import { COLORS } from '../contract.ts';
+import { AREA_ICONS, COLORS } from '../contract.ts';
 import { comparePosition, effectiveAreaId } from '../model/tree.ts';
 import { addDays, weekStart } from '../views/index.ts';
 import { AppContext } from './app.ts';
 import Combobox, { type ComboOption } from './Combobox.tsx';
 import Dialog, { DialogHeader } from './Dialog.tsx';
-import { colorHex, itemTitle, refName, rowName, shortDayLabel } from './format.ts';
+import { areaLook, colorHex, itemTitle, refName, rowName, shortDayLabel } from './format.ts';
+import Icon from './Icon.tsx';
 import { rankEntries, type Rankable } from './rank.ts';
 
 export function DatePicker(props: { target: EntityRef }) {
@@ -182,6 +183,46 @@ export function ColorPicker(props: { target: EntityRef }) {
   );
 }
 
+export function IconPicker(props: { target: EntityRef }) {
+  const app = useContext(AppContext);
+  const area = () => app.tables.areas[props.target.id];
+  const name = () => refName(app.tables, props.target) ?? 'Untitled';
+  const hex = () => colorHex(area()?.color ?? null);
+  return (
+    <Dialog label="Change icon" class="sheet small" onClose={() => app.closeDialog()}>
+      <DialogHeader title={`Icon of “${name()}”`} onClose={() => app.closeDialog()} />
+      <div class="swatches" role="group" aria-label="Icons">
+        <For each={AREA_ICONS}>
+          {(icon) => (
+            <button
+              type="button"
+              class="swatch"
+              aria-pressed={area()?.icon === icon.id ? 'true' : 'false'}
+              onClick={() => app.finish('icon.set', props.target, { icon: icon.id })}
+            >
+              <Icon name={`area-${icon.id}`} class="area-icon large" color={hex()} />
+              {icon.label}
+            </button>
+          )}
+        </For>
+        <button
+          type="button"
+          class="swatch"
+          aria-pressed={area()?.icon === null ? 'true' : 'false'}
+          onClick={() => app.finish('icon.set', props.target, { icon: null })}
+        >
+          <span
+            class={['dot', 'large', { empty: hex() === null }]}
+            style={{ background: hex() ?? 'transparent' }}
+            aria-hidden="true"
+          />
+          No icon
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
 export function MovePicker(props: { target: EntityRef; area: boolean; under: boolean }) {
   const app = useContext(AppContext);
   const [query, setQuery] = createSignal('');
@@ -206,7 +247,7 @@ export function MovePicker(props: { target: EntityRef; area: boolean; under: boo
         out.push({
           id: `area:${area.id}`,
           label: rowName(area),
-          dot: colorHex(area.color),
+          mark: areaLook(area),
           group: 'Areas',
           run: () => app.finish('area.move', props.target, { area_id: area.id }),
         });

@@ -383,6 +383,7 @@ export const ACTION_HANDLERS: { readonly [A in ActionId]: ActionHandler<A> } = {
       const values: Values = { name: args.name, position: slot.position };
       if (args.body !== undefined) values.body = args.body;
       if (args.color !== undefined) values.color = args.color;
+      if (args.icon !== undefined) values.icon = args.icon;
       return commandPlan(ctx.tables, [
         { op: 'put', table: 'areas', id: ctx.newId(), values },
         ...areaMoves(slot.respace),
@@ -428,6 +429,9 @@ export const ACTION_HANDLERS: { readonly [A in ActionId]: ActionHandler<A> } = {
   }),
   'color.set': onEntity('color.set', areaRow, {
     plan: (ctx, area, { color }) => patchPlan(ctx.tables, 'areas', area, { color }),
+  }),
+  'icon.set': onEntity('icon.set', areaRow, {
+    plan: (ctx, area, { icon }) => patchPlan(ctx.tables, 'areas', area, { icon }),
   }),
   'date.set': onEntity('date.set', itemRow, {
     plan: (ctx, item, { date }) =>

@@ -76,7 +76,14 @@ func TestEnumsCoverPaletteAndSeedValues(t *testing.T) {
 	if !slices.Equal(Enum("color"), palette) {
 		t.Errorf("color enum %v differs from palette %v", Enum("color"), palette)
 	}
-	for _, name := range []string{"status", "color", "scope", "group_by", "sort"} {
+	var icons []string
+	for _, icon := range Get().Icons {
+		icons = append(icons, icon.ID)
+	}
+	if !slices.Equal(Enum("icon"), icons) {
+		t.Errorf("icon enum %v differs from icon set %v", Enum("icon"), icons)
+	}
+	for _, name := range []string{"status", "color", "icon", "scope", "group_by", "sort"} {
 		if len(Enum(name)) == 0 {
 			t.Errorf("enum %s is empty", name)
 		}

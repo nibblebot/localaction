@@ -85,14 +85,14 @@ describe('codeCompletion', () => {
       id: 'area:work',
       label: 'Work',
       icon: 'area',
-      dot: '#7c5cff',
+      mark: { hex: '#7c5cff', icon: null },
       code: '+Work',
     });
     expect(areas?.[1]).toStrictEqual({
       id: 'area:home',
       label: 'Home',
       icon: 'area',
-      dot: null,
+      mark: { hex: null, icon: null },
       code: '+Home',
     });
     expect(areas?.at(-1)).toStrictEqual({

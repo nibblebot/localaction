@@ -7,8 +7,8 @@ means editing this file, `internal/contract/contract.json`, and the migrations t
 Machine-readable parts:
 
 - `internal/store/migrations/NNNN_*.sql` — the SQL schema; the highest `NNNN` is the schema version.
-- `internal/contract/contract.json` — schema version, area colours, conflict rule ids, error codes,
-  and the action registry shared by the palette and the CLI.
+- `internal/contract/contract.json` — schema version, area colours and icons, conflict rule ids,
+  error codes, and the action registry shared by the palette and the CLI.
 
 Spike findings that shaped this contract are recorded in [`spike.md`](./spike.md).
 
@@ -38,12 +38,12 @@ Spike findings that shaped this contract are recorded in [`spike.md`](./spike.md
 ## 2. Schema
 
 Defined by `internal/store/migrations/0001_init.sql`; `0002_logbook.sql` changes only seed rows
-(§9). `PRAGMA user_version` holds the schema version; `PRAGMA foreign_keys = ON` on every
-connection. Tables are `STRICT`.
+(§9); `0003_area_icon.sql` adds `areas.icon`. `PRAGMA user_version` holds the schema version;
+`PRAGMA foreign_keys = ON` on every connection. Tables are `STRICT`.
 
 | Table       | Purpose                                                                   |
 | ----------- | ------------------------------------------------------------------------- |
-| `areas`     | Flat, ongoing containers. Colour, note, position.                         |
+| `areas`     | Flat, ongoing containers. Colour, icon, note, position.                   |
 | `items`     | Tasks in one tree.                                                        |
 | `people`    | Assignee labels; a person is not a login.                                 |
 | `views`     | Saved view definitions (§9); six seed rows.                               |
@@ -62,6 +62,7 @@ Column summary (types and checks live in the migration):
 | `body`         | yes     | yes                       | —        | —       | —           |
 | `position`     | yes     | yes                       | —        | yes     | —           |
 | `color`        | yes     | —                         | —        | —       | —           |
+| `icon`         | yes     | —                         | —        | —       | —           |
 | `area_id`      | —       | roots only (null = Inbox) | —        | —       | —           |
 | `parent_id`    | —       | any item (null = root)    | —        | —       | —           |
 | `status`       | —       | `open`\|`backlog`\|`done` | —        | —       | —           |
@@ -127,17 +128,17 @@ touches server-managed columns and the log reads plainly.)
 
 | Table       | `put` (required in **bold**)                                                             | `patch`                                          | `move`                             | `delete`/`restore` |
 | ----------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------- | ------------------ |
-| `areas`     | **`name`**, `body`, `color`, `position`                                                  | `name`, `body`, `color`                          | `position`                         | yes                |
+| `areas`     | **`name`**, `body`, `color`, `icon`, `position`                                          | `name`, `body`, `color`, `icon`                  | `position`                         | yes                |
 | `items`     | **`title`**, `body`, `status`, `date`, `assignee_id`, `parent_id`, `area_id`, `position` | `title`, `body`, `status`, `date`, `assignee_id` | `parent_id`, `area_id`, `position` | yes                |
 | `people`    | **`name`**                                                                               | `name`                                           | —                                  | yes                |
 | `views`     | **`name`**, **`scope`**, `filter`, `group_by`, `sort`, `position`                        | `name`, `scope`, `filter`, `group_by`, `sort`    | `position`                         | yes                |
 | `conflicts` | —                                                                                        | —                                                | —                                  | yes (dismiss)      |
 
 Value rules: strings are strings (empty `title`/`name` allowed); `status`, `group_by`, `sort` are
-enums; `color` is a palette id from `contract.json` or null; `date` matches `YYYY-MM-DD` and is a
-real day; `scope`/`filter` follow §9; ids follow §1; `position` is a valid key (§1). Setting
-`status` to `done` stamps `completed_at` (a row that is already done keeps its stamp); any other
-status clears it.
+enums; `color` is a palette id from `contract.json` or null; `icon` is an id from `contract.json`'s
+`icons` or null; `date` matches `YYYY-MM-DD` and is a real day; `scope`/`filter` follow §9; ids
+follow §1; `position` is a valid key (§1). Setting `status` to `done` stamps `completed_at` (a row
+that is already done keeps its stamp); any other status clears it.
 
 ### Validation: hard reject versus conflict
 
@@ -339,7 +340,7 @@ form returns `{"changes": […], "cursor": <last seq returned or N>, "more": <bo
 back as stored text.
 
 **Schema** —
-`{"schema_version": 1, "tables": [{"name": "items", "columns": [{"name": "title", "type": "TEXT", "nullable": false}, …]}], "enums": {"status": […], "color": […], "group_by": […], "sort": […]}}`.
+`{"schema_version": 1, "tables": [{"name": "items", "columns": [{"name": "title", "type": "TEXT", "nullable": false}, …]}], "enums": {"status": […], "color": […], "icon": […], "group_by": […], "sort": […]}}`.
 
 ### Client obligations
 
@@ -551,6 +552,7 @@ the command it produces, the CLI verb, and the conflict rules it can trigger. St
 | `open`            | area, task, person | none (client view; CLI reads)                         | `show <id>`                                                  | none                                                                                       |
 | `reorder`         | area, task         | `move {position}` at the current placement            | `mv <id> --before/--after <id>, --first/--last, --up/--down` | `missing_row`, `edit_in_trash`                                                             |
 | `color.set`       | area               | `patch {color}`                                       | `set <id> --color <c>\|--no-color`                           | `missing_row`, `edit_in_trash`                                                             |
+| `icon.set`        | area               | `patch {icon}`                                        | `set <id> --icon <i>\|--no-icon`                             | `missing_row`, `edit_in_trash`                                                             |
 | `date.set`        | task               | `patch {date}`                                        | `set <id> --date <D>`                                        | `missing_row`, `edit_in_trash`                                                             |
 | `date.clear`      | task               | `patch {date: null}`                                  | `set <id> --no-date`                                         | `missing_row`, `edit_in_trash`                                                             |
 | `assignee.set`    | task               | `patch {assignee_id}`                                 | `set <id> --assignee <person-id>`                            | `assignee_unavailable`, `missing_row`, `edit_in_trash`                                     |
@@ -587,12 +589,12 @@ verb.
 
 | Verb                  | Arguments and flags                                                                                                                                                                                 |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `add area <name>`     | `--color C`, `--body TEXT\|-`                                                                                                                                                                       |
+| `add area <name>`     | `--color C`, `--icon I`, `--body TEXT\|-`                                                                                                                                                           |
 | `add task <title>`    | `--parent ID\|--area ID` (neither = Inbox), `--date D`, `--assignee ID`, `--status open\|backlog`, `--body TEXT\|-`, `--before ID\|--after ID`                                                      |
 | `add person <name>`   |                                                                                                                                                                                                     |
 | `ls [type]`           | type: `areas`, `tasks`, `people`, `views`, `trash` (default: open items as a tree); `--area ID\|--inbox`, `--parent ID`, `--status S[,S]`, `--assignee ID`, `--date-from D`, `--date-to D`, `--all` |
 | `show <id>`           | The row; plus children (items), contents (areas), or assigned items (people)                                                                                                                        |
-| `set <id>`            | `--title T`, `--name T`, `--body TEXT\|-`, `--color C\|--no-color`, `--date D\|--no-date`, `--assignee ID\|--unassign`, `--status open\|backlog`                                                    |
+| `set <id>`            | `--title T`, `--name T`, `--body TEXT\|-`, `--color C\|--no-color`, `--icon I\|--no-icon`, `--date D\|--no-date`, `--assignee ID\|--unassign`, `--status open\|backlog`                             |
 | `mv <id>`             | placement: `--area ID\|--inbox\|--parent ID`; order: `--before ID\|--after ID\|--first\|--last\|--up\|--down`; or `--indent\|--outdent`                                                             |
 | `done <id>…`          | Status `done`                                                                                                                                                                                       |
 | `reopen <id>…`        | Status `open`                                                                                                                                                                                       |

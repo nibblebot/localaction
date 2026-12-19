@@ -24,10 +24,14 @@ export function liveSiblings(
   return siblings(items, placement).filter((i) => i.deleted_at === null && i.id !== exceptId);
 }
 
-/** Non-deleted areas in sibling order. */
-export function liveAreas(areas: Record<string, Area>): Area[] {
+/** Non-deleted areas under `parentId` (null = top level) in sibling order, leaving out `exceptId`. */
+export function liveAreas(
+  areas: Record<string, Area>,
+  parentId: string | null,
+  exceptId?: string,
+): Area[] {
   return Object.values(areas)
-    .filter((a) => a.deleted_at === null)
+    .filter((a) => a.deleted_at === null && a.parent_id === parentId && a.id !== exceptId)
     .sort(comparePosition);
 }
 

@@ -3,14 +3,14 @@
 // commands, and undo — each with its shortcut.
 import { createMemo, createSignal, useContext } from 'solid-js';
 import type { EntityRef } from '../actions/index.ts';
-import { comparePosition, effectiveAreaId, isItemInTrash } from '../model/tree.ts';
+import { effectiveAreaId, isItemInTrash } from '../model/tree.ts';
 import { doneChoice, parseQuery, withDone } from '../views/index.ts';
 import { AppContext, baseName, queryTitle } from './app.ts';
 import { codeChips } from './CodePreview.tsx';
 import Combobox, { type ComboOption } from './Combobox.tsx';
 import Dialog from './Dialog.tsx';
 import { actionEntries } from './entries.ts';
-import { colorHex, itemTitle, refName, rowName, viewIcon } from './format.ts';
+import { areaLabel, colorHex, itemTitle, liveAreas, refName, rowName, viewIcon } from './format.ts';
 import { parseQuickAdd } from './quickadd.ts';
 import { rankEntries, type Rankable } from './rank.ts';
 import type { Route } from './router.ts';
@@ -63,11 +63,10 @@ export default function Palette(props: { target: EntityRef | null }) {
         run: go({ type: 'view', id: view.id }),
       });
     }
-    for (const area of Object.values(tables.areas).sort(comparePosition)) {
-      if (area.deleted_at !== null) continue;
+    for (const area of liveAreas(tables)) {
       add({
         id: `area:${area.id}`,
-        label: rowName(area),
+        label: areaLabel(tables, area),
         detail: 'Area',
         group: 'Go to',
         dot: colorHex(area.color),
@@ -124,6 +123,23 @@ export default function Palette(props: { target: EntityRef | null }) {
       keywords: 'add create area.create',
       run: then(() => app.openDialog({ type: 'new-area' })),
     });
+    const focusedArea = app.focus();
+    if (
+      focusedArea.kind === 'area' &&
+      focusedArea.area.deleted_at === null &&
+      focusedArea.area.parent_id === null
+    ) {
+      const parentId = focusedArea.area.id;
+      add({
+        id: 'new-sub-area',
+        label: 'New sub-area…',
+        detail: rowName(focusedArea.area),
+        group: 'Create',
+        icon: 'area',
+        keywords: 'add create area.create nested inside child',
+        run: then(() => app.openDialog({ type: 'new-area', parentId })),
+      });
+    }
     add({
       id: 'new-person',
       label: 'New person…',
@@ -326,7 +342,7 @@ export default function Palette(props: { target: EntityRef | null }) {
       entries.push({
         id: `item:${item.id}`,
         label: itemTitle(item),
-        detail: [area ? rowName(area) : 'Inbox', parent ? itemTitle(parent) : null]
+        detail: [area ? areaLabel(tables, area) : 'Inbox', parent ? itemTitle(parent) : null]
           .filter(Boolean)
           .join(' › '),
         group: 'Go to',

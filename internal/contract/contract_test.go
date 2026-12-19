@@ -19,7 +19,8 @@ func TestConstantsMatchContractJSON(t *testing.T) {
 	c := Get()
 	rules := []string{
 		RulePlacementTrashed, RulePlacementMissing, RuleMoveTargetTrashed, RuleMoveTargetMissing,
-		RuleMoveCycle, RuleAssigneeUnavail, RuleEditInTrash, RuleRestoreToInbox, RuleMissingRow,
+		RuleMoveCycle, RuleAreaTooDeep, RuleAssigneeUnavail, RuleEditInTrash, RuleRestoreToInbox,
+		RuleRestoreToTop, RuleMissingRow,
 		RuleRowExists, RuleUnknownTable, RuleUnknownColumn,
 	}
 	if got := ids(c.ConflictRules); !slices.Equal(got, rules) {

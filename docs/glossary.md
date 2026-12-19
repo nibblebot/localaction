@@ -6,9 +6,12 @@ in [`ux.md`](./ux.md).
 
 ## Things you track
 
-- **Area** — a flat, ongoing container with no end state: name, colour, note, position. Areas never
-  nest and have no date, assignee, or status. Deleting an area sends everything in it to Trash with
-  it; restoring the area brings it all back.
+- **Area** — an ongoing container with no end state: name, colour, note, position. Areas nest two
+  levels deep at most and have no date, assignee, or status. Deleting an area sends its sub-areas
+  and everything in them to Trash with it; restoring the area brings it all back.
+- **Top-level area** — an area without a parent (`parent_id` null). It may hold sub-areas.
+- **Sub-area** — an area inside a top-level area (`parent_id` names it). A sub-area holds tasks like
+  any area but never holds areas; opening its parent shows the sub-area's tasks too.
 - **Item** — a row of `items`: a task. Items form one tree.
 - **Task** — the unit of action. It sits under another task, to any depth, or loose as a root in an
   area or the Inbox.
@@ -27,8 +30,8 @@ in [`ux.md`](./ux.md).
   `(position, id)` in byte order. Stored as `position` because `ORDER` is an SQL keyword.
 - **Inbox** — the roots without an area, and the seed view that lists them. Quick add lands here.
 - **Trash** — where soft-deleted rows wait. A row is deleted when its own `deleted_at` is set; an
-  item is _in Trash_ when it, an ancestor, or its root's area is deleted. Rows are never removed;
-  restore (or undo) brings them back.
+  item is _in Trash_ when it, an ancestor, or its root's area is in Trash; an area is in Trash when
+  it or its parent area is deleted. Rows are never removed; restore (or undo) brings them back.
 
 ## Views and actions
 

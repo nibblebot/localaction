@@ -5,7 +5,13 @@
 // Timestamps use the caller's clock; the server's row replaces the optimistic copy.
 import { generateKeyBetween } from 'fractional-indexing';
 import type { Area, Command, Item, Person, TableName, View } from '../contract.ts';
-import { isItemInTrash, isSelfOrDescendant, type Placement, type Tables } from '../model/tree.ts';
+import {
+  isAreaInTrash,
+  isItemInTrash,
+  isSelfOrDescendant,
+  type Placement,
+  type Tables,
+} from '../model/tree.ts';
 import { validateCommand } from './schema.ts';
 
 /** The next fractional-index key strictly between `a` and `b` (null = open end), per §1. */
@@ -19,7 +25,8 @@ export type PositionedTable = 'areas' | 'items' | 'views';
 /**
  * The key that appends a row after its siblings, as the server computes an omitted `position`:
  * after the greatest position among the siblings, deleted ones included. Items take the target
- * placement; areas and views are one flat list. `excludeId` leaves the moving row itself out.
+ * placement; areas take `placement.parent_id` as their parent area (null = the top level); views
+ * are one flat list. `excludeId` leaves the moving row itself out.
  */
 export function appendPosition(
   tables: Tables,
@@ -38,6 +45,10 @@ export function appendPosition(
           ? item.parent_id === placement.parent_id
           : item.parent_id === null && item.area_id === placement.area_id;
       if (sibling) consider(item);
+    }
+  } else if (table === 'areas') {
+    for (const area of Object.values(tables.areas)) {
+      if (area.parent_id === placement.parent_id) consider(area);
     }
   } else {
     for (const row of Object.values(tables[table])) consider(row);
@@ -146,12 +157,20 @@ function putRow(draft: Draft, command: Command & { op: 'put' }, now: string): vo
   const stamps = { id: command.id, created_at: now, updated_at: now, deleted_at: null };
   switch (command.table) {
     case 'areas': {
+      // placement_missing / placement_trashed / area_too_deep: created as a top-level area.
+      const wanted = strOrNull(v, 'parent_id');
+      const parent = wanted === null ? undefined : t.areas[wanted];
+      const parentId =
+        parent && !isAreaInTrash(t.areas, parent) && parent.parent_id === null ? parent.id : null;
       const row: Area = {
         ...stamps,
         name: v.name as string,
         body: str(v, 'body', ''),
-        position: str(v, 'position', '') || appendPosition(t, 'areas'),
+        position:
+          str(v, 'position', '') ||
+          appendPosition(t, 'areas', { parent_id: parentId, area_id: null }),
         color: strOrNull(v, 'color') as Area['color'],
+        parent_id: parentId,
       };
       draft.write('areas', row);
       return;
@@ -183,7 +202,7 @@ function putRow(draft: Draft, command: Command & { op: 'put' }, now: string): vo
         if (!parent || isItemInTrash(t, parent)) placement = { parent_id: null, area_id: null };
       } else if (placement.area_id !== null) {
         const area = t.areas[placement.area_id];
-        if (!area || area.deleted_at !== null) placement = { parent_id: null, area_id: null };
+        if (!area || isAreaInTrash(t.areas, area)) placement = { parent_id: null, area_id: null };
       }
       const status = str(v, 'status', 'open') as Item['status'];
       const row: Item = {
@@ -232,9 +251,13 @@ function patchRow(draft: Draft, command: Command & { op: 'patch' }, now: string)
 
 function moveRow(draft: Draft, command: Command & { op: 'move' }, now: string): void {
   const t = draft.tables;
-  if (command.table === 'areas' || command.table === 'views') {
-    const row = t[command.table][command.id];
-    if (row) draft.write(command.table, { ...row, position: command.position!, updated_at: now });
+  if (command.table === 'areas') {
+    moveArea(draft, command, now);
+    return;
+  }
+  if (command.table === 'views') {
+    const row = t.views[command.id];
+    if (row) draft.write('views', { ...row, position: command.position!, updated_at: now });
     return;
   }
   const row = t.items[command.id];
@@ -250,14 +273,58 @@ function moveRow(draft: Draft, command: Command & { op: 'move' }, now: string): 
     if (isSelfOrDescendant(t.items, target.parent_id, row.id)) return; // move_cycle
   } else if (target.area_id !== null) {
     const area = t.areas[target.area_id];
-    if (!area || area.deleted_at !== null) return; // move_target_missing / move_target_trashed
+    if (!area || isAreaInTrash(t.areas, area)) return; // move_target_missing / move_target_trashed
   }
   const position = command.position ?? appendPosition(t, 'items', target, row.id);
   draft.write('items', { ...row, ...target, position, updated_at: now });
 }
 
+/**
+ * An area move: `parent_id` absent keeps the parent, null makes it top-level (always applies), an
+ * id nests it, unless the parent is missing (move_target_missing), is itself a sub-area or the
+ * area has live sub-areas (area_too_deep), or the parent is in Trash (move_target_trashed): then
+ * the move is a no-op.
+ */
+function moveArea(draft: Draft, command: Command & { op: 'move' }, now: string): void {
+  const t = draft.tables;
+  const row = t.areas[command.id];
+  if (!row) return;
+  let parentId = row.parent_id;
+  if ('parent_id' in command) {
+    parentId = command.parent_id ?? null;
+    if (parentId !== null) {
+      const parent = t.areas[parentId];
+      if (!parent) return; // move_target_missing
+      const hasSubAreas = Object.values(t.areas).some(
+        (a) => a.parent_id === row.id && a.deleted_at === null,
+      );
+      if (parent.parent_id !== null || hasSubAreas) return; // area_too_deep
+      if (isAreaInTrash(t.areas, parent)) return; // move_target_trashed
+    }
+  }
+  draft.write('areas', {
+    ...row,
+    parent_id: parentId,
+    position: command.position!,
+    updated_at: now,
+  });
+}
+
 function restoreRow(draft: Draft, table: TableName, id: string, now: string): void {
   const t = draft.tables;
+  if (table === 'areas') {
+    const row = t.areas[id];
+    if (!row || row.deleted_at === null) return;
+    const next: Area = { ...row, deleted_at: null, updated_at: now };
+    // restore_to_top_level: the parent is in Trash or is itself a sub-area now; appended last.
+    const parent = row.parent_id === null ? undefined : t.areas[row.parent_id];
+    if (parent && (isAreaInTrash(t.areas, parent) || parent.parent_id !== null)) {
+      next.parent_id = null;
+      next.position = appendPosition(t, 'areas', { parent_id: null, area_id: null }, id);
+    }
+    draft.write('areas', next);
+    return;
+  }
   if (table !== 'items') {
     const row = t[table][id];
     if (row && row.deleted_at !== null) {
@@ -271,7 +338,7 @@ function restoreRow(draft: Draft, table: TableName, id: string, now: string): vo
   // restore_to_inbox: the parent or the root's area is still in Trash; appended to the Inbox.
   const parent = row.parent_id === null ? undefined : t.items[row.parent_id];
   const area = row.area_id === null ? undefined : t.areas[row.area_id];
-  if ((parent && isItemInTrash(t, parent)) || (area && area.deleted_at !== null)) {
+  if ((parent && isItemInTrash(t, parent)) || (area && isAreaInTrash(t.areas, area))) {
     next.parent_id = null;
     next.area_id = null;
     next.position = appendPosition(t, 'items', { parent_id: null, area_id: null }, id);

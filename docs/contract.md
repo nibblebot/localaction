@@ -38,12 +38,12 @@ Spike findings that shaped this contract are recorded in [`spike.md`](./spike.md
 ## 2. Schema
 
 Defined by `internal/store/migrations/0001_init.sql`; `0002_logbook.sql` changes only seed rows
-(§9). `PRAGMA user_version` holds the schema version; `PRAGMA foreign_keys = ON` on every
-connection. Tables are `STRICT`.
+(§9); `0003_subareas.sql` adds `areas.parent_id`. `PRAGMA user_version` holds the schema version;
+`PRAGMA foreign_keys = ON` on every connection. Tables are `STRICT`.
 
 | Table       | Purpose                                                                   |
 | ----------- | ------------------------------------------------------------------------- |
-| `areas`     | Flat, ongoing containers. Colour, note, position.                         |
+| `areas`     | Ongoing containers, two levels deep. Colour, note, position.              |
 | `items`     | Tasks in one tree.                                                        |
 | `people`    | Assignee labels; a person is not a login.                                 |
 | `views`     | Saved view definitions (§9); six seed rows.                               |
@@ -63,7 +63,7 @@ Column summary (types and checks live in the migration):
 | `position`     | yes     | yes                       | —        | yes     | —           |
 | `color`        | yes     | —                         | —        | —       | —           |
 | `area_id`      | —       | roots only (null = Inbox) | —        | —       | —           |
-| `parent_id`    | —       | any item (null = root)    | —        | —       | —           |
+| `parent_id`    | → area  | any item (null = root)    | —        | —       | —           |
 | `status`       | —       | `open`\|`backlog`\|`done` | —        | —       | —           |
 | `completed_at` | —       | set iff `status = done`   | —        | —       | —           |
 | `date`         | —       | `YYYY-MM-DD` or null      | —        | —       | —           |
@@ -79,19 +79,23 @@ Enforced by the server on every write; CHECK constraints back the ones expressib
 1. `area_id` is stored on roots only: `parent_id IS NOT NULL` implies `area_id IS NULL`. Descendants
    inherit the root's area through the tree.
 2. No cycles: an item is never its own ancestor.
-3. Areas are flat: no nesting, no date, no assignee, no status.
+3. Areas nest at most two levels deep: an area with `parent_id` null is a _top-level area_; a
+   _sub-area_'s `parent_id` names a top-level area, and a sub-area has no sub-areas of its own. An
+   area is never its own parent. Areas have no date, no assignee, no status. The depth limit holds
+   for every area outside Trash: an area deleted itself may still name a parent that became a
+   sub-area after the delete (§7 `restore_to_top_level` repairs it on restore).
 4. One date and one assignee per item; `status` is stored on every item and never derived.
 5. `completed_at IS NOT NULL` exactly when `status = 'done'`.
 6. References (`parent_id`, `area_id`, `assignee_id`) always point at existing rows. They may point
-   at rows in Trash.
+   at rows in Trash. `items.parent_id` points at an item, `areas.parent_id` at an area.
 
 ### Trash
 
 A row is _deleted_ when its own `deleted_at` is set. An item is _in Trash_ when it is deleted, any
-ancestor is deleted, or its root's area is deleted. An area, person, or view is in Trash when
-deleted. Deleting an area therefore sends its whole contents to Trash without touching their rows,
-and restoring it brings them all back. The Trash view lists deleted areas, items, and people only
-(not inherited ones, §9).
+ancestor is deleted, or its root's area is in Trash. An area is in Trash when it or its parent area
+is deleted. A person or view is in Trash when deleted. Deleting an area therefore sends its
+sub-areas and its whole contents to Trash without touching their rows, and restoring it brings them
+all back. The Trash view lists deleted areas, items, and people only (not inherited ones, §9).
 
 ## 3. Commands
 
@@ -118,8 +122,11 @@ touches server-managed columns and the log reads plainly.)
 - **`move`** changes placement and/or order. For `items`, both `parent_id` and `area_id` keys are
   required (null allowed, at most one non-null) and name the full target placement: `parent_id`
   set = child of that item; `parent_id` null = root in `area_id` (null = Inbox). `position` is
-  optional (omitted = append at the end of the target siblings). For `areas` and `views`, only
-  `position`, required. A reorder is a `move` to the current placement with a new position.
+  optional (omitted = append at the end of the target siblings). For `areas`, `position` is required
+  and `parent_id` optional: omitted keeps the area under its current parent, null makes it a
+  top-level area, an id makes it a sub-area of that area; `position` orders it among the target
+  parent's sub-areas (or the top-level areas). For `views`, only `position`, required. A reorder is
+  a `move` to the current placement with a new position.
 - **`delete`** sets `deleted_at`. Deleting a deleted row is a no-op.
 - **`restore`** clears `deleted_at`. Restoring a row that is not deleted is a no-op.
 
@@ -127,27 +134,28 @@ touches server-managed columns and the log reads plainly.)
 
 | Table       | `put` (required in **bold**)                                                             | `patch`                                          | `move`                             | `delete`/`restore` |
 | ----------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------- | ------------------ |
-| `areas`     | **`name`**, `body`, `color`, `position`                                                  | `name`, `body`, `color`                          | `position`                         | yes                |
+| `areas`     | **`name`**, `body`, `color`, `parent_id`, `position`                                     | `name`, `body`, `color`                          | `parent_id`, `position`            | yes                |
 | `items`     | **`title`**, `body`, `status`, `date`, `assignee_id`, `parent_id`, `area_id`, `position` | `title`, `body`, `status`, `date`, `assignee_id` | `parent_id`, `area_id`, `position` | yes                |
 | `people`    | **`name`**                                                                               | `name`                                           | —                                  | yes                |
 | `views`     | **`name`**, **`scope`**, `filter`, `group_by`, `sort`, `position`                        | `name`, `scope`, `filter`, `group_by`, `sort`    | `position`                         | yes                |
 | `conflicts` | —                                                                                        | —                                                | —                                  | yes (dismiss)      |
 
-Value rules: strings are strings (empty `title`/`name` allowed); `status`, `group_by`, `sort` are
-enums; `color` is a palette id from `contract.json` or null; `date` matches `YYYY-MM-DD` and is a
-real day; `scope`/`filter` follow §9; ids follow §1; `position` is a valid key (§1). Setting
-`status` to `done` stamps `completed_at` (a row that is already done keeps its stamp); any other
-status clears it.
+Area siblings are the areas with the same `parent_id` (the top-level areas share null). Value rules:
+strings are strings (empty `title`/`name` allowed); `status`, `group_by`, `sort` are enums; `color`
+is a palette id from `contract.json` or null; `date` matches `YYYY-MM-DD` and is a real day;
+`scope`/`filter` follow §9; ids follow §1; `position` is a valid key (§1). Setting `status` to
+`done` stamps `completed_at` (a row that is already done keeps its stamp); any other status clears
+it.
 
 ### Validation: hard reject versus conflict
 
 A command is **rejected** (hard reject) only when it is malformed on its own, independent of server
 state: unknown op, an op not allowed on the table, missing or malformed id, missing required value,
 a value of the wrong type or outside its enum/format, a server-managed or op-forbidden column, a
-placement that is invalid by itself (both `parent_id` and `area_id` non-null, an item placed under
-itself), or a table/column unknown to the current schema when the batch declares the current schema
-version. Rejected commands write nothing, are not logged, and do not stop later commands. Retrying
-one yields the same rejection.
+placement that is invalid by itself (both `parent_id` and `area_id` non-null, an item or area placed
+under itself), or a table/column unknown to the current schema when the batch declares the current
+schema version. Rejected commands write nothing, are not logged, and do not stop later commands.
+Retrying one yields the same rejection.
 
 Everything that depends on server state is **accepted** and resolved by a conflict rule (§7).
 
@@ -166,7 +174,7 @@ same one of their codes.
 - `bad_value`: wrong type, outside the enum, or malformed (`null` for a non-nullable column too).
 - `readonly_column`: a column the table has that the op may not write (`id`, timestamps,
   `completed_at`, and the columns the table above leaves out for that op).
-- `invalid_placement`: the placements listed above.
+- `invalid_placement`: the placements listed above (an area naming itself as `parent_id` too).
 - `seq_reused`: a `(client_id, client_seq)` pair already used for a different command (§5).
 
 ## 4. Change log and row changes
@@ -393,20 +401,22 @@ writes one `conflicts` row per resolution in the same transaction. Nothing is dr
 (rule-specific JSON with the original values that did not survive), plus the standard timestamps.
 Deleting a conflict row dismisses it.
 
-| Rule id                | Trigger                                                              | Resolution                                                | `detail`                      |
-| ---------------------- | -------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------- |
-| `placement_trashed`    | `put` of an item whose `parent_id` or `area_id` is in Trash          | Created in Inbox as a root (`parent_id`, `area_id` null)  | `{"parent_id"\|"area_id": …}` |
-| `placement_missing`    | `put` of an item whose `parent_id` or `area_id` does not exist       | Created in Inbox as a root                                | same                          |
-| `move_target_trashed`  | `move` of an item under a parent or area that is in Trash            | No-op; the item stays where it was                        | requested placement           |
-| `move_target_missing`  | `move` of an item under a parent or area that does not exist         | No-op                                                     | requested placement           |
-| `move_cycle`           | `move` that would make an item its own ancestor                      | No-op                                                     | requested placement           |
-| `assignee_unavailable` | `put`/`patch` with an `assignee_id` that is missing or in Trash      | That column dropped (`put`: unassigned); the rest applies | `{"assignee_id": …}`          |
-| `edit_in_trash`        | `patch` or `move` that writes a row that is in Trash afterwards      | Applies; the row stays in Trash                           | `{}`                          |
-| `restore_to_inbox`     | `restore` of an item whose parent or area is still in Trash          | Restored as an Inbox root at the end of the Inbox         | previous placement            |
-| `missing_row`          | `patch`, `move`, `delete`, or `restore` of an id that does not exist | No-op                                                     | `{}`                          |
-| `row_exists`           | `put` of an id that already exists                                   | No-op                                                     | the values sent               |
-| `unknown_table`        | Stale client (§8): the table no longer exists                        | Command dropped                                           | `{"table": …}`                |
-| `unknown_column`       | Stale client (§8): a column no longer exists                         | That column dropped; the rest applies                     | the dropped values            |
+| Rule id                | Trigger                                                                                            | Resolution                                                | `detail`                                 |
+| ---------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------- |
+| `placement_trashed`    | `put` of an item or area whose `parent_id` or `area_id` is in Trash                                | Created in Inbox as a root / as a top-level area          | `{"parent_id"\|"area_id": …}`            |
+| `placement_missing`    | `put` of an item or area whose `parent_id` or `area_id` is missing                                 | Created in Inbox as a root / as a top-level area          | same                                     |
+| `area_too_deep`        | `put` or `move` of an area under a sub-area, or `move` of an area that has sub-areas under an area | `put`: created as a top-level area; `move`: no-op         | `{"parent_id": …}` / requested placement |
+| `move_target_trashed`  | `move` of an item or area under a parent or area that is in Trash                                  | No-op; the row stays where it was                         | requested placement                      |
+| `move_target_missing`  | `move` of an item or area under a parent or area that does not exist                               | No-op                                                     | requested placement                      |
+| `move_cycle`           | `move` that would make an item its own ancestor                                                    | No-op                                                     | requested placement                      |
+| `assignee_unavailable` | `put`/`patch` with an `assignee_id` that is missing or in Trash                                    | That column dropped (`put`: unassigned); the rest applies | `{"assignee_id": …}`                     |
+| `edit_in_trash`        | `patch` or `move` that writes a row that is in Trash afterwards                                    | Applies; the row stays in Trash                           | `{}`                                     |
+| `restore_to_inbox`     | `restore` of an item whose parent or area is still in Trash                                        | Restored as an Inbox root at the end of the Inbox         | previous placement                       |
+| `restore_to_top_level` | `restore` of an area whose parent is in Trash or is now a sub-area                                 | Restored as a top-level area after the last one           | previous placement                       |
+| `missing_row`          | `patch`, `move`, `delete`, or `restore` of an id that does not exist                               | No-op                                                     | `{}`                                     |
+| `row_exists`           | `put` of an id that already exists                                                                 | No-op                                                     | the values sent                          |
+| `unknown_table`        | Stale client (§8): the table no longer exists                                                      | Command dropped                                           | `{"table": …}`                           |
+| `unknown_column`       | Stale client (§8): a column no longer exists                                                       | That column dropped; the rest applies                     | the dropped values                       |
 
 Concurrent reorders of the same siblings need no rule: each `move` sets one row's `position`, the
 later one in server order wins, and siblings sort by `(position, id)`, so ties break on id. Such
@@ -416,12 +426,21 @@ Precedence when several rules hit one command: `unknown_table` first (the comman
 `missing_row` / `row_exists` (they end evaluation), then `unknown_column`, then placement rules,
 then `assignee_unavailable`, then `edit_in_trash`. Conflict row ids number the rows of one change in
 that order. An item `move` checks `move_target_missing`, `move_cycle`, `move_target_trashed` in that
-order and records only the first that hits; a move that resolves to a no-op, or a `patch` left with
-no columns, writes no row and so records no `edit_in_trash`.
+order and records only the first that hits; an area `move` naming a parent checks
+`move_target_missing`, `area_too_deep`, `move_target_trashed`, and an area `put` checks
+`placement_missing`, `placement_trashed`, `area_too_deep`, each recording only the first that hits.
+A move that resolves to a no-op, or a `patch` left with no columns, writes no row and so records no
+`edit_in_trash`.
 
-Detail shapes: "requested placement" is the move's `parent_id` and `area_id`, plus `position` when
-sent; "previous placement" is the item's `parent_id`, `area_id`, and `position` before the restore;
-"the values sent" is the `put`'s `values` object as received.
+"Has sub-areas" counts the areas naming it as parent whose own `deleted_at` is null, so a deleted
+sub-area never pins its parent to the top level; restoring it later applies `restore_to_top_level`
+if its parent has become a sub-area meanwhile. The depth rules cannot form a cycle: an area with a
+sub-area never moves under another, and a sub-area never takes sub-areas.
+
+Detail shapes: "requested placement" is the move's `parent_id` and `area_id` (items) or `parent_id`
+(areas), plus `position` when sent; "previous placement" is the row's `parent_id`, `area_id`
+(items), and `position` before the restore; "the values sent" is the `put`'s `values` object as
+received.
 
 ## 8. Schema evolution
 
@@ -467,7 +486,7 @@ shape (defaults below), which the user can save as a row.
 | -------- | --------------------------------------------------------------------- |
 | `all`    | Every item.                                                           |
 | `inbox`  | Items whose root has `area_id` null.                                  |
-| `area`   | Items whose root has `area_id = id`.                                  |
+| `area`   | Items whose root has `area_id = id` or a sub-area of `id`.            |
 | `item`   | Strict descendants of item `id` (the item itself is the view header). |
 | `person` | Items with `assignee_id = id`.                                        |
 | `trash`  | Deleted rows (own `deleted_at`) of `areas`, `items`, and `people`.    |
@@ -497,13 +516,13 @@ or not it matches, except a `done` or `backlog` descendant whose status `filter.
 match with no matching ancestor. `group_by` partitions top-level rows; nested rows stay with their
 parent.
 
-| `group_by` | Groups (in order)                                                            |
-| ---------- | ---------------------------------------------------------------------------- |
-| `none`     | One unlabelled group.                                                        |
-| `status`   | Open, Backlog, Done.                                                         |
-| `area`     | Inbox, then areas by position.                                               |
-| `date`     | Overdue, Today, Tomorrow, `today+2` to `today+6` by weekday, Later, No date. |
-| `assignee` | Unassigned, then people by name.                                             |
+| `group_by` | Groups (in order)                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------------------- |
+| `none`     | One unlabelled group.                                                                                       |
+| `status`   | Open, Backlog, Done.                                                                                        |
+| `area`     | Inbox, then areas in outline order: each top-level area by position, followed by its sub-areas by position. |
+| `date`     | Overdue, Today, Tomorrow, `today+2` to `today+6` by weekday, Later, No date.                                |
+| `assignee` | Unassigned, then people by name.                                                                            |
 
 `sort` is one of `position`, `date`, `title`, `created_at`, `updated_at`, `completed_at`,
 `deleted_at`, optionally prefixed `-` for descending; nulls last; ties fall back to
@@ -539,31 +558,36 @@ palette builds its commands from it and the CLI's help and tests check against i
 the command it produces, the CLI verb, and the conflict rules it can trigger. Stale-client rules
 (`unknown_table`, `unknown_column`) apply to every command and are omitted below.
 
-| Action id         | Applies to         | Command                                               | CLI                                                          | Conflict rules                                                                             |
-| ----------------- | ------------------ | ----------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `area.create`     | area               | `put areas`                                           | `add area <name>`                                            | `row_exists`                                                                               |
-| `task.create`     | task               | `put items`                                           | `add task <title> [--area ID]`                               | `placement_trashed`, `placement_missing`, `assignee_unavailable`, `row_exists`             |
-| `person.create`   | person             | `put people`                                          | `add person <name>`                                          | `row_exists`                                                                               |
-| `rename`          | area, task, person | `patch {name}` / `patch {title}`                      | `set <id> --name/--title <text>`                             | `missing_row`, `edit_in_trash`                                                             |
-| `delete`          | area, task, person | `delete`                                              | `rm <id>`                                                    | `missing_row`                                                                              |
-| `restore`         | area, task, person | `restore` (the undo of delete)                        | `restore <id>`                                               | `missing_row`, `restore_to_inbox`                                                          |
-| `note.edit`       | area, task         | `patch {body}`                                        | `set <id> --body <text\|->`                                  | `missing_row`, `edit_in_trash`                                                             |
-| `open`            | area, task, person | none (client view; CLI reads)                         | `show <id>`                                                  | none                                                                                       |
-| `reorder`         | area, task         | `move {position}` at the current placement            | `mv <id> --before/--after <id>, --first/--last, --up/--down` | `missing_row`, `edit_in_trash`                                                             |
-| `color.set`       | area               | `patch {color}`                                       | `set <id> --color <c>\|--no-color`                           | `missing_row`, `edit_in_trash`                                                             |
-| `date.set`        | task               | `patch {date}`                                        | `set <id> --date <D>`                                        | `missing_row`, `edit_in_trash`                                                             |
-| `date.clear`      | task               | `patch {date: null}`                                  | `set <id> --no-date`                                         | `missing_row`, `edit_in_trash`                                                             |
-| `assignee.set`    | task               | `patch {assignee_id}`                                 | `set <id> --assignee <person-id>`                            | `assignee_unavailable`, `missing_row`, `edit_in_trash`                                     |
-| `assignee.clear`  | task               | `patch {assignee_id: null}`                           | `set <id> --unassign`                                        | `missing_row`, `edit_in_trash`                                                             |
-| `complete`        | task               | `patch {status: done}`                                | `done <id>`                                                  | `missing_row`, `edit_in_trash`                                                             |
-| `reopen`          | task               | `patch {status: open}`                                | `reopen <id>`                                                | `missing_row`, `edit_in_trash`                                                             |
-| `backlog.send`    | task               | `patch {status: backlog}`                             | `set <id> --status backlog`                                  | `missing_row`, `edit_in_trash`                                                             |
-| `backlog.restore` | task               | `patch {status: open}`                                | `set <id> --status open`                                     | `missing_row`, `edit_in_trash`                                                             |
-| `area.move`       | root task          | `move {parent_id: null, area_id}`                     | `mv <id> --area <id>\|--inbox`                               | `move_target_trashed`, `move_target_missing`, `missing_row`, `edit_in_trash`               |
-| `indent`          | task               | `move` under the previous sibling                     | `mv <id> --indent`                                           | `move_cycle`, `move_target_trashed`, `missing_row`, `edit_in_trash`                        |
-| `outdent`         | task               | `move` to after its parent, in the parent's placement | `mv <id> --outdent`                                          | `move_target_trashed`, `missing_row`, `edit_in_trash`                                      |
-| `move.under`      | task               | `move {parent_id, area_id: null}`                     | `mv <id> --parent <id>`                                      | `move_cycle`, `move_target_trashed`, `move_target_missing`, `missing_row`, `edit_in_trash` |
-| `child.add`       | task               | `put items {parent_id}`                               | `add task <title> --parent <id>`                             | `placement_trashed`, `placement_missing`, `row_exists`                                     |
+| Action id         | Applies to         | Command                                               | CLI                                                          | Conflict rules                                                                                |
+| ----------------- | ------------------ | ----------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `area.create`     | area               | `put areas`                                           | `add area <name> [--parent ID]`                              | `placement_trashed`, `placement_missing`, `area_too_deep`, `row_exists`                       |
+| `task.create`     | task               | `put items`                                           | `add task <title> [--area ID]`                               | `placement_trashed`, `placement_missing`, `assignee_unavailable`, `row_exists`                |
+| `person.create`   | person             | `put people`                                          | `add person <name>`                                          | `row_exists`                                                                                  |
+| `rename`          | area, task, person | `patch {name}` / `patch {title}`                      | `set <id> --name/--title <text>`                             | `missing_row`, `edit_in_trash`                                                                |
+| `delete`          | area, task, person | `delete`                                              | `rm <id>`                                                    | `missing_row`                                                                                 |
+| `restore`         | area, task, person | `restore` (the undo of delete)                        | `restore <id>`                                               | `missing_row`, `restore_to_inbox`, `restore_to_top_level`                                     |
+| `note.edit`       | area, task         | `patch {body}`                                        | `set <id> --body <text\|->`                                  | `missing_row`, `edit_in_trash`                                                                |
+| `open`            | area, task, person | none (client view; CLI reads)                         | `show <id>`                                                  | none                                                                                          |
+| `reorder`         | area, task         | `move {position}` at the current placement            | `mv <id> --before/--after <id>, --first/--last, --up/--down` | `missing_row`, `edit_in_trash`                                                                |
+| `color.set`       | area               | `patch {color}`                                       | `set <id> --color <c>\|--no-color`                           | `missing_row`, `edit_in_trash`                                                                |
+| `date.set`        | task               | `patch {date}`                                        | `set <id> --date <D>`                                        | `missing_row`, `edit_in_trash`                                                                |
+| `date.clear`      | task               | `patch {date: null}`                                  | `set <id> --no-date`                                         | `missing_row`, `edit_in_trash`                                                                |
+| `assignee.set`    | task               | `patch {assignee_id}`                                 | `set <id> --assignee <person-id>`                            | `assignee_unavailable`, `missing_row`, `edit_in_trash`                                        |
+| `assignee.clear`  | task               | `patch {assignee_id: null}`                           | `set <id> --unassign`                                        | `missing_row`, `edit_in_trash`                                                                |
+| `complete`        | task               | `patch {status: done}`                                | `done <id>`                                                  | `missing_row`, `edit_in_trash`                                                                |
+| `reopen`          | task               | `patch {status: open}`                                | `reopen <id>`                                                | `missing_row`, `edit_in_trash`                                                                |
+| `backlog.send`    | task               | `patch {status: backlog}`                             | `set <id> --status backlog`                                  | `missing_row`, `edit_in_trash`                                                                |
+| `backlog.restore` | task               | `patch {status: open}`                                | `set <id> --status open`                                     | `missing_row`, `edit_in_trash`                                                                |
+| `area.move`       | root task          | `move {parent_id: null, area_id}`                     | `mv <id> --area <id>\|--inbox`                               | `move_target_trashed`, `move_target_missing`, `missing_row`, `edit_in_trash`                  |
+| `area.nest`       | area               | `move areas {parent_id, position}`                    | `mv <id> --parent <area-id>\|--top`                          | `move_target_trashed`, `move_target_missing`, `area_too_deep`, `missing_row`, `edit_in_trash` |
+| `indent`          | task               | `move` under the previous sibling                     | `mv <id> --indent`                                           | `move_cycle`, `move_target_trashed`, `missing_row`, `edit_in_trash`                           |
+| `outdent`         | task               | `move` to after its parent, in the parent's placement | `mv <id> --outdent`                                          | `move_target_trashed`, `missing_row`, `edit_in_trash`                                         |
+| `move.under`      | task               | `move {parent_id, area_id: null}`                     | `mv <id> --parent <id>`                                      | `move_cycle`, `move_target_trashed`, `move_target_missing`, `missing_row`, `edit_in_trash`    |
+| `child.add`       | task               | `put items {parent_id}`                               | `add task <title> --parent <id>`                             | `placement_trashed`, `placement_missing`, `row_exists`                                        |
+
+An area's sub-areas are its sub-tree: `reorder` moves an area among its siblings (same parent), and
+`area.nest` with `parent_id` null moves a sub-area to the end of the top-level areas. Only an area
+without sub-areas can nest, and only under a top-level area.
 
 Client-side behaviours that are not commands: undo (§11), view editing (`put`/`patch`/`move`/
 `delete views`), conflict dismissal (`delete conflicts`), quick-add (palette entry for `task.create`
@@ -587,13 +611,13 @@ verb.
 
 | Verb                  | Arguments and flags                                                                                                                                                                                 |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `add area <name>`     | `--color C`, `--body TEXT\|-`                                                                                                                                                                       |
+| `add area <name>`     | `--parent ID` (a top-level area; omitted = top level), `--color C`, `--body TEXT\|-`                                                                                                                |
 | `add task <title>`    | `--parent ID\|--area ID` (neither = Inbox), `--date D`, `--assignee ID`, `--status open\|backlog`, `--body TEXT\|-`, `--before ID\|--after ID`                                                      |
 | `add person <name>`   |                                                                                                                                                                                                     |
 | `ls [type]`           | type: `areas`, `tasks`, `people`, `views`, `trash` (default: open items as a tree); `--area ID\|--inbox`, `--parent ID`, `--status S[,S]`, `--assignee ID`, `--date-from D`, `--date-to D`, `--all` |
 | `show <id>`           | The row; plus children (items), contents (areas), or assigned items (people)                                                                                                                        |
 | `set <id>`            | `--title T`, `--name T`, `--body TEXT\|-`, `--color C\|--no-color`, `--date D\|--no-date`, `--assignee ID\|--unassign`, `--status open\|backlog`                                                    |
-| `mv <id>`             | placement: `--area ID\|--inbox\|--parent ID`; order: `--before ID\|--after ID\|--first\|--last\|--up\|--down`; or `--indent\|--outdent`                                                             |
+| `mv <id>`             | placement: `--area ID\|--inbox\|--parent ID` (tasks), `--parent ID\|--top` (areas); order: `--before ID\|--after ID\|--first\|--last\|--up\|--down`; or `--indent\|--outdent`                       |
 | `done <id>…`          | Status `done`                                                                                                                                                                                       |
 | `reopen <id>…`        | Status `open`                                                                                                                                                                                       |
 | `rm <id>…`            | Soft delete                                                                                                                                                                                         |
@@ -610,7 +634,10 @@ Dates `D`: `YYYY-MM-DD`, `today`, `tomorrow`, `+N` (days from today). `--body -`
 are full ids; the CLI also accepts a unique prefix of at least 6 characters, in any synced table.
 `mv` placement and order flags combine; `--up`/`--down` swap with the adjacent sibling;
 `--before`/`--after` without a placement flag (in `mv` and `add`) use that sibling's placement. A
-`mv` that would leave the row where it is sends nothing.
+`mv` that would leave the row where it is sends nothing. For an area, `--parent` names the top-level
+area to nest it in and `--top` moves it to the top level; `ls`, `ls --area`, and `show` of an area
+include its sub-areas. `add area --parent` and `mv` of an area check the depth limit against current
+state and fail with a usage error (exit 2) before sending a command that would hit `area_too_deep`.
 
 **Idempotency**: without a key each invocation uses `client_id = "cli:<random uuid>"`; with
 `--idempotency-key K` it uses `client_id = "cli:key:<K>"` and `client_seq` 1…n for its n commands,

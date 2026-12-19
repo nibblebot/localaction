@@ -34,6 +34,7 @@ const SAMPLE_ARGS: { [A in EntityActionId]: ArgsOf<A> } = {
   'backlog.send': {},
   'backlog.restore': {},
   'area.move': { area_id: 'work' },
+  'area.nest': { parent_id: 'work' },
   indent: {},
   outdent: {},
   'move.under': { parent_id: 'i1' },

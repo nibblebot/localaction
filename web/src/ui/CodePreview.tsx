@@ -3,7 +3,7 @@
 // `aria-describedby` and is `aria-invalid` while it shows a problem.
 import { For, Match, Show, Switch } from 'solid-js';
 import type { Tables } from '../model/tree.ts';
-import { colorHex, dayLabel, rowName } from './format.ts';
+import { areaLabel, colorHex, dayLabel, rowName } from './format.ts';
 import Icon, { type IconName } from './Icon.tsx';
 import { parseQuickAdd, type QuickAddParse } from './quickadd.ts';
 
@@ -25,7 +25,7 @@ export function codeChips(parse: QuickAddParse, tables: Tables, today: string): 
     chips.push({ kind: 'Area', label: 'Inbox', icon: 'inbox' });
   } else if (parse.area !== undefined) {
     const area = tables.areas[parse.area];
-    const label = area ? rowName(area) : 'Area';
+    const label = area ? areaLabel(tables, area) : 'Area';
     chips.push({ kind: 'Area', label, icon: 'area', dot: area ? colorHex(area.color) : null });
   }
   if (parse.assignee === null) {

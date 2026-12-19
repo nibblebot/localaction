@@ -59,6 +59,7 @@ const PICKERS: Partial<Record<EntityActionId, true>> = {
   'date.set': true,
   'assignee.set': true,
   'area.move': true,
+  'area.nest': true,
   'move.under': true,
 };
 

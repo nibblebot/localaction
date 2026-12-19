@@ -11,7 +11,13 @@ import {
   type TableName,
   type Values,
 } from '../contract.ts';
-import { isItemInTrash, isSelfOrDescendant, type Placement, type Tables } from '../model/tree.ts';
+import {
+  isAreaInTrash,
+  isItemInTrash,
+  isSelfOrDescendant,
+  type Placement,
+  type Tables,
+} from '../model/tree.ts';
 import {
   insertionIndex,
   keyAt,
@@ -90,8 +96,14 @@ function itemMoves(placement: Placement, rows: readonly Keyed[]): Command[] {
   }));
 }
 
+/** Position-only moves: each area keeps its parent. */
 function areaMoves(rows: readonly Keyed[]): Command[] {
   return rows.map((r): Command => ({ op: 'move', table: 'areas', id: r.id, position: r.position }));
+}
+
+/** True when a non-deleted area names `id` as its parent. */
+function hasLiveSubAreas(tables: Tables, id: string): boolean {
+  return Object.values(tables.areas).some((a) => a.parent_id === id && a.deleted_at === null);
 }
 
 /** Moves item `id` into `placement` at `index` of `ordered`, plus any re-spacing moves. */
@@ -129,7 +141,7 @@ function isCalendarDate(value: string): boolean {
 function areaReason(tables: Tables, id: string): Reason {
   const area = tables.areas[id];
   if (!area) return 'target_missing';
-  return area.deleted_at === null ? null : 'target_in_trash';
+  return isAreaInTrash(tables.areas, area) ? 'target_in_trash' : null;
 }
 
 function personReason(tables: Tables, id: string): Reason {
@@ -213,7 +225,12 @@ function subjectFor(tables: Tables, id: EntityActionId, ref: EntityRef): Subject
     if (s.table === 'items' && s.row.parent_id !== null) return no('not_root');
   }
   if (id === 'restore') return s.row.deleted_at === null ? no('not_deleted') : s;
-  const trashed = s.table === 'items' ? isItemInTrash(tables, s.row) : s.row.deleted_at !== null;
+  const trashed =
+    s.table === 'items'
+      ? isItemInTrash(tables, s.row)
+      : s.table === 'areas'
+        ? isAreaInTrash(tables.areas, s.row)
+        : s.row.deleted_at !== null;
   return trashed ? no('in_trash') : s;
 }
 
@@ -298,10 +315,10 @@ function onCreate<A extends CreateActionId>(
   );
 }
 
-/** Non-trashed siblings of an area or item, itself included, in sibling order. */
+/** Non-trashed siblings of an area (same parent) or item, itself included, in sibling order. */
 function orderOf(tables: Tables, s: Subject): Keyed[] {
   if (s.table === 'items') return liveSiblings(tables.items, placementOf(s.row));
-  if (s.table === 'areas') return liveAreas(tables.areas);
+  if (s.table === 'areas') return liveAreas(tables.areas, s.row.parent_id);
   return [];
 }
 
@@ -373,14 +390,27 @@ function statusPatch(
  */
 export const ACTION_HANDLERS: { readonly [A in ActionId]: ActionHandler<A> } = {
   'area.create': onCreate<'area.create'>(
-    (tables, target) =>
-      insertionIndex(liveAreas(tables.areas), target.after) === null ? 'not_sibling' : null,
+    (tables, target) => {
+      const parentId = target.parent_id ?? null;
+      if (parentId !== null) {
+        // A new area goes under a live top-level area only.
+        const parent = tables.areas[parentId];
+        if (!parent) return 'target_missing';
+        if (isAreaInTrash(tables.areas, parent)) return 'target_in_trash';
+        if (parent.parent_id !== null) return 'too_deep';
+      }
+      return insertionIndex(liveAreas(tables.areas, parentId), target.after) === null
+        ? 'not_sibling'
+        : null;
+    },
     (ctx, target, args) => {
-      const ordered = liveAreas(ctx.tables.areas);
+      const parentId = target.parent_id ?? null;
+      const ordered = liveAreas(ctx.tables.areas, parentId);
       const index = insertionIndex(ordered, target.after);
       if (index === null) return no('not_sibling');
       const slot = keyAt(ordered, index);
       const values: Values = { name: args.name, position: slot.position };
+      if (parentId !== null) values.parent_id = parentId;
       if (args.body !== undefined) values.body = args.body;
       if (args.color !== undefined) values.color = args.color;
       return commandPlan(ctx.tables, [
@@ -457,13 +487,40 @@ export const ACTION_HANDLERS: { readonly [A in ActionId]: ActionHandler<A> } = {
   'backlog.restore': statusPatch('backlog.restore', (status) => status === 'backlog', 'open'),
   'area.move': onEntity('area.move', itemRow, {
     check: (tables, item) =>
-      item.area_id !== null || Object.values(tables.areas).some((a) => a.deleted_at === null)
+      item.area_id !== null ||
+      Object.values(tables.areas).some((a) => !isAreaInTrash(tables.areas, a))
         ? null
         : 'no_target',
     plan: (ctx, item, { area_id }) => {
       if (area_id === item.area_id) return no('no_change');
       const reason = area_id === null ? null : areaReason(ctx.tables, area_id);
       return reason ? no(reason) : appendItem(ctx.tables, item, { parent_id: null, area_id });
+    },
+  }),
+  'area.nest': onEntity('area.nest', areaRow, {
+    check: (tables, area) => {
+      if (hasLiveSubAreas(tables, area.id)) return 'too_deep';
+      return area.parent_id !== null || areaNestTargets(tables, area.id).length > 0
+        ? null
+        : 'no_target';
+    },
+    plan: (ctx, area, { parent_id }) => {
+      const t = ctx.tables;
+      if (parent_id === area.parent_id) return no('no_change');
+      if (parent_id !== null) {
+        const parent = t.areas[parent_id];
+        if (!parent) return no('target_missing');
+        if (parent.id === area.id || parent.parent_id !== null || hasLiveSubAreas(t, area.id)) {
+          return no('too_deep');
+        }
+        if (isAreaInTrash(t.areas, parent)) return no('target_in_trash');
+      }
+      const ordered = liveAreas(t.areas, parent_id, area.id);
+      const slot = keyAt(ordered, ordered.length);
+      return commandPlan(t, [
+        { op: 'move', table: 'areas', id: area.id, parent_id, position: slot.position },
+        ...areaMoves(slot.respace),
+      ]);
     },
   }),
   indent: onEntity('indent', itemRow, {
@@ -549,6 +606,17 @@ export function planAction<A extends ActionId>(
 /** The entity actions that apply to a row, in registry order (palette and touch row menu). */
 export function applicableActions(tables: Tables, ref: EntityRef): EntityActionId[] {
   return ENTITY_ACTION_IDS.filter((id) => checkAction(tables, id, ref).ok);
+}
+
+/**
+ * Live top-level areas that area `areaId` can nest under: not itself and not its current parent.
+ * Empty when the area is missing, in Trash, or has live sub-areas of its own (it would go three
+ * levels deep).
+ */
+export function areaNestTargets(tables: Tables, areaId: string): Area[] {
+  const area = tables.areas[areaId];
+  if (!area || isAreaInTrash(tables.areas, area) || hasLiveSubAreas(tables, areaId)) return [];
+  return liveAreas(tables.areas, null).filter((a) => a.id !== areaId && a.id !== area.parent_id);
 }
 
 /**

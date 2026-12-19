@@ -1,6 +1,8 @@
 package command
 
 import (
+	"fmt"
+	"io/fs"
 	"os"
 	"reflect"
 	"slices"
@@ -8,29 +10,37 @@ import (
 	"testing/fstest"
 )
 
-// v2 is a test-only schema version: views renamed to saved_views, areas.body renamed to notes,
-// areas.color dropped. Clients built for version 1 keep sending the old names.
+// newV2Harness runs the shipped migrations plus a test-only next schema version: views renamed to
+// saved_views, areas.body renamed to notes, areas.color dropped. Clients built for an older version
+// keep sending the old names.
 func newV2Harness(t *testing.T) *harness {
 	t.Helper()
-	init, err := os.ReadFile("../store/migrations/0001_init.sql")
+	shipped, err := fs.Glob(os.DirFS("../store/migrations"), "*.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHarnessWith(t, fstest.MapFS{
-		"0001_init.sql": {Data: init},
-		"0002_rename.sql": {Data: []byte(`-- 0002_rename: test-only schema change.
+	migrations := fstest.MapFS{}
+	for _, name := range shipped {
+		data, err := os.ReadFile("../store/migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		migrations[name] = &fstest.MapFile{Data: data}
+	}
+	next := len(shipped) + 1
+	migrations[fmt.Sprintf("%04d_rename.sql", next)] = &fstest.MapFile{Data: []byte(`-- test-only schema change.
 -- rename-table: views -> saved_views
 -- rename-column: areas.body -> notes
 
 ALTER TABLE views RENAME TO saved_views;
 ALTER TABLE areas RENAME COLUMN body TO notes;
 ALTER TABLE areas DROP COLUMN color;
-`)},
-	})
-	if h.s.Version() != 2 {
+`)}
+	h := newHarnessWith(t, migrations)
+	if h.s.Version() != next {
 		t.Fatalf("version %d", h.s.Version())
 	}
-	// The server code of version 2 describes its own tables.
+	// The server code of the next version describes its own tables.
 	specs := map[string]*tableSpec{}
 	for name, spec := range shippedSpecs {
 		specs[name] = spec
@@ -39,10 +49,13 @@ ALTER TABLE areas DROP COLUMN color;
 	delete(specs, "views")
 	specs["areas"] = &tableSpec{
 		writable: map[string][]string{
-			OpPut: {"name", "notes", "position"}, OpPatch: {"name", "notes"}, OpMove: {"position"},
+			OpPut:   {"name", "notes", "parent_id", "position"},
+			OpPatch: {"name", "notes"},
+			OpMove:  {"parent_id", "position"},
 		},
 		required: map[string][]string{OpPut: {"name"}, OpMove: {"position"}},
-		values:   map[string]validator{"name": text, "notes": text, "position": position},
+		values: map[string]validator{"name": text, "notes": text, "parent_id": ref,
+			"position": position},
 	}
 	h.e.specs = specs
 	return h

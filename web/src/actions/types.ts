@@ -11,9 +11,13 @@ export interface EntityRef {
   id: string;
 }
 
-/** Where `area.create` puts the new area: right after area `after` (outliner Enter), else last. */
+/**
+ * Where `area.create` puts the new area: under the top-level area `parent_id` (omitted or null =
+ * a top-level area), right after the sibling `after` (outliner Enter), else last among them.
+ */
 export interface AreaCreateTarget {
   after?: string;
+  parent_id?: string | null;
 }
 
 /**
@@ -69,6 +73,8 @@ export interface ActionSignatures {
   'backlog.restore': { target: EntityRef; args: NoArgs };
   /** `area_id` null = Inbox. */
   'area.move': { target: EntityRef; args: { area_id: string | null } };
+  /** `parent_id` null = a top-level area (the end of the top level); else a sub-area of it. */
+  'area.nest': { target: EntityRef; args: { parent_id: string | null } };
   indent: { target: EntityRef; args: NoArgs };
   outdent: { target: EntityRef; args: NoArgs };
   'move.under': { target: EntityRef; args: { parent_id: string } };
@@ -125,13 +131,13 @@ export type NotApplicableReason =
   | 'status'
   /** `date.clear` / `assignee.clear` with nothing set. */
   | 'unset'
-  /** `reorder` without another non-trashed sibling. */
+  /** `reorder` without another non-trashed sibling (areas: under the same parent). */
   | 'no_siblings'
   /** `indent` of a first non-trashed sibling. */
   | 'no_previous_sibling'
   /** `outdent` of a root. */
   | 'no_parent'
-  /** `area.move`, `move.under`, or `assignee.set` with no destination to choose. */
+  /** `area.move`, `area.nest`, `move.under`, or `assignee.set` with no destination to choose. */
   | 'no_target'
   /** A `before` / `after` row that is not a non-trashed sibling. */
   | 'not_sibling'
@@ -139,6 +145,8 @@ export type NotApplicableReason =
   | 'no_change'
   /** `move.under` the item itself or one of its descendants. */
   | 'cycle'
+  /** An area nested under a sub-area or itself, or one with sub-areas nested under an area. */
+  | 'too_deep'
   /** A referenced parent, area, or person is not in the tables. */
   | 'target_missing'
   /** A referenced parent, area, or person is in Trash. */

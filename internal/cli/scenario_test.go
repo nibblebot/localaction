@@ -104,6 +104,7 @@ type shown struct {
 	Table    string `json:"table"`
 	Row      M      `json:"row"`
 	Children []M    `json:"children"`
+	SubAreas []M    `json:"sub_areas"`
 	Contents []M    `json:"contents"`
 	Assigned []M    `json:"assigned"`
 }
@@ -125,6 +126,34 @@ func labels(rows []M) []string {
 		}
 	}
 	return out
+}
+
+// areaTree lists `ls areas` in outline order as "Name" for a top-level area and "Parent/Name" for
+// a sub-area.
+func (sc *scenario) areaTree() []string {
+	sc.t.Helper()
+	var rows []M
+	sc.read("", &rows, "ls", "areas")
+	names := map[string]string{}
+	for _, r := range rows {
+		names[sv(r["id"])] = sv(r["name"])
+	}
+	out := []string{}
+	for _, r := range rows {
+		if p := sv(r["parent_id"]); p != "" {
+			out = append(out, names[p]+"/"+sv(r["name"]))
+		} else {
+			out = append(out, sv(r["name"]))
+		}
+	}
+	return out
+}
+
+func (sc *scenario) wantAreaTree(want ...string) {
+	sc.t.Helper()
+	if got := sc.areaTree(); !slices.Equal(got, want) {
+		sc.t.Fatalf("areas in outline order: %q, want %q", got, want)
+	}
 }
 
 // kids lists the titles of an item's children or an area's root items, in order.
@@ -494,6 +523,8 @@ func TestCLIScenario(t *testing.T) {
 		t.Fatalf("human usage error\n%s", r)
 	}
 
+	subAreas(sc, home, work, reno)
+
 	// Auth and reachability.
 	r = cliIn(t, srv.home, "", []string{"LOCALACTION_SERVER=" + srv.base}, "ls", "--json", "--token", "wrong")
 	if r.code != exitUnauthorized || errorCode(t, r) != "unauthorized" {
@@ -606,6 +637,190 @@ func TestCLIScenario(t *testing.T) {
 			}
 		}
 	})
+}
+
+// subAreas covers areas nested two levels deep: creating, moving, reordering, the depth limits
+// (usage errors that send nothing), the nested ls and show, and Trash inheritance. home holds the
+// task reno; work and home are top-level areas with no sub-areas.
+func subAreas(sc *scenario, home, work, reno result) {
+	t := sc.t
+	sc.wantAreaTree("House", "Work")
+
+	// Create sub-areas: appended last among the parent's sub-areas.
+	garden := sc.one("area.create", "add", "area", "Garden", "--parent", home.ID[:8])
+	wantRow(t, garden, "parent_id", home.ID)
+	shed := sc.one("area.create", "add", "area", "Shed", "--parent", home.ID, "--color", "amber")
+	wantRow(t, shed, "parent_id", home.ID)
+	if sv(garden.Row["position"]) >= sv(shed.Row["position"]) {
+		t.Fatalf("Shed is not after Garden: %v %v", garden.Row["position"], shed.Row["position"])
+	}
+	yard := sc.one("area.create", "add", "area", "Yard", "--parent", work.ID)
+	sc.wantAreaTree("House", "House/Garden", "House/Shed", "Work", "Work/Yard")
+	if r := sc.run("", "", "ls", "areas"); r.code != 0 || !strings.Contains(r.stdout, "\n  "+garden.ID[:8]+"  Garden\n") ||
+		!strings.Contains(r.stdout, "\n  "+shed.ID[:8]+"  Shed  (amber)\n") || strings.Contains(r.stdout, "\n"+garden.ID[:8]) {
+		t.Fatalf("ls areas human output indents sub-areas\n%s", r)
+	}
+
+	// ls, ls --area, and show include sub-areas.
+	weed := sc.one("task.create", "add", "task", "Weed", "--area", garden.ID)
+	var items []M
+	sc.read("", &items, "ls", "--area", home.ID)
+	if got := labels(items); len(got) < 2 || got[0] != "Renovate" || got[len(got)-1] != "Weed" {
+		t.Fatalf("ls --area of a top-level area lists its sub-areas' items after its own: %q", got)
+	}
+	sc.read("", &items, "ls", "--area", garden.ID)
+	if got := labels(items); !slices.Equal(got, []string{"Weed"}) {
+		t.Fatalf("ls --area of a sub-area: %q", got)
+	}
+	if r := sc.run("", "", "ls"); r.code != 0 || !strings.Contains(r.stdout, "\nHouse › Garden  "+garden.ID[:8]+"\n  "+weed.ID[:8]+" [ ] Weed\n") {
+		t.Fatalf("ls groups a sub-area's items under Parent › Sub\n%s", r)
+	}
+	shownHome := sc.show("", home.ID)
+	if !slices.Equal(labels(shownHome.SubAreas), []string{"Garden", "Shed"}) || !slices.Equal(labels(shownHome.Contents), []string{"Renovate"}) {
+		t.Fatalf("show area: sub_areas %q, contents %q", labels(shownHome.SubAreas), labels(shownHome.Contents))
+	}
+	if shownGarden := sc.show("", garden.ID); shownGarden.SubAreas == nil || len(shownGarden.SubAreas) != 0 ||
+		!slices.Equal(labels(shownGarden.Contents), []string{"Weed"}) || shownGarden.Row["parent_id"] != home.ID {
+		t.Fatalf("show sub-area: %+v", shownGarden)
+	}
+	if r := sc.run("", "", "show", home.ID); r.code != 0 ||
+		!strings.Contains(r.stdout, "sub_areas:\n  "+garden.ID[:8]+"  Garden\n  "+shed.ID[:8]+"  Shed  (amber)\ncontents:\n") {
+		t.Fatalf("show area human output\n%s", r)
+	}
+
+	// Move a sub-area to another parent (appended last), to the top level, and back.
+	moved := sc.one("area.nest", "mv", shed.ID, "--parent", work.ID[:8])
+	wantRow(t, moved, "parent_id", work.ID)
+	if sv(moved.Row["position"]) <= sv(yard.Row["position"]) {
+		t.Fatalf("Shed is not after Yard: %v %v", moved.Row["position"], yard.Row["position"])
+	}
+	sc.wantAreaTree("House", "House/Garden", "Work", "Work/Yard", "Work/Shed")
+	top := sc.one("area.nest", "mv", shed.ID, "--top")
+	wantRow(t, top, "parent_id", nil)
+	sc.wantAreaTree("House", "House/Garden", "Work", "Work/Yard", "Shed")
+	if rs := sc.write("area.nest", "mv", shed.ID, "--top"); len(rs) != 0 {
+		t.Fatalf("--top on a top-level area sends nothing: %+v", rs)
+	}
+	sc.one("area.nest", "mv", shed.ID, "--parent", home.ID)
+	if rs := sc.write("area.nest", "mv", shed.ID, "--parent", home.ID); len(rs) != 0 {
+		t.Fatalf("--parent on the current parent sends nothing: %+v", rs)
+	}
+	sc.wantAreaTree("House", "House/Garden", "House/Shed", "Work", "Work/Yard")
+	// A keyed nest applies once.
+	keyed := sc.one("area.nest", "mv", shed.ID, "--parent", work.ID, "--idempotency-key", "nest-1")
+	again := sc.write("area.nest", "mv", shed.ID, "--parent", work.ID, "--idempotency-key", "nest-1")
+	if len(again) != 1 || !again[0].Duplicate || again[0].Seq != keyed.Seq {
+		t.Fatalf("keyed nest retry: %+v, first %+v", again, keyed)
+	}
+	sc.one("area.nest", "mv", shed.ID, "--parent", home.ID, "--first")
+	sc.wantAreaTree("House", "House/Shed", "House/Garden", "Work", "Work/Yard")
+
+	// Order among the siblings with the same parent.
+	sc.one("reorder", "mv", shed.ID, "--after", garden.ID)
+	sc.wantAreaTree("House", "House/Garden", "House/Shed", "Work", "Work/Yard")
+	sc.one("reorder", "mv", shed.ID, "--up")
+	sc.wantAreaTree("House", "House/Shed", "House/Garden", "Work", "Work/Yard")
+	sc.one("reorder", "mv", shed.ID, "--down")
+	sc.wantAreaTree("House", "House/Garden", "House/Shed", "Work", "Work/Yard")
+	sc.one("reorder", "mv", shed.ID, "--first")
+	sc.one("reorder", "mv", shed.ID, "--last")
+	sc.wantAreaTree("House", "House/Garden", "House/Shed", "Work", "Work/Yard")
+	if rs := sc.write("reorder", "mv", shed.ID, "--down"); len(rs) != 0 {
+		t.Fatalf("--down on the last sub-area sends nothing: %+v", rs)
+	}
+	sc.one("reorder", "mv", work.ID, "--first")
+	sc.wantAreaTree("Work", "Work/Yard", "House", "House/Garden", "House/Shed")
+	sc.one("reorder", "mv", work.ID, "--after", home.ID)
+	// --before/--after alone take the sibling's parent: Yard joins House ahead of Garden.
+	joined := sc.one("area.nest", "mv", yard.ID, "--before", garden.ID)
+	wantRow(t, joined, "parent_id", home.ID)
+	sc.wantAreaTree("House", "House/Yard", "House/Garden", "House/Shed", "Work")
+	sc.one("area.nest", "mv", yard.ID, "--parent", work.ID)
+	sc.wantAreaTree("House", "House/Garden", "House/Shed", "Work", "Work/Yard")
+	sc.one("area.nest", "mv", yard.ID, "--after", home.ID)
+	wantRow(t, sc.one("area.nest", "mv", yard.ID, "--parent", work.ID, "--last"), "parent_id", work.ID)
+	// A sub-area moved before a top-level area becomes top-level.
+	wantRow(t, sc.one("area.nest", "mv", shed.ID, "--before", work.ID), "parent_id", nil)
+	sc.wantAreaTree("House", "House/Garden", "Shed", "Work", "Work/Yard")
+	sc.one("area.nest", "mv", shed.ID, "--parent", home.ID)
+
+	// Depth and placement errors are usage errors that send nothing; unknown ids are not found.
+	old := sc.one("area.create", "add", "area", "Old")
+	sc.one("delete", "rm", old.ID)
+	before := sc.count("SELECT count(*) FROM changes")
+	for _, args := range [][]string{
+		{"add", "area", "Beds", "--parent", garden.ID},             // under a sub-area
+		{"add", "area", "Beds", "--parent", old.ID},                // under an area in Trash
+		{"add", "area", "Beds", "--parent", weed.ID},               // not an area
+		{"mv", work.ID, "--parent", garden.ID},                     // under a sub-area
+		{"mv", home.ID, "--parent", work.ID},                       // has live sub-areas
+		{"mv", home.ID, "--parent", home.ID},                       // itself
+		{"mv", garden.ID, "--parent", old.ID},                      // under an area in Trash
+		{"mv", garden.ID, "--parent", reno.ID},                     // not an area
+		{"mv", work.ID, "--before", garden.ID},                     // would nest work under House
+		{"mv", home.ID, "--before", yard.ID},                       // would nest House under Work
+		{"mv", garden.ID, "--parent", work.ID, "--after", shed.ID}, // sibling is under another parent
+		{"mv", garden.ID, "--top", "--before", shed.ID},            // likewise
+		{"mv", garden.ID, "--parent", work.ID, "--up"},             // --up/--down keep the parent
+		{"mv", garden.ID, "--top", "--parent", work.ID},            // exclusive placements
+		{"mv", garden.ID, "--inbox"},                               // task-only placement
+		{"mv", garden.ID, "--area", home.ID},                       // task-only placement
+		{"mv", garden.ID, "--indent"},                              // task-only shift
+		{"mv", reno.ID, "--top"},                                   // --top is for areas
+		{"mv", garden.ID, "--before", garden.ID},                   // itself
+		{"mv", garden.ID, "--before", reno.ID},                     // not an area
+		{"add", "task", "Nope", "--top"},                           // flag not accepted
+		{"ls", "areas", "--top"},                                   // flag not accepted
+	} {
+		sc.fail("", exitUsage, "usage", args...)
+	}
+	sc.fail("", exitNotFound, "not_found", "add", "area", "Beds", "--parent", "nothing-here")
+	sc.fail("", exitNotFound, "not_found", "mv", garden.ID, "--parent", "nothing-here")
+	if after := sc.count("SELECT count(*) FROM changes"); after != before {
+		t.Fatalf("rejected invocations sent %d commands", after-before)
+	}
+	r := sc.run("", "", "mv", home.ID, "--parent", work.ID)
+	if r.code != exitUsage || !strings.Contains(r.stderr, "two levels deep") {
+		t.Fatalf("depth error names the limit\n%s", r)
+	}
+	sc.wantAreaTree("House", "House/Garden", "House/Shed", "Work", "Work/Yard")
+
+	// A sub-area is in Trash with its parent; its items go with it. Restoring a sub-area whose
+	// parent is in Trash lands it at the top level (conflict restore_to_top_level, exit 5).
+	sc.one("delete", "rm", home.ID)
+	sc.wantAreaTree("Work", "Work/Yard")
+	var every []M
+	sc.read("", &every, "ls", "areas", "--all")
+	if len(every) != 6 {
+		t.Fatalf("ls areas --all lists %d areas, want 6 with Old, House and its sub-areas", len(every))
+	}
+	if r := sc.run("", "", "ls", "areas", "--all"); !strings.Contains(r.stdout, "  "+garden.ID[:8]+"  Garden  (in Trash)\n") {
+		t.Fatalf("a sub-area of a deleted area is in Trash\n%s", r)
+	}
+	sc.read("", &items, "ls", "--area", garden.ID)
+	if len(items) != 0 {
+		t.Fatalf("items of a sub-area in Trash are listed: %q", labels(items))
+	}
+	sc.read("", &items, "ls")
+	if slices.Contains(labels(items), "Weed") {
+		t.Fatal("ls lists a task in a sub-area of a deleted area")
+	}
+	sc.fail("", exitUsage, "usage", "mv", yard.ID, "--parent", home.ID)
+	sc.one("restore", "restore", home.ID)
+	sc.read("", &items, "ls", "--area", home.ID)
+	if got := labels(items); len(got) < 2 || got[len(got)-1] != "Weed" {
+		t.Fatalf("restoring the parent area brings its sub-areas back: %q", got)
+	}
+	sc.one("delete", "rm", garden.ID)
+	sc.one("delete", "rm", home.ID)
+	conflicted := sc.fail("restore", exitConflict, "restore_to_top_level", "restore", garden.ID)
+	var doc writeDoc
+	decodeStrict(t, conflicted, conflicted.stdout, &doc)
+	if len(doc.Results) != 1 || doc.Results[0].Row["parent_id"] != nil || doc.Results[0].Row["deleted_at"] != nil {
+		t.Fatalf("restore_to_top_level output\n%s", conflicted)
+	}
+	sc.one("restore", "restore", home.ID)
+	sc.wantAreaTree("House", "House/Shed", "Work", "Work/Yard", "Garden")
 }
 
 // finishID returns the id of the task's child titled Finish.

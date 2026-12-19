@@ -32,6 +32,7 @@ function area(id: string, fields: Partial<Area> = {}): Area {
     body: '',
     position: 'a0',
     color: null,
+    parent_id: null,
     created_at: T0,
     updated_at: T0,
     deleted_at: null,
@@ -417,5 +418,152 @@ describe('validation', () => {
     ];
     for (const command of ok)
       expect({ command, error: validateCommand(command) }).toEqual({ command, error: null });
+  });
+});
+
+describe('sub-areas (contract §3, §7)', () => {
+  const put = (id: string, values: Record<string, unknown>): Command => ({
+    op: 'put',
+    table: 'areas',
+    id,
+    values: { name: id, ...values },
+  });
+  const moveArea = (
+    id: string,
+    position: string,
+    parent?: { parent_id: string | null },
+  ): Command => ({
+    op: 'move',
+    table: 'areas',
+    id,
+    position,
+    ...parent,
+  });
+  const parentOf = (t: Tables, id: string): string | null | undefined => t.areas[id]?.parent_id;
+
+  const world = tables({
+    areas: [
+      area('top', { position: 'a0' }),
+      area('other', { position: 'a1' }),
+      area('sub', { position: 'a0', parent_id: 'top' }),
+      area('gone', { position: 'a2', deleted_at: T0 }),
+      area('gone-sub', { position: 'a0', parent_id: 'gone' }),
+    ],
+  });
+
+  test('put under a top-level area creates a sub-area appended among its siblings', () => {
+    const next = apply(world, put('new', { parent_id: 'top' }));
+    expect(next.areas.new).toMatchObject({ parent_id: 'top', position: 'a1', deleted_at: null });
+    expect(apply(world, put('plain', {})).areas.plain).toMatchObject({
+      parent_id: null,
+      position: 'a3', // after gone (deleted ones count), top-level siblings only
+    });
+  });
+
+  test('placement_missing, placement_trashed, area_too_deep: created top-level, position kept', () => {
+    for (const parent of ['nope', 'gone', 'gone-sub', 'sub']) {
+      const next = apply(world, put('new', { parent_id: parent, position: 'a5' }));
+      expect(next.areas.new).toMatchObject({ parent_id: null, position: 'a5' });
+    }
+  });
+
+  test('an area cannot be its own parent', () => {
+    expect(validateCommand(put('x', { parent_id: 'x' }))?.code).toBe('invalid_placement');
+    expect(validateCommand(moveArea('x', 'a0', { parent_id: 'x' }))?.code).toBe(
+      'invalid_placement',
+    );
+    expect(validateCommand(moveArea('x', 'a0', { parent_id: null }))).toBeNull();
+    expect(validateCommand({ op: 'move', table: 'areas', id: 'x', parent_id: 'p' })?.code).toBe(
+      'missing_value',
+    );
+    expect(
+      validateCommand({ op: 'move', table: 'views', id: 'x', parent_id: 'p', position: 'a0' })
+        ?.code,
+    ).toBe('unknown_column');
+  });
+
+  test('move: parent_id absent keeps the parent, an id nests, null goes top-level', () => {
+    expect(parentOf(apply(world, moveArea('sub', 'a5')), 'sub')).toBe('top');
+    const nested = apply(world, moveArea('other', 'a1', { parent_id: 'top' }));
+    expect(nested.areas.other).toMatchObject({ parent_id: 'top', position: 'a1', updated_at: NOW });
+    const top = apply(world, moveArea('sub', 'a9', { parent_id: null }));
+    expect(top.areas.sub).toMatchObject({ parent_id: null, position: 'a9' });
+  });
+
+  test('move under a missing parent, a sub-area, or a Trash parent is a no-op', () => {
+    for (const parent of ['nope', 'sub', 'gone', 'gone-sub']) {
+      expect(apply(world, moveArea('other', 'a5', { parent_id: parent }))).toEqual(world);
+    }
+  });
+
+  test('area_too_deep: an area with live sub-areas cannot nest; a deleted sub-area does not pin', () => {
+    expect(apply(world, moveArea('top', 'a5', { parent_id: 'other' }))).toEqual(world);
+    const pinned = apply(world, { op: 'delete', table: 'areas', id: 'sub' });
+    expect(parentOf(apply(pinned, moveArea('top', 'a5', { parent_id: 'other' })), 'top')).toBe(
+      'other',
+    );
+  });
+
+  test('moving to the top level always applies, even from under a Trash parent', () => {
+    const next = apply(world, moveArea('gone-sub', 'a7', { parent_id: null }));
+    expect(next.areas['gone-sub']).toMatchObject({ parent_id: null, position: 'a7' });
+  });
+
+  test('restore of a sub-area under a live parent keeps its placement', () => {
+    const t = apply(world, { op: 'delete', table: 'areas', id: 'sub' });
+    expect(apply(t, { op: 'restore', table: 'areas', id: 'sub' }).areas.sub).toMatchObject({
+      parent_id: 'top',
+      position: 'a0',
+      deleted_at: null,
+    });
+  });
+
+  test('restore_to_top_level: parent in Trash, or parent now a sub-area', () => {
+    const inTrash = apply(world, { op: 'delete', table: 'areas', id: 'gone-sub' });
+    // Appended after the last top-level area, deleted ones included.
+    expect(
+      apply(inTrash, { op: 'restore', table: 'areas', id: 'gone-sub' }).areas['gone-sub'],
+    ).toMatchObject({ parent_id: null, position: 'a3', deleted_at: null });
+
+    // sub is deleted; its parent `top` then nests under `other`, so `sub` cannot return under it.
+    let t = apply(world, { op: 'delete', table: 'areas', id: 'sub' });
+    t = apply(t, moveArea('top', 'a5', { parent_id: 'other' }));
+    expect(parentOf(t, 'top')).toBe('other');
+    expect(apply(t, { op: 'restore', table: 'areas', id: 'sub' }).areas.sub).toMatchObject({
+      parent_id: null,
+      position: 'a3',
+    });
+  });
+
+  test('items inherit Trash from their root area’s parent area', () => {
+    const t = tables({
+      areas: [area('p', { deleted_at: T0 }), area('s', { parent_id: 'p' }), area('ok')],
+      items: [item('x', { area_id: 's', deleted_at: T0 })],
+    });
+    // put and move into a sub-area of a deleted area land in / stay out of it: placement_trashed.
+    const created = apply(t, {
+      op: 'put',
+      table: 'items',
+      id: 'new',
+      values: { title: 'n', area_id: 's' },
+    });
+    expect(created.items.new).toMatchObject({ area_id: null, parent_id: null });
+    const moved = apply(
+      tables({ areas: Object.values(t.areas), items: [item('m', { area_id: 'ok' })] }),
+      { op: 'move', table: 'items', id: 'm', parent_id: null, area_id: 's' },
+    );
+    expect(moved.items.m?.area_id).toBe('ok');
+    // restore_to_inbox
+    expect(apply(t, { op: 'restore', table: 'items', id: 'x' }).items.x).toMatchObject({
+      area_id: null,
+      deleted_at: null,
+    });
+  });
+
+  test('appendPosition for areas takes the siblings under one parent', () => {
+    expect(appendPosition(world, 'areas')).toBe('a3');
+    expect(appendPosition(world, 'areas', { parent_id: 'top', area_id: null })).toBe('a1');
+    expect(appendPosition(world, 'areas', { parent_id: 'other', area_id: null })).toBe('a0');
+    expect(appendPosition(world, 'areas', { parent_id: null, area_id: null }, 'gone')).toBe('a2');
   });
 });

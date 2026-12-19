@@ -37,7 +37,7 @@ func TestRejectCodes(t *testing.T) {
 
 		{"unknown_column", put("items", "x", M{"title": "t", "color": "blue"})},
 		{"unknown_column", patch("people", "x", M{"body": "b"})},
-		{"unknown_column", M{"op": "move", "table": "areas", "id": "x", "position": "a0", "parent_id": nil}},
+		{"unknown_column", M{"op": "move", "table": "areas", "id": "x", "position": "a0", "area_id": nil}},
 
 		{"missing_value", put("items", "x", M{"body": "b"})},
 		{"missing_value", put("areas", "x", M{"color": "blue"})},
@@ -95,6 +95,8 @@ func TestRejectCodes(t *testing.T) {
 		{"invalid_placement", task("x", "t", M{"parent_id": "x"})},
 		{"invalid_placement", moveItem("x", "y", "z")},
 		{"invalid_placement", moveItem("x", "x", nil)},
+		{"invalid_placement", put("areas", "x", M{"name": "n", "parent_id": "x"})},
+		{"invalid_placement", M{"op": "move", "table": "areas", "id": "x", "parent_id": "x", "position": "a0"}},
 	}
 	before := h.changeCount()
 	for _, c := range cases {

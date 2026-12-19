@@ -3,7 +3,7 @@
 import { createMemo, For, Show, useContext } from 'solid-js';
 import { CONFLICT_RULES, type Command, type Conflict } from '../contract.ts';
 import { AppContext } from './app.ts';
-import { itemTitle, rowName, timestampLabel } from './format.ts';
+import { areaLabel, itemTitle, rowName, timestampLabel } from './format.ts';
 import Icon from './Icon.tsx';
 import { formatRoute, type Route } from './router.ts';
 
@@ -20,7 +20,7 @@ function AffectedRow(props: { conflict: Conflict }) {
       return { route: { type: 'item', id }, name: itemTitle(t.items[id]) };
     }
     if (table === 'areas' && t.areas[id]) {
-      return { route: { type: 'area', id }, name: rowName(t.areas[id]) };
+      return { route: { type: 'area', id }, name: areaLabel(t, t.areas[id]) };
     }
     if (table === 'people' && t.people[id]) {
       return { route: { type: 'person', id }, name: rowName(t.people[id]) };

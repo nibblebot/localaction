@@ -7,6 +7,7 @@
  *   applies (and why not) to a target, optionally with concrete arguments.
  * - {@link planAction} turns an action into the commands to send and their inverse, or a navigation
  *   target for `open`. Creates take their ids from {@link PlanContext.newId}.
+ * - {@link areaNestTargets} lists the top-level areas an area can nest under (`area.nest`).
  * - {@link invertCommands} computes §11 inverses for client-side writes that are not registry
  *   actions (view editing, conflict dismissal).
  * - The undo stack ({@link createUndoStack}, {@link pushUndo}, {@link popUndo}) is the one undo
@@ -19,6 +20,7 @@
 export {
   ACTION_HANDLERS,
   applicableActions,
+  areaNestTargets,
   checkAction,
   isActionId,
   moveUnderTargets,

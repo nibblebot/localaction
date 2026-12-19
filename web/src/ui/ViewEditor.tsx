@@ -12,11 +12,11 @@ import {
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { GroupBy, SortKey, Status } from '../contract.ts';
-import { comparePosition, isItemInTrash } from '../model/tree.ts';
+import { isItemInTrash } from '../model/tree.ts';
 import { validateViewDef, type ViewDefError } from '../views/index.ts';
 import { AppContext } from './app.ts';
 import Dialog, { DialogHeader } from './Dialog.tsx';
-import { itemTitle, rowName } from './format.ts';
+import { areaLabel, itemTitle, liveAreas, rowName } from './format.ts';
 import {
   createViewCommand,
   defFromForm,
@@ -107,11 +107,7 @@ export default function ViewEditor(props: { viewId: string | null; form: ViewFor
   const otherErrors = () =>
     errorsAt((p) => !p.startsWith('scope') && p !== 'filter.date.from' && p !== 'filter.date.to');
 
-  const areas = createMemo(() =>
-    Object.values(app.tables.areas)
-      .filter((a) => a.deleted_at === null)
-      .sort(comparePosition),
-  );
+  const areas = createMemo(() => liveAreas(app.tables));
   const people = createMemo(() =>
     Object.values(app.tables.people)
       .filter((p) => p.deleted_at === null)
@@ -125,7 +121,7 @@ export default function ViewEditor(props: { viewId: string | null; form: ViewFor
   const scopeTargets = (): { id: string; label: string }[] => {
     switch (form.scopeType) {
       case 'area':
-        return areas().map((a) => ({ id: a.id, label: rowName(a) }));
+        return areas().map((a) => ({ id: a.id, label: areaLabel(app.tables, a) }));
       case 'person':
         return people().map((p) => ({ id: p.id, label: rowName(p) }));
       case 'item':

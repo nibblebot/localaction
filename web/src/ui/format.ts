@@ -10,7 +10,7 @@ import {
   type ViewDef,
   type ViewResult,
 } from '../views/index.ts';
-import type { Tables } from '../model/tree.ts';
+import { areaOutline, areaPath, isAreaInTrash, type Tables } from '../model/tree.ts';
 import type { IconName } from './Icon.tsx';
 
 /** A saved view's icon: Inbox and Trash by scope, a check for a view of done items alone. */
@@ -36,6 +36,19 @@ export function rowName(row: Area | Person): string {
   return row.name.trim() === '' ? UNTITLED : row.name;
 }
 
+/**
+ * An area as a chooser lists it: "Parent › Sub" for a sub-area, so same-named sub-areas of
+ * different parents stay apart; a top-level area is just its name.
+ */
+export function areaLabel(tables: Pick<Tables, 'areas'>, area: Area): string {
+  return areaPath(tables.areas, area).map(rowName).join(' › ');
+}
+
+/** The areas to choose from: those not in Trash, in outline order (sub-areas after their parent). */
+export function liveAreas(tables: Pick<Tables, 'areas'>): Area[] {
+  return areaOutline(tables.areas).filter((area) => !isAreaInTrash(tables.areas, area));
+}
+
 /** The ref an item is addressed by in actions: every item is a task. */
 export function itemRef(item: Pick<Item, 'id'>): EntityRef {
   return { type: 'task', id: item.id };
@@ -46,7 +59,7 @@ export function refName(tables: Tables, ref: EntityRef): string | null {
   switch (ref.type) {
     case 'area': {
       const area = tables.areas[ref.id];
-      return area ? rowName(area) : null;
+      return area ? areaLabel(tables, area) : null;
     }
     case 'person': {
       const person = tables.people[ref.id];

@@ -1,6 +1,6 @@
 // `group_by` partitions of top-level rows (contract §9), in the stated group order.
 import type { GroupBy, Item } from '../contract.ts';
-import { comparePosition, effectiveAreaId, type Tables } from '../model/tree.ts';
+import { areaOutline, areaPath, effectiveAreaId, type Tables } from '../model/tree.ts';
 import { addDays, isoWeekday, WEEKDAY_NAMES } from './dates.ts';
 import { compareText } from './sort.ts';
 import type { ViewGroup } from './types.ts';
@@ -31,11 +31,16 @@ export function grouping(groupBy: GroupBy, tables: Tables, today: string): Group
         keyOf: (item) => item.status,
       };
     case 'area': {
-      const areas = Object.values(tables.areas).sort(comparePosition);
+      // Outline order; a sub-area's label names its parent: "Parent › Sub".
       return {
         specs: [
           { key: 'inbox', label: 'Inbox' },
-          ...areas.map((area) => ({ key: `area:${area.id}`, label: area.name })),
+          ...areaOutline(tables.areas).map((area) => ({
+            key: `area:${area.id}`,
+            label: areaPath(tables.areas, area)
+              .map((a) => a.name)
+              .join(' › '),
+          })),
         ],
         keyOf: (item) => {
           const areaId = effectiveAreaId(tables.items, item);

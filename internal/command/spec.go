@@ -49,17 +49,18 @@ func (t *tableSpec) canWrite(op, column string) bool {
 	return false
 }
 
-// shippedSpecs describes the current schema (migration 0001).
+// shippedSpecs describes the current schema (the newest migration).
 var shippedSpecs = map[string]*tableSpec{
 	"areas": {
 		writable: map[string][]string{
-			OpPut:   {"name", "body", "color", "position"},
+			OpPut:   {"name", "body", "color", "parent_id", "position"},
 			OpPatch: {"name", "body", "color"},
-			OpMove:  {"position"},
+			OpMove:  {"parent_id", "position"},
 		},
 		required: map[string][]string{OpPut: {"name"}, OpMove: {"position"}},
 		values: map[string]validator{
-			"name": text, "body": text, "color": nullableEnum("color"), "position": position,
+			"name": text, "body": text, "color": nullableEnum("color"), "parent_id": ref,
+			"position": position,
 		},
 	},
 	"items": {

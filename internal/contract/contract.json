@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "tables": [
     "areas",
     "items",
@@ -100,6 +100,10 @@
       "summary": "Move would make the item its own ancestor; item stayed where it was"
     },
     {
+      "id": "area_too_deep",
+      "summary": "Areas nest two levels deep at most; a new area landed at the top level, a move had no effect"
+    },
+    {
       "id": "assignee_unavailable",
       "summary": "Assignee missing or in Trash; assignment dropped"
     },
@@ -110,6 +114,10 @@
     {
       "id": "restore_to_inbox",
       "summary": "Restored while its parent or area is still in Trash; landed in Inbox as a root"
+    },
+    {
+      "id": "restore_to_top_level",
+      "summary": "Area restored while its parent is in Trash or is now a sub-area; landed at the top level"
     },
     {
       "id": "missing_row",
@@ -190,8 +198,11 @@
         "op": "put",
         "table": "areas"
       },
-      "cli": "add area <name>",
+      "cli": "add area <name> [--parent <id>]",
       "conflict_rules": [
+        "placement_trashed",
+        "placement_missing",
+        "area_too_deep",
         "row_exists"
       ]
     },
@@ -279,7 +290,8 @@
       "cli": "restore <id>",
       "conflict_rules": [
         "missing_row",
-        "restore_to_inbox"
+        "restore_to_inbox",
+        "restore_to_top_level"
       ]
     },
     {
@@ -511,6 +523,29 @@
       "conflict_rules": [
         "move_target_trashed",
         "move_target_missing",
+        "missing_row",
+        "edit_in_trash"
+      ]
+    },
+    {
+      "id": "area.nest",
+      "label": "Nest in area…",
+      "applies_to": [
+        "area"
+      ],
+      "command": {
+        "op": "move",
+        "table": "areas",
+        "columns": [
+          "parent_id",
+          "position"
+        ]
+      },
+      "cli": "mv <id> --parent <area-id>|--top",
+      "conflict_rules": [
+        "move_target_trashed",
+        "move_target_missing",
+        "area_too_deep",
         "missing_row",
         "edit_in_trash"
       ]

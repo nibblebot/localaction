@@ -4,7 +4,7 @@
 import type { ViewFilter } from '../contract.ts';
 import { isValidDay } from '../views/dates.ts';
 import { compareText } from '../views/sort.ts';
-import { isItemInTrash, type Tables } from './tree.ts';
+import { isAreaInTrash, isItemInTrash, type Tables } from './tree.ts';
 
 /** A problem with one token; `start`/`end` are UTF-16 offsets of that token in the input. */
 export interface CodeError {
@@ -232,7 +232,7 @@ function entryOf(kind: RefKind, tables: Tables, id: string): Entry | null {
   switch (kind) {
     case 'area': {
       const row = tables.areas[id];
-      return row ? { id, name: row.name, trashed: row.deleted_at !== null } : null;
+      return row ? { id, name: row.name, trashed: isAreaInTrash(tables.areas, row) } : null;
     }
     case 'person': {
       const row = tables.people[id];

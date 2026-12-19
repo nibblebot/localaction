@@ -15,7 +15,8 @@ import type { EntityRow, OutlineNode, ViewContext, ViewDef, ViewResult } from '.
 /**
  * Evaluates a view over the client's tables.
  *
- * - Scope picks the items considered; every scope but `trash` leaves out items in Trash.
+ * - Scope picks the items considered; every scope but `trash` leaves out items in Trash. An `area`
+ *   scope takes the items whose root is in that area or in one of its sub-areas.
  * - Each filter key narrows (logical AND). A date range resolves against `ctx.today` and excludes
  *   undated items; a bound that does not resolve matches nothing.
  * - A `done` or `backlog` ancestor hides its subtree unless `filter.status` allows that status
@@ -120,8 +121,12 @@ function inScope(
       return true;
     case 'inbox':
       return effectiveAreaId(tables.items, item) === null;
-    case 'area':
-      return effectiveAreaId(tables.items, item) === scope.id;
+    case 'area': {
+      const areaId = effectiveAreaId(tables.items, item);
+      return (
+        areaId !== null && (areaId === scope.id || tables.areas[areaId]?.parent_id === scope.id)
+      );
+    }
     case 'item':
       return item.id !== scope.id && isSelfOrDescendant(tables.items, item.id, scope.id);
     case 'person':

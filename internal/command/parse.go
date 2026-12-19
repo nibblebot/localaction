@@ -269,5 +269,8 @@ func parse(rc RawCommand, batchVersion int, cat Catalog, specs map[string]*table
 			return nil, reject(contract.RejectInvalidPlacement, "an item cannot be its own parent")
 		}
 	}
+	if cmd.Table == "areas" && cmd.Values["parent_id"] == cmd.ID {
+		return nil, reject(contract.RejectInvalidPlacement, "an area cannot be its own parent")
+	}
 	return cmd, nil
 }

@@ -25,7 +25,9 @@ The navigation lists, top to bottom:
 
 - **Search…** (wide screens only) — opens the palette and shows its shortcut.
 - **Views** — saved views by position, each with its live count, then **New view**.
-- **Areas** — colour dot, name, and open-item count; **+** creates an area.
+- **Areas** — colour dot, name, and open-item count; **+** creates an area. A sub-area is listed
+  nested under its parent, indented, with the same dot and count; its parent's count includes the
+  sub-area's items. Areas nest two levels deep at most, so a sub-area has no sub-areas of its own.
 - **People** — by name, with the count of their open and backlog items; **+** creates a person.
 - **Conflicts** — with the count of undismissed conflicts.
 - A footer with the sync badge and buttons for the Getting started sheet and the keyboard shortcut
@@ -67,7 +69,8 @@ One renderer draws every view: a header, the view engine's groups, and an add fi
 
 - A saved view shows its name and **Edit view**.
 - An **area** shows the "Area" eyebrow, its colour button, an editable name, **Save as view**, the
-  actions menu button, and its note.
+  actions menu button, and its note. A sub-area shows a breadcrumb linking to its parent area in
+  place of the eyebrow.
 - A **task** shows a breadcrumb (area or Inbox, then its ancestors), a completion checkbox, an
   editable title, **Save as view**, the actions menu button, then chips for the **Backlog** toggle
   (disabled while done), the date (with clear), and the assignee (with unassign), and its note.
@@ -130,13 +133,14 @@ as chips under the field (the palette's option reads `Add “Buy milk” · Home
 a new top-level row's toast names the area or Inbox it went to. An unknown, ambiguous, or trashed
 name, a bad date, or a title made only of codes shows its error under the field instead; adding then
 creates nothing and keeps the text to fix. In quick add and the view's add field, a list under the
-field also offers what the code at the caret can name: `+` the areas and Inbox, `@` the people and
-Unassigned, and `!` the date words, each with the day it means today. Typing narrows it to the
-options with a word starting with what is typed (`+Ho` keeps Home, `@may` Aunt May); `↑` / `↓` move
-through it, and `Enter`, `Tab`, or a tap picks the highlighted option, completing the code with a
-space after it. When the code already names the highlighted option exactly, `Enter` adds the task
-instead. Escape closes just the list and keeps the text; typing or moving the caret opens it again.
-Renaming an outline row takes its text literally: codes work only when adding.
+field also offers what the code at the caret can name: `+` the areas (a sub-area as “Parent › Sub”)
+and Inbox, `@` the people and Unassigned, and `!` the date words, each with the day it means today.
+Typing narrows it to the options with a word starting with what is typed (`+Ho` keeps Home, `@may`
+Aunt May); `↑` / `↓` move through it, and `Enter`, `Tab`, or a tap picks the highlighted option,
+completing the code with a space after it. When the code already names the highlighted option
+exactly, `Enter` adds the task instead. Escape closes just the list and keeps the text; typing or
+moving the caret opens it again. Renaming an outline row takes its text literally: codes work only
+when adding.
 
 **Opening.** Opening an area, task, or person (`o`, the palette, a breadcrumb, a navigation link)
 makes it the focused view. **Save as view** opens the view editor prefilled with that focus view.
@@ -231,11 +235,12 @@ the field with its text selected. It shows the view's query and follows the view
 being edited. Enter applies an edited query; an error marks the field invalid, says what is wrong
 under it, and selects the token at fault. Escape puts the view's query back and leaves the field.
 
-The **Area** select (Any area, Inbox, then the areas) and the **Person** select (Anyone, Unassigned,
-Assigned, then the people, plus "Several people" when the query names more than one) narrow the view
-to an area, a person, or both, keeping the rest of the query. So a person's page with Home picked
-shows their items in Home: one query per pair, no saved view needed. A task's subtree and Trash have
-no Area select; Trash has no Person select either.
+The **Area** select (Any area, Inbox, then the areas in navigation order, each sub-area labelled
+"Parent › Sub") and the **Person** select (Anyone, Unassigned, Assigned, then the people, plus
+"Several people" when the query names more than one) narrow the view to an area, a person, or both,
+keeping the rest of the query. So a person's page with Home picked shows their items in Home: one
+query per pair, no saved view needed. A task's subtree and Trash have no Area select; Trash has no
+Person select either.
 
 **Show done** (a toggle button, pressed while the view shows done items) adds `done` to the query's
 status list or takes it out; a query without a status list shows every status, and hiding done gives
@@ -296,7 +301,7 @@ Where each key works:
 | `Tab`                   | row      | Indent (where a row cannot indent, Tab moves focus on) |
 | `Shift+Tab`             | row      | Outdent (likewise)                                     |
 | `Alt+Shift+↑` / `↓`     | target   | Move up / down among siblings                          |
-| `m`                     | target   | Move to an area, Inbox, or under an item…              |
+| `m`                     | target   | Move to an area, Inbox, under an item; nest an area…   |
 | `Shift+F10` or `Menu`   | target   | Row actions menu                                       |
 | `Enter` or `F2`         | target   | Rename (Enter on a row just added starts the next row) |
 | `Space` or `x`          | row      | Complete / reopen                                      |
@@ -330,8 +335,9 @@ options, each shown with its shortcut. With an empty query it lists, in groups:
 
 - **Actions on “…”** — every action that applies to the focused row, else to the focused view's own
   area, task, or person (the same entries as the row menu);
-- **Go to** — saved views, areas, people, and Conflicts;
-- **Create** — new task in this view, quick add to Inbox, new area, new person;
+- **Go to** — saved views, areas (a sub-area as "Parent › Sub"), people, and Conflicts;
+- **Create** — new task in this view, quick add to Inbox, new area, **New sub-area…** (on a
+  top-level area's page, opening New area with that area already chosen under Inside), new person;
 - **Views** — new view, plus edit, delete, and move for the focused saved view, **Save as view…**
   for a focus view, or **Save view**, **Save as view…**, and **Reset query** for a draft
   ([Drafts](#drafts)), and **Show done items** / **Hide done items** where the view has the toggle;
@@ -352,13 +358,22 @@ the text parses as one, the query ([Palette queries](#drafts)).
 - **Colour** — the area palette from `contract.json` plus **No colour**.
 - **Move to** — one searchable list of Inbox and areas (for root tasks) and tasks to move under,
   each with its breadcrumb. `m` opens it with every destination that applies; the row menu offers
-  **Move to area…** and **Move under…** separately.
+  **Move to area…** and **Move under…** separately. Areas are listed in navigation order and a
+  sub-area reads "Parent › Sub", so same-named sub-areas of different parents stay apart.
+- **Nest in area** — for an area: a searchable list of **Top level** (when the area is a sub-area)
+  and the top-level areas it can go inside, never itself or its current parent. `m` on an area's
+  page opens it, as do **Nest in area…** in the palette and in the actions menu of its header. The
+  area goes last among its new siblings. An area with sub-areas of its own cannot nest (that would
+  be three levels deep), and with nowhere to go the action says why; undo puts the area back under
+  its old parent at its old place.
 - **Note** — Write and Preview tabs over the Markdown body. Leaving the dialog or **Save note**
   (`Mod+Enter`) saves; **Discard changes** does not. Notes render with
   [markdown-it](https://github.com/markdown-it/markdown-it): raw HTML off, unsafe link schemes
   dropped, links opening in a new tab.
 - **Quick add**, **New area**, **New person** — one name field each; a new area or person opens as
-  the focused view.
+  the focused view. **New area** also has an **Inside** field (Top level, or one of the top-level
+  areas) that makes the new area a sub-area; it is hidden while there is no top-level area to put it
+  in.
 
 ## Row menu
 

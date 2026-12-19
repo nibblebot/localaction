@@ -41,7 +41,7 @@ import {
 import { creationDefaults, quickAddCreate, viewPlacement } from './create.ts';
 import { focusRow, refocusAfter, rowNeighbours } from './dom.ts';
 import { siblingCreate, type ActionEntry } from './entries.ts';
-import { dayLabel, itemRef, itemTitle, refName, rowName } from './format.ts';
+import { areaLabel, dayLabel, itemRef, itemTitle, refName, rowName } from './format.ts';
 import {
   DEFAULT_PROGRESS,
   endTour,
@@ -78,12 +78,14 @@ export type DialogState =
   | { type: 'quick-add' }
   | { type: 'sync' }
   | { type: 'drawer' }
-  | { type: 'new-area' }
+  /** `parentId`: the top-level area the new area starts inside (a sub-area), else top level. */
+  | { type: 'new-area'; parentId?: string }
   | { type: 'new-person' }
   | { type: 'date'; ref: EntityRef }
   | { type: 'person'; ref: EntityRef }
   | { type: 'color'; ref: EntityRef }
   | { type: 'move'; ref: EntityRef; area: boolean; under: boolean }
+  | { type: 'nest'; ref: EntityRef }
   | { type: 'note'; ref: EntityRef }
   | { type: 'menu'; ref: EntityRef; anchor: DOMRect | null }
   | { type: 'view-editor'; viewId: string | null; form: ViewForm }
@@ -128,6 +130,7 @@ const REASONS: Record<NotApplicableReason, string> = {
   target_in_trash: 'the destination is in Trash',
   invalid_placement: 'that placement is not allowed',
   invalid_value: 'that value is not valid',
+  too_deep: 'areas nest two levels deep at most',
 };
 
 const LABELS: Record<ActionId, string> = {
@@ -150,6 +153,7 @@ const LABELS: Record<ActionId, string> = {
   'backlog.send': 'send to backlog',
   'backlog.restore': 'restore from backlog',
   'area.move': 'move',
+  'area.nest': 'nest the area',
   indent: 'indent',
   outdent: 'outdent',
   'move.under': 'move',
@@ -216,7 +220,13 @@ function actionMessage(tables: Tables, id: ActionId, target: unknown, args: unkn
       return `Restored ${name()} from backlog`;
     case 'area.move': {
       const area = a.area_id === null ? null : tables.areas[a.area_id as string];
-      return `Moved ${name()} to ${area ? rowName(area) : 'Inbox'}`;
+      return `Moved ${name()} to ${area ? areaLabel(tables, area) : 'Inbox'}`;
+    }
+    case 'area.nest': {
+      const parent = a.parent_id === null ? null : tables.areas[a.parent_id as string];
+      return parent
+        ? `Nested ${name()} in ${areaLabel(tables, parent)}`
+        : `Moved ${name()} to the top level`;
     }
     case 'indent':
       return `Indented ${name()}`;
@@ -263,7 +273,7 @@ export function baseName(tables: Tables, base: BaseRoute): string | null {
     }
     case 'area': {
       const area = tables.areas[base.id];
-      return area ? rowName(area) : null;
+      return area ? areaLabel(tables, area) : null;
     }
     case 'item': {
       const item = tables.items[base.id];
@@ -908,6 +918,9 @@ export function createApp(options: AppOptions): App {
       case 'move.under':
         openDialog({ type: 'move', ref, area: id === 'area.move', under: id === 'move.under' });
         return;
+      case 'area.nest':
+        openDialog({ type: 'nest', ref });
+        return;
       case 'open':
         navigate(entityRoute(ref));
         return;
@@ -939,8 +952,15 @@ export function createApp(options: AppOptions): App {
     performOnRow(() => perform(id, ref, args), rowId);
   }
 
-  /** "Move to…": the combined picker of `area.move` and `move.under` targets. */
+  /**
+   * "Move to…": the combined picker of `area.move` and `move.under` targets for a task, the
+   * "Nest in area…" picker (`area.nest`) for an area.
+   */
   function moveTo(ref: EntityRef): void {
+    if (ref.type === 'area') {
+      invoke('area.nest', ref);
+      return;
+    }
     const t = engine.current();
     const area = checkAction(t, 'area.move', ref);
     const under = checkAction(t, 'move.under', ref);

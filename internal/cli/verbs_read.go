@@ -258,11 +258,14 @@ func runLs(c *call) error {
 	return nil
 }
 
-// areaLine is an area's human line: short id, name, colour.
+// areaLine is an area's human line: short id, name, colour, icon.
 func (s *state) areaLine(a row) string {
 	line := s.short(str(a, "id")) + "  " + cmp.Or(str(a, "name"), "(unnamed)")
 	if col := str(a, "color"); col != "" {
 		line += "  (" + col + ")"
+	}
+	if icon := str(a, "icon"); icon != "" {
+		line += "  [" + icon + "]"
 	}
 	return line
 }
@@ -444,7 +447,7 @@ func runShow(c *call) error {
 }
 
 var preferredColumns = []string{"id", "title", "name", "status", "date", "assignee_id", "area_id",
-	"parent_id", "position", "color", "rule", "op", "row_table", "row_id", "seq", "client_id", "client_seq",
+	"parent_id", "position", "color", "icon", "rule", "op", "row_table", "row_id", "seq", "client_id", "client_seq",
 	"scope", "filter", "group_by", "sort", "body", "command", "detail", "created_at", "updated_at",
 	"completed_at", "deleted_at"}
 

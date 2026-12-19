@@ -2,7 +2,14 @@
 // op, value rules, and the stateless validation the server applies before accepting a command. The
 // optimistic apply skips a command this module rejects, because the server would reject it too.
 import { generateKeyBetween } from 'fractional-indexing';
-import { COLORS, TABLES, type ApiError, type RejectCode, type TableName } from '../contract.ts';
+import {
+  AREA_ICONS,
+  COLORS,
+  TABLES,
+  type ApiError,
+  type RejectCode,
+  type TableName,
+} from '../contract.ts';
 
 export const STATUSES = ['open', 'backlog', 'done'] as const;
 export const GROUP_BYS = ['none', 'status', 'area', 'date', 'assignee'] as const;
@@ -27,6 +34,7 @@ export const COLUMNS: { readonly [T in TableName]: readonly string[] } = {
     'body',
     'position',
     'color',
+    'icon',
     'created_at',
     'updated_at',
     'deleted_at',
@@ -87,8 +95,8 @@ interface TableRules {
 
 const RULES: { readonly [T in TableName]: TableRules } = {
   areas: {
-    put: { name: true, body: false, color: false, position: false, parent_id: false },
-    patch: ['name', 'body', 'color'],
+    put: { name: true, body: false, color: false, icon: false, position: false, parent_id: false },
+    patch: ['name', 'body', 'color', 'icon'],
     move: ['parent_id', 'position'],
     softDelete: true,
   },
@@ -121,6 +129,7 @@ const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DATE_EXPR_RE = /^(today([+-]\d+)?|week_start|week_end)$/;
 const COLOR_IDS = new Set<string>(COLORS.map((c) => c.id));
+const ICON_IDS = new Set<string>(AREA_ICONS.map((i) => i.id));
 
 export function isValidId(value: unknown): value is string {
   return typeof value === 'string' && ID_RE.test(value);
@@ -218,6 +227,7 @@ const VALUE_RULES: Record<string, (v: unknown) => boolean> = {
   body: (v) => typeof v === 'string',
   status: (v) => isEnum(STATUSES, v),
   color: nullable((v) => typeof v === 'string' && COLOR_IDS.has(v)),
+  icon: nullable((v) => typeof v === 'string' && ICON_IDS.has(v)),
   date: nullable(isValidDate),
   assignee_id: nullable(isValidId),
   parent_id: nullable(isValidId),

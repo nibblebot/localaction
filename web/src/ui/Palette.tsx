@@ -10,7 +10,7 @@ import { codeChips } from './CodePreview.tsx';
 import Combobox, { type ComboOption } from './Combobox.tsx';
 import Dialog from './Dialog.tsx';
 import { actionEntries } from './entries.ts';
-import { areaLabel, colorHex, itemTitle, liveAreas, refName, rowName, viewIcon } from './format.ts';
+import { areaLabel, areaLook, itemTitle, liveAreas, refName, rowName, viewIcon } from './format.ts';
 import { parseQuickAdd } from './quickadd.ts';
 import { rankEntries, type Rankable } from './rank.ts';
 import type { Route } from './router.ts';
@@ -69,7 +69,7 @@ export default function Palette(props: { target: EntityRef | null }) {
         label: areaLabel(tables, area),
         detail: 'Area',
         group: 'Go to',
-        dot: colorHex(area.color),
+        mark: areaLook(area),
         keywords: 'area open go',
         run: go({ type: 'area', id: area.id }),
       });

@@ -64,6 +64,8 @@ func TestRejectCodes(t *testing.T) {
 		{"bad_value", task("x", "t", M{"position": "a" + strings.Repeat("V", 256)})},
 		{"bad_value", task("x", "t", M{"position": nil})},
 		{"bad_value", put("areas", "x", M{"name": "n", "color": "red"})},
+		{"bad_value", put("areas", "x", M{"name": "n", "icon": "rocket"})},
+		{"bad_value", patch("areas", "x", M{"icon": 1})},
 		{"bad_value", put("views", "x", M{"name": "v", "scope": M{"type": "area"}})},
 		{"bad_value", put("views", "x", M{"name": "v", "scope": M{"type": "all", "id": "x"}})},
 		{"bad_value", put("views", "x", M{"name": "v", "scope": M{"type": "everything"}})},

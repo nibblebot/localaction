@@ -199,9 +199,10 @@ func TestCLIScenario(t *testing.T) {
 	sc := &scenario{t: t, srv: srv, used: map[string][][]string{}}
 
 	// Areas, a person, a root task, and nested tasks.
-	home := sc.one("area.create", "add", "area", "Home", "--color", "blue")
+	home := sc.one("area.create", "add", "area", "Home", "--color", "blue", "--icon", "home")
 	wantRow(t, home, "name", "Home")
 	wantRow(t, home, "color", "blue")
+	wantRow(t, home, "icon", "home")
 	wantRow(t, home, "deleted_at", nil)
 	work := sc.oneIn("area.create", "Desk things\n", "add", "area", "Work", "--body", "-")
 	wantRow(t, work, "body", "Desk things\n")
@@ -255,6 +256,8 @@ func TestCLIScenario(t *testing.T) {
 	wantRow(t, sc.one("note.edit", "set", home.ID, "--body", "Main house"), "body", "Main house")
 	wantRow(t, sc.one("color.set", "set", home.ID, "--color", "green"), "color", "green")
 	wantRow(t, sc.one("color.set", "set", home.ID, "--no-color"), "color", nil)
+	wantRow(t, sc.one("icon.set", "set", home.ID, "--icon", "family"), "icon", "family")
+	wantRow(t, sc.one("icon.set", "set", home.ID, "--no-icon"), "icon", nil)
 	multi := sc.one("", "set", paint.ID, "--title", "Paint", "--date", "2027-02-01", "--assignee", ann.ID)
 	for col, want := range map[string]any{"title": "Paint", "date": "2027-02-01", "assignee_id": ann.ID} {
 		wantRow(t, multi, col, want)
@@ -497,6 +500,7 @@ func TestCLIScenario(t *testing.T) {
 
 	// Hard rejects (exit 4), not found (exit 3), usage errors (exit 2).
 	sc.fail("color.set", exitReject, "bad_value", "set", home.ID, "--color", "chartreuse")
+	sc.fail("icon.set", exitReject, "bad_value", "set", home.ID, "--icon", "rocket")
 	sc.fail("date.set", exitReject, "bad_value", "set", paint.ID, "--date", "2026-02-30")
 	sc.fail("", exitReject, "bad_value", "set", paint.ID, "--status", "someday")
 	sc.fail("", exitNotFound, "not_found", "show", "no-such-row")

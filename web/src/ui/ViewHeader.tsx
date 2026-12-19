@@ -30,9 +30,10 @@ import {
   type ViewDef,
 } from '../views/index.ts';
 import { AppContext, baseName, queryTitle } from './app.ts';
+import AreaMark from './AreaMark.tsx';
 import {
   areaLabel,
-  colorHex,
+  areaLook,
   dayLabel,
   isOverdue,
   itemTitle,
@@ -428,10 +429,7 @@ function AreaHeader(props: { area: Area; def: ViewDef }) {
           aria-haspopup="dialog"
           onClick={() => app.invoke('color.set', ref())}
         >
-          <span
-            class={['dot', 'large', { empty: props.area.color === null }]}
-            style={{ background: colorHex(props.area.color) ?? 'transparent' }}
-          />
+          <AreaMark look={areaLook(props.area)} large />
         </button>
         <h1 id="pane-title" class="pane-title" tabindex="-1">
           <InlineText

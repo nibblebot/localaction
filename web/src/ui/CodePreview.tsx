@@ -3,7 +3,8 @@
 // `aria-describedby` and is `aria-invalid` while it shows a problem.
 import { For, Match, Show, Switch } from 'solid-js';
 import type { Tables } from '../model/tree.ts';
-import { areaLabel, colorHex, dayLabel, rowName } from './format.ts';
+import AreaMark from './AreaMark.tsx';
+import { areaLabel, areaLook, dayLabel, rowName, type AreaLook } from './format.ts';
 import Icon, { type IconName } from './Icon.tsx';
 import { parseQuickAdd, type QuickAddParse } from './quickadd.ts';
 
@@ -13,8 +14,8 @@ export interface CodeChip {
   kind: 'Area' | 'Assignee' | 'Date';
   label: string;
   icon: IconName;
-  /** The area's colour, shown as a dot instead of the icon. */
-  dot?: string | null;
+  /** An area with a colour or an icon: its mark, shown instead of `icon`. */
+  mark?: AreaLook;
 }
 
 /** The chips for a parse's codes, in a fixed order: area or Inbox, person or Unassigned, date. */
@@ -26,7 +27,8 @@ export function codeChips(parse: QuickAddParse, tables: Tables, today: string): 
   } else if (parse.area !== undefined) {
     const area = tables.areas[parse.area];
     const label = area ? areaLabel(tables, area) : 'Area';
-    chips.push({ kind: 'Area', label, icon: 'area', dot: area ? colorHex(area.color) : null });
+    const mark = area && (area.color !== null || area.icon !== null) ? areaLook(area) : undefined;
+    chips.push({ kind: 'Area', label, icon: 'area', ...(mark ? { mark } : {}) });
   }
   if (parse.assignee === null) {
     chips.push({ kind: 'Assignee', label: 'Unassigned', icon: 'person' });
@@ -79,10 +81,8 @@ export default function CodePreview(props: { id: string; content: CodePreviewCon
                   {/* A space between chips keeps them apart in the field's description. */}{' '}
                   <span class="chip quiet">
                     <span class="visually-hidden">{chip().kind}: </span>
-                    <Show when={chip().dot} fallback={<Icon name={chip().icon} />}>
-                      {(dot) => (
-                        <span class="dot" style={{ background: dot() }} aria-hidden="true" />
-                      )}
+                    <Show when={chip().mark} fallback={<Icon name={chip().icon} />}>
+                      {(mark) => <AreaMark look={mark()} />}
                     </Show>
                     {chip().label}
                   </span>

@@ -184,6 +184,23 @@ const JOURNEYS: Record<ActionId, Journey> = {
       return { id: seed.id('Home'), table: 'areas', values: { color: 'blue' } };
     },
   },
+  'icon.set': {
+    via: 'the palette on an area, or its header menu',
+    seed: (s) => void s.area('Home'),
+    start: (s) => `#/a/${s.id('Home')}`,
+    async run({ app, mobile, seed }) {
+      if (mobile) await app.headerMenu('Home', 'Change icon…');
+      else await app.palette('icon', 'Change icon…');
+      const dialog = app.dialog('Change icon');
+      await app.press(dialog.getByRole('button', { name: 'Family', exact: true }));
+      await expect(dialog).toHaveCount(0);
+      // The header shows the area's icon in place of its colour dot.
+      await expect(
+        app.page.locator('.pane-header use[href="/icons.svg#area-family-icon"]'),
+      ).toHaveCount(1);
+      return { id: seed.id('Home'), table: 'areas', values: { icon: 'family' } };
+    },
+  },
   'date.set': {
     via: 'D then Enter (today), or Set date… and Tomorrow',
     seed: (s) => void s.task('Dentist'),

@@ -63,6 +63,13 @@ type Color struct {
 	Hex   string `json:"hex"`
 }
 
+// Icon is an area icon: a symbol of the web client's sprite (`area-<id>-icon`), drawn in the
+// area's colour.
+type Icon struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
 // ConflictRule names one conflict resolution of contract §7.
 type ConflictRule struct {
 	ID      string `json:"id"`
@@ -101,6 +108,7 @@ type Contract struct {
 	Tables        []string            `json:"tables"`
 	Enums         map[string][]string `json:"enums"`
 	Colors        []Color             `json:"colors"`
+	Icons         []Icon              `json:"icons"`
 	ConflictRules []ConflictRule      `json:"conflict_rules"`
 	ErrorCodes    ErrorCodes          `json:"error_codes"`
 	Actions       []Action            `json:"actions"`
@@ -130,8 +138,8 @@ func SchemaVersion() int { return spec.SchemaVersion }
 // Tables lists the synced tables.
 func Tables() []string { return spec.Tables }
 
-// Enum returns the allowed values of the named enumeration (status, color, scope, group_by, sort),
-// or nil for an unknown name.
+// Enum returns the allowed values of the named enumeration (status, color, icon, scope, group_by,
+// sort), or nil for an unknown name.
 func Enum(name string) []string { return spec.Enums[name] }
 
 // InEnum reports whether v is an allowed value of the named enumeration.

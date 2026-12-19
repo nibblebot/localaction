@@ -170,6 +170,7 @@ function putRow(draft: Draft, command: Command & { op: 'put' }, now: string): vo
           str(v, 'position', '') ||
           appendPosition(t, 'areas', { parent_id: parentId, area_id: null }),
         color: strOrNull(v, 'color') as Area['color'],
+        icon: strOrNull(v, 'icon') as Area['icon'],
         parent_id: parentId,
       };
       draft.write('areas', row);

@@ -8,7 +8,14 @@ import GuideSheet from './GuideSheet.tsx';
 import Nav from './Nav.tsx';
 import Palette from './Palette.tsx';
 import { HelpSheet, SyncDialog } from './Panels.tsx';
-import { AreaNestPicker, ColorPicker, DatePicker, MovePicker, PersonPicker } from './Pickers.tsx';
+import {
+  AreaNestPicker,
+  ColorPicker,
+  DatePicker,
+  IconPicker,
+  MovePicker,
+  PersonPicker,
+} from './Pickers.tsx';
 import ViewEditor from './ViewEditor.tsx';
 
 export default function Dialogs() {
@@ -44,6 +51,7 @@ export default function Dialogs() {
       <Match when={of('date')}>{(d) => <DatePicker target={d().ref} />}</Match>
       <Match when={of('person')}>{(d) => <PersonPicker target={d().ref} />}</Match>
       <Match when={of('color')}>{(d) => <ColorPicker target={d().ref} />}</Match>
+      <Match when={of('icon')}>{(d) => <IconPicker target={d().ref} />}</Match>
       <Match when={of('move')}>
         {(d) => <MovePicker target={d().ref} area={d().area} under={d().under} />}
       </Match>

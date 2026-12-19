@@ -11,7 +11,7 @@ import {
 export const STAMP = '2026-12-06T09:30:00.000Z';
 
 export function area(id: string, position: string, extra: Partial<Area> = {}): Area {
-  const base = { id, name: id, body: '', position, color: null, parent_id: null };
+  const base = { id, name: id, body: '', position, color: null, icon: null, parent_id: null };
   return { ...base, created_at: STAMP, updated_at: STAMP, deleted_at: null, ...extra };
 }
 
@@ -58,7 +58,7 @@ export function world(): Tables {
   return tablesOf({
     areas: [
       area('home', 'a0', { color: 'blue' }),
-      area('work', 'a1'),
+      area('work', 'a1', { icon: 'code' }),
       area('old', 'a2', { deleted_at: STAMP }),
     ],
     people: [person('ann'), person('bob', { deleted_at: STAMP })],

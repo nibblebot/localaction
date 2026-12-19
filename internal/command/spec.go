@@ -53,13 +53,14 @@ func (t *tableSpec) canWrite(op, column string) bool {
 var shippedSpecs = map[string]*tableSpec{
 	"areas": {
 		writable: map[string][]string{
-			OpPut:   {"name", "body", "color", "parent_id", "position"},
-			OpPatch: {"name", "body", "color"},
+			OpPut:   {"name", "body", "color", "icon", "parent_id", "position"},
+			OpPatch: {"name", "body", "color", "icon"},
 			OpMove:  {"parent_id", "position"},
 		},
 		required: map[string][]string{OpPut: {"name"}, OpMove: {"position"}},
 		values: map[string]validator{
-			"name": text, "body": text, "color": nullableEnum("color"), "parent_id": ref,
+			"name": text, "body": text, "color": nullableEnum("color"), "icon": nullableEnum("icon"),
+			"parent_id": ref,
 			"position": position,
 		},
 	},

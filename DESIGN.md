@@ -46,7 +46,7 @@ elements on a screen are competing in Iris, one of them is wrong.
 ~293° violet. Never introduce warm grays or blue-grays; they read as dirt on this canvas.
 
 **The User's Hues Rule.** Saturated non-violet hues exist only in the area palette, applied by the
-user, at dot scale. Never borrow them for system chrome.
+user, at dot or area-icon scale. Never borrow them for system chrome.
 
 ## 3. Typography
 
@@ -121,7 +121,7 @@ plus views and conflicts.
 - **Don't** ship gray-spreadsheet utilitarianism — flat #808080-family grays, default browser
   controls, and unstyled tables are all off-system; the violet tint is the personality.
 - **Don't** introduce a second accent hue into chrome; non-violet hues belong only to the user's
-  area dots.
+  area dots and area icons.
 - **Don't** put drop shadows on cards, rows, or buttons (The Flat-by-Default Rule); only an open
   floating layer casts one (The Float-Only Rule).
 - **Don't** hide controls behind ellipsis menus when a quiet always-visible icon or inline edit

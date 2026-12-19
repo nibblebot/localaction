@@ -64,10 +64,10 @@ until SIGINT/SIGTERM, then shuts down gracefully, closing open change streams.
   real files from `web/dist`, `index.html` for anything else so the client routes itself. Hashed
   `/assets/*` files are cached as immutable; everything else revalidates. A binary built with
   `-tags noassets` serves a "web assets not built" page instead.
-- **Contract data** (`internal/contract`) — `contract.json` holds the schema version, area colours,
-  conflict rule ids, error codes, and the action registry. The server and CLI read it through typed
-  Go accessors; the web client imports the same file (`web/src/contract.ts`). A test pins its schema
-  version to the newest migration.
+- **Contract data** (`internal/contract`) — `contract.json` holds the schema version, area colours
+  and icons, conflict rule ids, error codes, and the action registry. The server and CLI read it
+  through typed Go accessors; the web client imports the same file (`web/src/contract.ts`). A test
+  pins its schema version to the newest migration.
 
 ## Commands and the change log
 

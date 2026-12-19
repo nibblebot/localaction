@@ -84,6 +84,7 @@ describe('applicableActions', () => {
       'open',
       'reorder',
       'color.set',
+      'icon.set',
       'area.nest',
     ]);
     expect(applicableActions(t, { type: 'person', id: 'ann' })).toEqual([

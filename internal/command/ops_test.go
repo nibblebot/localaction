@@ -40,7 +40,8 @@ func TestPutDefaultsEveryTable(t *testing.T) {
 		want M
 	}{
 		{put("areas", "a1", M{"name": "Home"}), M{
-			"id": "a1", "name": "Home", "body": "", "color": nil, "parent_id": nil, "position": "a0",
+			"id": "a1", "name": "Home", "body": "", "color": nil, "icon": nil, "parent_id": nil,
+			"position": "a0",
 			"created_at": ts, "updated_at": ts, "deleted_at": nil,
 		}},
 		{put("people", "p1", M{"name": "Ana"}), M{
@@ -109,7 +110,7 @@ func TestPatchEveryTable(t *testing.T) {
 	created := h.stamp()
 	ts := h.tick()
 
-	h.apply(patch("areas", "ar", M{"name": "Area", "body": "b", "color": "pink"}))
+	h.apply(patch("areas", "ar", M{"name": "Area", "body": "b", "color": "pink", "icon": "star"}))
 	h.apply(patch("areas", "ar", M{"color": nil}))
 	h.apply(patch("people", "p1", M{"name": "Ana B"}))
 	h.apply(patch("items", "t1", M{"title": "T2", "body": "x", "date": "2026-12-24", "assignee_id": "p2"}))
@@ -117,8 +118,8 @@ func TestPatchEveryTable(t *testing.T) {
 		"group_by": "assignee", "sort": "title"}))
 
 	ar := h.row("areas", "ar")
-	if ar["name"] != "Area" || ar["body"] != "b" || ar["color"] != nil || ar["updated_at"] != ts ||
-		ar["created_at"] != created {
+	if ar["name"] != "Area" || ar["body"] != "b" || ar["color"] != nil || ar["icon"] != "star" ||
+		ar["updated_at"] != ts || ar["created_at"] != created {
 		t.Errorf("area %v", ar)
 	}
 	if p := h.row("people", "p1"); p["name"] != "Ana B" {

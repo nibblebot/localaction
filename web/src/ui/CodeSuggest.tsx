@@ -15,6 +15,7 @@ import {
   Show,
 } from 'solid-js';
 import type { Tables } from '../model/tree.ts';
+import AreaMark from './AreaMark.tsx';
 import Icon from './Icon.tsx';
 import {
   acceptSuggestion,
@@ -234,15 +235,8 @@ export function createCodeSuggest(options: CodeSuggestOptions): CodeSuggest {
                   onPointerMove={() => setActive(index())}
                   onClick={() => accept(suggestion())}
                 >
-                  <Show
-                    when={suggestion().dot !== undefined}
-                    fallback={<Icon name={suggestion().icon} />}
-                  >
-                    <span
-                      class="dot"
-                      style={{ background: suggestion().dot ?? 'transparent' }}
-                      aria-hidden="true"
-                    />
+                  <Show when={suggestion().mark} fallback={<Icon name={suggestion().icon} />}>
+                    {(mark) => <AreaMark look={mark()} />}
                   </Show>
                   <span class="combobox-label">{suggestion().label}</span>
                   <Show when={suggestion().detail}>

@@ -36,7 +36,7 @@ type command struct {
 func commands() []*command {
 	return []*command{
 		{path: "add area", args: "<name>", summary: "create an area", write: true, run: runAddArea,
-			flags: []string{"parent", "color", "body"}},
+			flags: []string{"parent", "color", "icon", "body"}},
 		{path: "add task", args: "<title>", summary: "create a task in the Inbox, an area, or under a parent",
 			write: true, run: runAddTask,
 			flags: []string{"parent", "area", "date", "assignee", "status", "body", "before", "after"}},
@@ -45,10 +45,10 @@ func commands() []*command {
 			flags: []string{"area", "inbox", "parent", "status", "assignee", "date-from", "date-to", "all"}},
 		{path: "show", args: "<id>", summary: "show a row with its children, sub-areas and contents, or assigned items",
 			run: runShow},
-		{path: "set", args: "<id>", summary: "rename, edit the note, colour, date, assignee, status",
+		{path: "set", args: "<id>", summary: "rename, edit the note, colour, icon, date, assignee, status",
 			write: true, run: runSet,
-			flags: []string{"title", "name", "body", "color", "no-color", "date", "no-date", "assignee",
-				"unassign", "status"}},
+			flags: []string{"title", "name", "body", "color", "no-color", "icon", "no-icon", "date",
+				"no-date", "assignee", "unassign", "status"}},
 		{path: "mv", args: "<id>", summary: "move to an area, the Inbox, or a parent; nest an area; reorder; indent, outdent",
 			write: true, run: runMv,
 			flags: []string{"area", "inbox", "parent", "top", "before", "after", "first", "last", "up", "down",

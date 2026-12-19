@@ -134,7 +134,10 @@ function runShortcut(app: App, id: ShortcutId, row: HTMLElement | null): void {
       app.invoke('color.set', ref);
       return;
     case 'icon':
-      app.invoke('icon.set', ref);
+      app.invoke(ref.type === 'person' ? 'avatar.set' : 'icon.set', ref);
+      return;
+    case 'avatar-clear':
+      app.invoke('avatar.clear', ref);
       return;
     case 'child-add':
       app.invoke('child.add', ref);

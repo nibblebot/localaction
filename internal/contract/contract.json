@@ -1,5 +1,5 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "tables": [
     "areas",
     "items",
@@ -58,6 +58,15 @@
       "updated_at",
       "completed_at",
       "deleted_at"
+    ]
+  },
+  "avatar": {
+    "size": 192,
+    "max_length": 65536,
+    "media_types": [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
     ]
   },
   "colors": [
@@ -439,6 +448,42 @@
         ]
       },
       "cli": "set <id> --icon <icon>|--no-icon",
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
+    },
+    {
+      "id": "avatar.set",
+      "label": "Set photo",
+      "applies_to": [
+        "person"
+      ],
+      "command": {
+        "op": "patch",
+        "columns": [
+          "avatar"
+        ]
+      },
+      "cli": "set <id> --avatar <file>",
+      "conflict_rules": [
+        "missing_row",
+        "edit_in_trash"
+      ]
+    },
+    {
+      "id": "avatar.clear",
+      "label": "Remove photo",
+      "applies_to": [
+        "person"
+      ],
+      "command": {
+        "op": "patch",
+        "values": {
+          "avatar": null
+        }
+      },
+      "cli": "set <id> --no-avatar",
       "conflict_rules": [
         "missing_row",
         "edit_in_trash"

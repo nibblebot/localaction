@@ -38,8 +38,8 @@ Spike findings that shaped this contract are recorded in [`spike.md`](./spike.md
 ## 2. Schema
 
 Defined by `internal/store/migrations/0001_init.sql`; `0002_logbook.sql` changes only seed rows
-(§9); `0003_subareas.sql` adds `areas.parent_id`; `0004_area_icon.sql` adds `areas.icon`.
-`PRAGMA user_version` holds the schema version;
+(§9); `0003_subareas.sql` adds `areas.parent_id`; `0004_area_icon.sql` adds `areas.icon`;
+`0005_avatars.sql` adds `people.avatar`. `PRAGMA user_version` holds the schema version;
 `PRAGMA foreign_keys = ON` on every connection. Tables are `STRICT`.
 
 | Table       | Purpose                                                                   |
@@ -70,6 +70,7 @@ Column summary (types and checks live in the migration):
 | `completed_at` | —       | set iff `status = done`   | —        | —       | —           |
 | `date`         | —       | `YYYY-MM-DD` or null      | —        | —       | —           |
 | `assignee_id`  | —       | → `people.id` or null     | —        | —       | —           |
+| `avatar`       | —       | —                         | yes      | —       | —           |
 
 `views` adds `scope`, `filter`, `group_by`, `sort` (§9). `conflicts` adds `seq`, `client_id`,
 `client_seq`, `rule`, `op`, `row_table`, `row_id`, `command`, `detail` (§7).
@@ -138,7 +139,7 @@ touches server-managed columns and the log reads plainly.)
 | ----------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------- | ------------------ |
 | `areas`     | **`name`**, `body`, `color`, `icon`, `parent_id`, `position`                             | `name`, `body`, `color`, `icon`                  | `parent_id`, `position`            | yes                |
 | `items`     | **`title`**, `body`, `status`, `date`, `assignee_id`, `parent_id`, `area_id`, `position` | `title`, `body`, `status`, `date`, `assignee_id` | `parent_id`, `area_id`, `position` | yes                |
-| `people`    | **`name`**                                                                               | `name`                                           | —                                  | yes                |
+| `people`    | **`name`**, `avatar`                                                                     | `name`, `avatar`                                 | —                                  | yes                |
 | `views`     | **`name`**, **`scope`**, `filter`, `group_by`, `sort`, `position`                        | `name`, `scope`, `filter`, `group_by`, `sort`    | `position`                         | yes                |
 | `conflicts` | —                                                                                        | —                                                | —                                  | yes (dismiss)      |
 
@@ -146,8 +147,19 @@ Area siblings are the areas with the same `parent_id` (the top-level areas share
 strings are strings (empty `title`/`name` allowed); `status`, `group_by`, `sort` are enums; `color`
 is a palette id from `contract.json` or null; `icon` is an id from `contract.json`'s `icons` or
 null; `date` matches `YYYY-MM-DD` and is a real day; `scope`/`filter` follow §9; ids follow §1;
-`position` is a valid key (§1). Setting `status` to `done` stamps `completed_at` (a row that is
-already done keeps its stamp); any other status clears it.
+`position` is a valid key (§1); `avatar` is null or a person's photo (below). Setting `status` to
+`done` stamps `completed_at` (a row that is already done keeps its stamp); any other status clears
+it.
+
+**Photos.** `people.avatar` holds the photo itself, inline, as a base64 data URL
+(`data:<media type>;base64,<data>`): no blob table, no upload endpoint, so a photo syncs, works
+offline, and undoes like any other column. `contract.json` → `avatar` bounds it: the media type is
+one of `media_types` (`image/jpeg`, `image/png`, `image/webp`), the data is padded standard base64,
+and the whole string is at most `max_length` (65536) characters. Anything else is `bad_value`.
+Clients send an already-cropped square scaled to `size` (192) pixels, JPEG in practice: the web
+client's crop dialog lets the user pick the square, the CLI takes the image's centred square. The
+server checks only the string, not the pixels. Every photo change is logged whole in the change log
+(§4), so a photo costs its size once per change.
 
 ### Validation: hard reject versus conflict
 
@@ -573,6 +585,8 @@ the command it produces, the CLI verb, and the conflict rules it can trigger. St
 | `reorder`         | area, task         | `move {position}` at the current placement            | `mv <id> --before/--after <id>, --first/--last, --up/--down` | `missing_row`, `edit_in_trash`                                                                |
 | `color.set`       | area               | `patch {color}`                                       | `set <id> --color <c>\|--no-color`                           | `missing_row`, `edit_in_trash`                                                                |
 | `icon.set`        | area               | `patch {icon}`                                        | `set <id> --icon <i>\|--no-icon`                             | `missing_row`, `edit_in_trash`                                                                |
+| `avatar.set`      | person             | `patch {avatar}`                                      | `set <id> --avatar <file>`                                   | `missing_row`, `edit_in_trash`                                                                |
+| `avatar.clear`    | person             | `patch {avatar: null}`                                | `set <id> --no-avatar`                                       | `missing_row`, `edit_in_trash`                                                                |
 | `date.set`        | task               | `patch {date}`                                        | `set <id> --date <D>`                                        | `missing_row`, `edit_in_trash`                                                                |
 | `date.clear`      | task               | `patch {date: null}`                                  | `set <id> --no-date`                                         | `missing_row`, `edit_in_trash`                                                                |
 | `assignee.set`    | task               | `patch {assignee_id}`                                 | `set <id> --assignee <person-id>`                            | `assignee_unavailable`, `missing_row`, `edit_in_trash`                                        |
@@ -619,7 +633,7 @@ verb.
 | `add person <name>`   |                                                                                                                                                                                                     |
 | `ls [type]`           | type: `areas`, `tasks`, `people`, `views`, `trash` (default: open items as a tree); `--area ID\|--inbox`, `--parent ID`, `--status S[,S]`, `--assignee ID`, `--date-from D`, `--date-to D`, `--all` |
 | `show <id>`           | The row; plus children (items), contents (areas), or assigned items (people)                                                                                                                        |
-| `set <id>`            | `--title T`, `--name T`, `--body TEXT\|-`, `--color C\|--no-color`, `--icon I\|--no-icon`, `--date D\|--no-date`, `--assignee ID\|--unassign`, `--status open\|backlog`                             |
+| `set <id>`            | `--title T`, `--name T`, `--body TEXT\|-`, `--color C\|--no-color`, `--icon I\|--no-icon`, `--avatar FILE\|--no-avatar`, `--date D\|--no-date`, `--assignee ID\|--unassign`, `--status open\|backlog` |
 | `mv <id>`             | placement: `--area ID\|--inbox\|--parent ID` (tasks), `--parent ID\|--top` (areas); order: `--before ID\|--after ID\|--first\|--last\|--up\|--down`; or `--indent\|--outdent`                       |
 | `done <id>…`          | Status `done`                                                                                                                                                                                       |
 | `reopen <id>…`        | Status `open`                                                                                                                                                                                       |
@@ -633,14 +647,16 @@ verb.
 | `serve`               | `--addr HOST:PORT` (default `127.0.0.1:7380`), `--db PATH`, `--token T`                                                                                                                             |
 | `help [verb]`         | Agent-oriented help with examples                                                                                                                                                                   |
 
-Dates `D`: `YYYY-MM-DD`, `today`, `tomorrow`, `+N` (days from today). `--body -` reads stdin. Ids
-are full ids; the CLI also accepts a unique prefix of at least 6 characters, in any synced table.
-`mv` placement and order flags combine; `--up`/`--down` swap with the adjacent sibling;
-`--before`/`--after` without a placement flag (in `mv` and `add`) use that sibling's placement. A
-`mv` that would leave the row where it is sends nothing. For an area, `--parent` names the top-level
-area to nest it in and `--top` moves it to the top level; `ls`, `ls --area`, and `show` of an area
-include its sub-areas. `add area --parent` and `mv` of an area check the depth limit against current
-state and fail with a usage error (exit 2) before sending a command that would hit `area_too_deep`.
+Dates `D`: `YYYY-MM-DD`, `today`, `tomorrow`, `+N` (days from today). `--body -` reads stdin.
+`--avatar FILE` reads a PNG, JPEG, or GIF file and sends its centred square as a JPEG photo (§3);
+`show` prints a photo as its media type and length rather than the data URL. Ids are full ids; the
+CLI also accepts a unique prefix of at least 6 characters, in any synced table. `mv` placement and
+order flags combine; `--up`/`--down` swap with the adjacent sibling; `--before`/`--after` without a
+placement flag (in `mv` and `add`) use that sibling's placement. A `mv` that would leave the row
+where it is sends nothing. For an area, `--parent` names the top-level area to nest it in and
+`--top` moves it to the top level; `ls`, `ls --area`, and `show` of an area include its sub-areas.
+`add area --parent` and `mv` of an area check the depth limit against current state and fail with a
+usage error (exit 2) before sending a command that would hit `area_too_deep`.
 
 **Idempotency**: without a key each invocation uses `client_id = "cli:<random uuid>"`; with
 `--idempotency-key K` it uses `client_id = "cli:key:<K>"` and `client_seq` 1…n for its n commands,

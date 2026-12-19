@@ -92,6 +92,70 @@ describe('patch actions undo only the changed columns', () => {
   });
 });
 
+describe('avatar.set and avatar.clear', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+  const JPEG = 'data:image/jpeg;base64,/9j/4AAQ';
+  const withPhoto = (): Tables => {
+    const t = world();
+    t.people.ann = { ...t.people.ann!, avatar: PNG };
+    return t;
+  };
+
+  test('setting a photo patches it; undo puts the previous one back', () => {
+    const replace = commands(ctx(withPhoto()), 'avatar.set', personRef('ann'), { avatar: JPEG });
+    expect(replace.commands).toEqual([
+      { op: 'patch', table: 'people', id: 'ann', values: { avatar: JPEG } },
+    ]);
+    expect(replace.undo).toEqual([
+      { op: 'patch', table: 'people', id: 'ann', values: { avatar: PNG } },
+    ]);
+    const first = commands(ctx(), 'avatar.set', personRef('ann'), { avatar: PNG });
+    expect(first.undo).toEqual([
+      { op: 'patch', table: 'people', id: 'ann', values: { avatar: null } },
+    ]);
+  });
+
+  test('removing a photo patches null; undo restores it', () => {
+    const plan = commands(ctx(withPhoto()), 'avatar.clear', personRef('ann'), {});
+    expect(plan.commands).toEqual([
+      { op: 'patch', table: 'people', id: 'ann', values: { avatar: null } },
+    ]);
+    expect(plan.undo).toEqual([
+      { op: 'patch', table: 'people', id: 'ann', values: { avatar: PNG } },
+    ]);
+  });
+
+  test('refuses what the server would reject or what changes nothing', () => {
+    for (const avatar of ['', 'https://example.com/a.png', 'data:image/gif;base64,R0lGOD==']) {
+      expect(planAction(ctx(), 'avatar.set', personRef('ann'), { avatar })).toEqual({
+        ok: false,
+        reason: 'invalid_value',
+      });
+    }
+    expect(
+      planAction(ctx(), 'avatar.set', personRef('ann'), {
+        avatar: `data:image/jpeg;base64,${'A'.repeat(65_536)}`,
+      }),
+    ).toEqual({ ok: false, reason: 'invalid_value' });
+    expect(planAction(ctx(withPhoto()), 'avatar.set', personRef('ann'), { avatar: PNG })).toEqual({
+      ok: false,
+      reason: 'no_change',
+    });
+    expect(planAction(ctx(), 'avatar.clear', personRef('ann'), {})).toEqual({
+      ok: false,
+      reason: 'unset',
+    });
+    expect(planAction(ctx(), 'avatar.set', areaRef('home'), { avatar: PNG })).toEqual({
+      ok: false,
+      reason: 'wrong_type',
+    });
+    expect(planAction(ctx(), 'avatar.set', personRef('bob'), { avatar: PNG })).toEqual({
+      ok: false,
+      reason: 'in_trash',
+    });
+  });
+});
+
 describe('delete and restore', () => {
   test('deleting an area sends its contents to Trash; undo brings them back', () => {
     const t = world();

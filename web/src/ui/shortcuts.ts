@@ -32,6 +32,7 @@ export type ShortcutId =
   | 'note'
   | 'color'
   | 'icon'
+  | 'avatar-clear'
   | 'child-add'
   | 'delete'
   | 'restore'
@@ -263,8 +264,16 @@ export const SHORTCUTS: readonly Shortcut[] = [
     keys: ['i'],
     scope: 'target',
     group: 'Edit',
-    label: 'Change icon (areas)',
-    actions: ['icon.set'],
+    label: 'Change icon (areas) / set photo… (people)',
+    actions: ['icon.set', 'avatar.set'],
+  },
+  {
+    id: 'avatar-clear',
+    keys: ['Shift+i'],
+    scope: 'target',
+    group: 'Edit',
+    label: 'Remove photo (people)',
+    actions: ['avatar.clear'],
   },
   {
     id: 'delete',

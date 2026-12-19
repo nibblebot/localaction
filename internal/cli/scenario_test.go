@@ -258,6 +258,20 @@ func TestCLIScenario(t *testing.T) {
 	wantRow(t, sc.one("color.set", "set", home.ID, "--no-color"), "color", nil)
 	wantRow(t, sc.one("icon.set", "set", home.ID, "--icon", "family"), "icon", "family")
 	wantRow(t, sc.one("icon.set", "set", home.ID, "--no-icon"), "icon", nil)
+	photo := filepath.Join(t.TempDir(), "ann.png")
+	writePNG(t, photo, 300, 200)
+	withPhoto := sc.one("avatar.set", "set", ann.ID, "--avatar", photo)
+	if url, _ := withPhoto.Row["avatar"].(string); !commandpkg.ValidAvatar(url) || !strings.HasPrefix(url, "data:image/jpeg;base64,") {
+		t.Fatalf("avatar.set: avatar %.40q", url)
+	}
+	if r := sc.run("", "", "show", ann.ID); r.code != 0 || !strings.Contains(r.stdout, "\navatar: image/jpeg, ") ||
+		strings.Contains(r.stdout, "base64") {
+		t.Fatalf("show prints the photo whole or not at all\n%s", r)
+	}
+	wantRow(t, sc.one("avatar.clear", "set", ann.ID, "--no-avatar"), "avatar", nil)
+	sc.fail("", exitUsage, "usage", "set", home.ID, "--avatar", photo)
+	sc.fail("", exitUsage, "usage", "set", ann.ID, "--avatar", filepath.Join(t.TempDir(), "missing.png"))
+	sc.fail("", exitUsage, "usage", "set", ann.ID, "--avatar", photo, "--no-avatar")
 	multi := sc.one("", "set", paint.ID, "--title", "Paint", "--date", "2027-02-01", "--assignee", ann.ID)
 	for col, want := range map[string]any{"title": "Paint", "date": "2027-02-01", "assignee_id": ann.ID} {
 		wantRow(t, multi, col, want)

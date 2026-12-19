@@ -45,7 +45,7 @@ func TestPutDefaultsEveryTable(t *testing.T) {
 			"created_at": ts, "updated_at": ts, "deleted_at": nil,
 		}},
 		{put("people", "p1", M{"name": "Ana"}), M{
-			"id": "p1", "name": "Ana", "created_at": ts, "updated_at": ts, "deleted_at": nil,
+			"id": "p1", "name": "Ana", "avatar": nil, "created_at": ts, "updated_at": ts, "deleted_at": nil,
 		}},
 		{task("t1", "Buy paint", nil), M{
 			"id": "t1", "title": "Buy paint", "body": "", "position": "a0",
@@ -76,7 +76,7 @@ func TestPutDefaultsEveryTable(t *testing.T) {
 func TestPutWithEveryColumn(t *testing.T) {
 	h := newHarness(t)
 	h.apply(put("areas", "ar", M{"name": "Work", "body": "notes", "color": "blue", "position": "Zz"}))
-	h.apply(put("people", "p1", M{"name": "Ana"}))
+	h.apply(put("people", "p1", M{"name": "Ana", "avatar": "data:image/png;base64,iVBORw0KGgo="}))
 	h.apply(task("r", "R", M{"area_id": "ar"}))
 	h.apply(put("items", "t1", M{
 		"title": "T", "body": "b", "status": "backlog", "date": "2026-02-28",
@@ -87,6 +87,9 @@ func TestPutWithEveryColumn(t *testing.T) {
 		"filter": M{"status": []any{"open"}, "date": M{"from": "today-3", "to": "week_end"},
 			"assignee": []any{"p1"}, "text": "paint"},
 	}))
+	if p1 := h.row("people", "p1"); p1["avatar"] != "data:image/png;base64,iVBORw0KGgo=" {
+		t.Errorf("person %v", p1)
+	}
 	ar, t1, v1 := h.row("areas", "ar"), h.row("items", "t1"), h.row("views", "v1")
 	if ar["color"] != "blue" || ar["body"] != "notes" || ar["position"] != "Zz" {
 		t.Errorf("area %v", ar)
@@ -112,7 +115,9 @@ func TestPatchEveryTable(t *testing.T) {
 
 	h.apply(patch("areas", "ar", M{"name": "Area", "body": "b", "color": "pink", "icon": "star"}))
 	h.apply(patch("areas", "ar", M{"color": nil}))
-	h.apply(patch("people", "p1", M{"name": "Ana B"}))
+	h.apply(patch("people", "p1", M{"name": "Ana B", "avatar": "data:image/jpeg;base64,/9j/4AAQ"}))
+	h.apply(patch("people", "p2", M{"avatar": "data:image/webp;base64,UklGRg=="}))
+	h.apply(patch("people", "p2", M{"avatar": nil}))
 	h.apply(patch("items", "t1", M{"title": "T2", "body": "x", "date": "2026-12-24", "assignee_id": "p2"}))
 	h.apply(patch("views", "v1", M{"name": "V2", "scope": M{"type": "inbox"}, "filter": M{"date": "none"},
 		"group_by": "assignee", "sort": "title"}))
@@ -122,7 +127,10 @@ func TestPatchEveryTable(t *testing.T) {
 		ar["updated_at"] != ts || ar["created_at"] != created {
 		t.Errorf("area %v", ar)
 	}
-	if p := h.row("people", "p1"); p["name"] != "Ana B" {
+	if p := h.row("people", "p1"); p["name"] != "Ana B" || p["avatar"] != "data:image/jpeg;base64,/9j/4AAQ" {
+		t.Errorf("person %v", p)
+	}
+	if p := h.row("people", "p2"); p["avatar"] != nil {
 		t.Errorf("person %v", p)
 	}
 	it := h.row("items", "t1")

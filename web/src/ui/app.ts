@@ -85,6 +85,7 @@ export type DialogState =
   | { type: 'person'; ref: EntityRef }
   | { type: 'color'; ref: EntityRef }
   | { type: 'icon'; ref: EntityRef }
+  | { type: 'avatar'; ref: EntityRef }
   | { type: 'move'; ref: EntityRef; area: boolean; under: boolean }
   | { type: 'nest'; ref: EntityRef }
   | { type: 'note'; ref: EntityRef }
@@ -146,6 +147,8 @@ const LABELS: Record<ActionId, string> = {
   reorder: 'move',
   'color.set': 'change the colour',
   'icon.set': 'change the icon',
+  'avatar.set': 'set the photo',
+  'avatar.clear': 'remove the photo',
   'date.set': 'set the date',
   'date.clear': 'clear the date',
   'assignee.set': 'assign',
@@ -204,6 +207,10 @@ function actionMessage(tables: Tables, id: ActionId, target: unknown, args: unkn
       return `Changed the colour of ${name()}`;
     case 'icon.set':
       return a.icon === null ? `Cleared the icon of ${name()}` : `Changed the icon of ${name()}`;
+    case 'avatar.set':
+      return `Set the photo of ${name()}`;
+    case 'avatar.clear':
+      return `Removed the photo of ${name()}`;
     case 'date.set':
       return `Set ${name()} to ${typeof a.date === 'string' ? dayLabel(a.date, localDay(new Date())) : 'a date'}`;
     case 'date.clear':
@@ -914,6 +921,9 @@ export function createApp(options: AppOptions): App {
         return;
       case 'icon.set':
         openDialog({ type: 'icon', ref });
+        return;
+      case 'avatar.set':
+        openDialog({ type: 'avatar', ref });
         return;
       case 'date.set':
         openDialog({ type: 'date', ref });

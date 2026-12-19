@@ -91,6 +91,7 @@ describe('applicableActions', () => {
       'rename',
       'delete',
       'open',
+      'avatar.set',
     ]);
   });
 

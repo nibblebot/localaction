@@ -157,6 +157,7 @@ var setFlags = []struct {
 	{[]string{"body"}, []string{"area", "task"}},
 	{[]string{"color", "no-color"}, []string{"area"}},
 	{[]string{"icon", "no-icon"}, []string{"area"}},
+	{[]string{"avatar", "no-avatar"}, []string{"person"}},
 	{[]string{"date", "no-date"}, []string{"task"}},
 	{[]string{"assignee", "unassign"}, []string{"task"}},
 	{[]string{"status"}, []string{"task"}},
@@ -178,7 +179,7 @@ func runSet(c *call) error {
 	}
 	if given == 0 {
 		return usageErr("set needs at least one of --title/--name, --body, --color/--no-color, " +
-			"--icon/--no-icon, --date/--no-date, --assignee/--unassign, --status")
+			"--icon/--no-icon, --avatar/--no-avatar, --date/--no-date, --assignee/--unassign, --status")
 	}
 	st, err := c.state()
 	if err != nil {
@@ -222,6 +223,14 @@ func runSet(c *call) error {
 		values["icon"] = c.p.get("icon")
 	case c.p.has("no-icon"):
 		values["icon"] = nil
+	}
+	switch {
+	case c.p.has("avatar"):
+		if values["avatar"], err = readAvatar(c.p.get("avatar")); err != nil {
+			return err
+		}
+	case c.p.has("no-avatar"):
+		values["avatar"] = nil
 	}
 	switch {
 	case c.p.has("date"):

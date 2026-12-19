@@ -18,8 +18,8 @@ export class Seed {
     return this.put('areas', name, { name, ...values });
   }
 
-  person(name: string): this {
-    return this.put('people', name, { name });
+  person(name: string, values: Values = {}): this {
+    return this.put('people', name, { name, ...values });
   }
 
   task(title: string, values: Values = {}): this {

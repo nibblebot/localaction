@@ -2,9 +2,11 @@ package command
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -78,9 +80,9 @@ var shippedSpecs = map[string]*tableSpec{
 		},
 	},
 	"people": {
-		writable: map[string][]string{OpPut: {"name"}, OpPatch: {"name"}},
+		writable: map[string][]string{OpPut: {"name", "avatar"}, OpPatch: {"name", "avatar"}},
 		required: map[string][]string{OpPut: {"name"}},
-		values:   map[string]validator{"name": text},
+		values:   map[string]validator{"name": text, "avatar": avatar},
 	},
 	"views": {
 		writable: map[string][]string{
@@ -191,6 +193,37 @@ func ref(raw json.RawMessage) (any, string) {
 		return s, ""
 	}
 	return nil, "must be an id or null"
+}
+
+// ValidAvatar reports whether s is a photo as contract §3 allows it: a base64 data URL of one of
+// the contract's media types, at most its maximum length.
+func ValidAvatar(s string) bool {
+	spec := contract.Avatar()
+	if len(s) > spec.MaxLength {
+		return false
+	}
+	rest, ok := strings.CutPrefix(s, "data:")
+	if !ok {
+		return false
+	}
+	media, data, ok := strings.Cut(rest, ";base64,")
+	if !ok || !slices.Contains(spec.MediaTypes, media) || data == "" {
+		return false
+	}
+	_, err := base64.StdEncoding.DecodeString(data)
+	return err == nil
+}
+
+func avatar(raw json.RawMessage) (any, string) {
+	if isNull(raw) {
+		return nil, ""
+	}
+	if s, ok := jsonString(raw); ok && ValidAvatar(s) {
+		return s, ""
+	}
+	spec := contract.Avatar()
+	return nil, fmt.Sprintf("must be a base64 data URL (%s) of at most %d characters, or null",
+		strings.Join(spec.MediaTypes, ", "), spec.MaxLength)
 }
 
 func position(raw json.RawMessage) (any, string) {

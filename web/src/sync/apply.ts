@@ -177,7 +177,7 @@ function putRow(draft: Draft, command: Command & { op: 'put' }, now: string): vo
       return;
     }
     case 'people':
-      draft.write('people', { ...stamps, name: v.name as string });
+      draft.write('people', { ...stamps, name: v.name as string, avatar: strOrNull(v, 'avatar') });
       return;
     case 'views': {
       const row: View = {

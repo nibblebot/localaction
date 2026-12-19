@@ -64,6 +64,9 @@ export interface ActionSignatures {
   reorder: { target: EntityRef; args: ReorderArgs };
   'color.set': { target: EntityRef; args: { color: ColorId | null } };
   'icon.set': { target: EntityRef; args: { icon: AreaIconId | null } };
+  /** `avatar` is the cropped photo as a data URL (contract.json → avatar). */
+  'avatar.set': { target: EntityRef; args: { avatar: string } };
+  'avatar.clear': { target: EntityRef; args: NoArgs };
   'date.set': { target: EntityRef; args: { date: string } };
   'date.clear': { target: EntityRef; args: NoArgs };
   'assignee.set': { target: EntityRef; args: { assignee_id: string } };
@@ -130,7 +133,7 @@ export type NotApplicableReason =
   | 'not_deleted'
   /** `complete`, `reopen`, `backlog.send`, or `backlog.restore` from the wrong status. */
   | 'status'
-  /** `date.clear` / `assignee.clear` with nothing set. */
+  /** `date.clear` / `assignee.clear` / `avatar.clear` with nothing set. */
   | 'unset'
   /** `reorder` without another non-trashed sibling (areas: under the same parent). */
   | 'no_siblings'
@@ -154,7 +157,7 @@ export type NotApplicableReason =
   | 'target_in_trash'
   /** A create placement the server would reject: parent and area both set. */
   | 'invalid_placement'
-  /** A malformed argument value (a `date` that is not a real YYYY-MM-DD day). */
+  /** A malformed argument value (a `date` that is not a real YYYY-MM-DD day, a bad photo). */
   | 'invalid_value';
 
 export interface NotApplicable {

@@ -35,7 +35,15 @@ export function item(id: string, position: string, extra: Partial<Item> = {}): I
 }
 
 export function person(id: string, extra: Partial<Person> = {}): Person {
-  return { id, name: id, created_at: STAMP, updated_at: STAMP, deleted_at: null, ...extra };
+  return {
+    id,
+    name: id,
+    avatar: null,
+    created_at: STAMP,
+    updated_at: STAMP,
+    deleted_at: null,
+    ...extra,
+  };
 }
 
 export function tablesOf(rows: { areas?: Area[]; items?: Item[]; people?: Person[] }): Tables {

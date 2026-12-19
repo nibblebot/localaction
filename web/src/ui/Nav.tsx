@@ -8,6 +8,7 @@ import { areaOutline, areaPath, comparePosition, subAreas } from '../model/tree.
 import { evaluateView, personFocusView, type ViewDef } from '../views/index.ts';
 import { AppContext } from './app.ts';
 import AreaMark from './AreaMark.tsx';
+import Avatar from './Avatar.tsx';
 import { areaLook, resultCount, rowName, viewIcon } from './format.ts';
 import Icon from './Icon.tsx';
 import { formatRoute, sameRoute, type Route } from './router.ts';
@@ -123,7 +124,7 @@ function PersonLink(props: { person: Person; inDrawer: boolean }) {
       route={{ type: 'person', id: props.person.id }}
       label={rowName(props.person)}
       count={count()}
-      icon={<Icon name="person" />}
+      icon={<Avatar person={props.person} />}
       inDrawer={props.inDrawer}
     />
   );

@@ -102,11 +102,20 @@ type ErrorCodes struct {
 	CLI    map[string][]string `json:"cli"`
 }
 
+// AvatarSpec bounds a person's photo (contract §3): a base64 data URL of one of MediaTypes, at
+// most MaxLength characters, which clients produce as a Size×Size square.
+type AvatarSpec struct {
+	Size       int      `json:"size"`
+	MaxLength  int      `json:"max_length"`
+	MediaTypes []string `json:"media_types"`
+}
+
 // Contract is the decoded contract.json.
 type Contract struct {
 	SchemaVersion int                 `json:"schema_version"`
 	Tables        []string            `json:"tables"`
 	Enums         map[string][]string `json:"enums"`
+	Avatar        AvatarSpec          `json:"avatar"`
 	Colors        []Color             `json:"colors"`
 	Icons         []Icon              `json:"icons"`
 	ConflictRules []ConflictRule      `json:"conflict_rules"`
@@ -141,6 +150,9 @@ func Tables() []string { return spec.Tables }
 // Enum returns the allowed values of the named enumeration (status, color, icon, scope, group_by,
 // sort), or nil for an unknown name.
 func Enum(name string) []string { return spec.Enums[name] }
+
+// Avatar returns the bounds of a person's photo.
+func Avatar() AvatarSpec { return spec.Avatar }
 
 // InEnum reports whether v is an allowed value of the named enumeration.
 func InEnum(name, v string) bool { return slices.Contains(spec.Enums[name], v) }

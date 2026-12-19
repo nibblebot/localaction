@@ -29,7 +29,7 @@ The navigation lists, top to bottom:
   **+** creates an area. A sub-area is listed nested under its parent, indented, with its own mark
   and count; its parent's count includes the sub-area's items. Areas nest two levels deep at most,
   so a sub-area has no sub-areas of its own.
-- **People** — by name, with the count of their open and backlog items; **+** creates a person.
+- **People** — avatar, name, and the count of their open and backlog items; **+** creates a person.
 - **Conflicts** — with the count of undismissed conflicts.
 - A footer with the sync badge and buttons for the Getting started sheet and the keyboard shortcut
   sheet.
@@ -79,9 +79,11 @@ One renderer draws every view: a header, the view engine's groups, and an add fi
   linking to its parent area in place of the eyebrow.
 - A **task** shows a breadcrumb (area or Inbox, then its ancestors), a completion checkbox, an
   editable title, **Save as view**, the actions menu button, then chips for the **Backlog** toggle
-  (disabled while done), the date (with clear), and the assignee (with unassign), and its note.
-- A **person** shows the "Person · open and backlog items" eyebrow, an editable name, **Save as
-  view**, and the actions menu button.
+  (disabled while done), the date (with clear), and the assignee (avatar and name, with unassign),
+  and its note.
+- A **person** shows the "Person · open and backlog items" eyebrow, their avatar as a button that
+  opens the [photo dialog](#pickers-and-small-dialogs), an editable name, **Save as view**, and the
+  actions menu button.
 - A **query** shows the "Edited view" eyebrow and the name of the view it edits, or "Query" as both
   when it edits none ([Drafts](#drafts)).
 - A row in Trash shows a notice; when the row itself was deleted (not only its area or ancestor),
@@ -105,7 +107,7 @@ empty."
 - the title, editable in place;
 - chips: **Backlog** for backlog items, the date (relative: Today, Tomorrow, Yesterday, a weekday
   this week, else month and day; styled as overdue when an open or backlog item's date has passed),
-  the assignee;
+  the assignee (avatar and name);
 - a note button when the row has a note (opens the note dialog);
 - the done/total count of its children, when it has any;
 - a dot marked "Waiting to sync" while a pending command touches the row;
@@ -318,7 +320,8 @@ Where each key works:
 | `Shift+P`               | target   | Unassign                                               |
 | `e`                     | target   | Edit note                                              |
 | `c`                     | target   | Change colour (areas)                                  |
-| `i`                     | target   | Change icon (areas)                                    |
+| `i`                     | target   | Change icon (areas) / set photo… (people)              |
+| `Shift+I`               | target   | Remove photo (people)                                  |
 | `Delete` or `Backspace` | target   | Delete (undo brings it back)                           |
 | `r`                     | target   | Restore from Trash                                     |
 
@@ -360,10 +363,18 @@ the text parses as one, the query ([Palette queries](#drafts)).
 
 - **Date** — Today, Tomorrow, Next week (the coming Monday), Clear when a date is set, and a native
   date field.
-- **Assign** — a searchable list of people; typing a new name offers **New person “…”**, which
-  creates the person and assigns them as one undo step; **Unassign** when someone is assigned.
+- **Assign** — a searchable list of people with their avatars; typing a new name offers **New person
+  “…”**, which creates the person and assigns them as one undo step; **Unassign** when someone is
+  assigned.
 - **Colour** — the area palette from `contract.json` plus **No colour**.
 - **Icon** — the area icons from `contract.json`, drawn in the area's colour, plus **No icon**.
+- **Photo** — **Choose image** opens the file picker; the image then shows in a square stage with
+  the crop square over it, starting as the largest centred square. Drag the square (mouse or one
+  finger) or focus it and use the arrow keys (`Shift` for bigger steps) to move it; pinch, the
+  wheel, the **Zoom** slider, or `+` / `-` to zoom. **Save photo** stores the square, scaled to 192
+  px, as a JPEG ([contract §3](./contract.md#3-commands)); **Remove photo** (shown before an image
+  is chosen, when there is a photo) clears it. A file the browser cannot open as an image shows an
+  error and leaves the dialog as it was. Both are undoable like any other write.
 - **Move to** — one searchable list of Inbox and areas (for root tasks) and tasks to move under,
   each with its breadcrumb. `m` opens it with every destination that applies; the row menu offers
   **Move to area…** and **Move under…** separately. Areas are listed in navigation order and a

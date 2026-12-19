@@ -36,6 +36,7 @@ func helpEntries() []helpEntry {
 	colors := strings.Join(contract.Enum("color"), ", ")
 	version := strconv.Itoa(contract.SchemaVersion())
 	icons := strings.Join(contract.Enum("icon"), ", ")
+	avatarSize := strconv.Itoa(contract.Avatar().Size)
 	return []helpEntry{
 		{
 			path:    "add",
@@ -167,12 +168,14 @@ and "contents" (areas; sub_areas holds the live sub-areas, [] for a sub-area), o
 			path:    "set",
 			summary: "change fields of a row (one patch command)",
 			about: `localaction set <id> [--title T|--name T] [--body TEXT|-] [--color C|--no-color]
-                [--icon I|--no-icon] [--date D|--no-date] [--assignee ID|--unassign]
-                [--status open|backlog]
+                [--icon I|--no-icon] [--avatar FILE|--no-avatar] [--date D|--no-date]
+                [--assignee ID|--unassign] [--status open|backlog]
 
 Sends one patch with every field given. --title and --name both rename: tasks have a title,
-areas, people, and views a name. --status done is what "localaction done" sends. Editing a row
-in Trash applies but reports conflict edit_in_trash (exit 5).`,
+areas, people, and views a name. --avatar reads a PNG, JPEG, or GIF file and sends its centred
+square, scaled to ` + avatarSize + ` pixels, as the person's photo (the web app lets you pick the
+square). --status done is what "localaction done" sends. Editing a row in Trash applies but
+reports conflict edit_in_trash (exit 5).`,
 			flags: []string{
 				"--title T, --name T  rename (any row but a conflict)",
 				"--body TEXT|-        (area, task) note; - reads it from stdin",
@@ -180,6 +183,8 @@ in Trash applies but reports conflict edit_in_trash (exit 5).`,
 				"--no-color           (area) clear the colour",
 				"--icon I             (area) " + icons,
 				"--no-icon            (area) clear the icon",
+				"--avatar FILE        (person) photo from a PNG, JPEG, or GIF file",
+				"--no-avatar          (person) remove the photo",
 				"--date D             (task) YYYY-MM-DD, today, tomorrow, or +N days",
 				"--no-date            (task) clear the date",
 				"--assignee ID        (task) assign to this person",

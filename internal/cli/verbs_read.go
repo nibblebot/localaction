@@ -412,6 +412,12 @@ func runShow(c *call) error {
 		case nil:
 			c.printf("%s: null\n", col)
 		case string:
+			if col == "avatar" {
+				// A photo is a long data URL; its media type and size say enough.
+				media, _, _ := strings.Cut(strings.TrimPrefix(v, "data:"), ";")
+				c.printf("%s: %s, %d characters\n", col, media, len(v))
+				continue
+			}
 			if strings.Contains(v, "\n") {
 				c.printf("%s: |\n", col)
 				for l := range strings.Lines(v) {

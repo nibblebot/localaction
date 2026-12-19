@@ -41,6 +41,8 @@ var flagTable = map[string]flagDef{
 	"no-color":  {"", "clear the area colour"},
 	"icon":      {"I", "area icon: home, work, health, learn, money, shop, travel, star, nature, code, music, family"},
 	"no-icon":   {"", "clear the area icon"},
+	"avatar":    {"FILE", "person photo: a PNG, JPEG, or GIF file, cropped to its centred square"},
+	"no-avatar": {"", "remove the person's photo"},
 	"date":      {"D", "date: YYYY-MM-DD, today, tomorrow, or +N days"},
 	"no-date":   {"", "clear the date"},
 	"assignee":  {"ID", "person id"},

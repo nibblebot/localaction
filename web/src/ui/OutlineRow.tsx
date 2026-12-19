@@ -5,6 +5,7 @@ import { createUniqueId, For, Show, useContext } from 'solid-js';
 import { checkAction } from '../actions/index.ts';
 import type { OutlineNode } from '../views/index.ts';
 import { AppContext } from './app.ts';
+import Avatar from './Avatar.tsx';
 import { focusRow, outlineRows, refocusAfter, rowNeighbours } from './dom.ts';
 import { dayLabel, isOverdue, itemRef, itemTitle, longDayLabel, rowName } from './format.ts';
 import Icon from './Icon.tsx';
@@ -141,7 +142,7 @@ export default function OutlineRow(props: { node: OutlineNode; level: number }) 
                 onMouseDown={keepRowFocus}
                 onClick={() => app.invoke('assignee.set', ref())}
               >
-                <Icon name="person" />
+                <Avatar person={person()} />
                 {rowName(person())}
               </button>
             )}

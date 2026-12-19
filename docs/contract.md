@@ -626,26 +626,26 @@ HTTP API (no direct database access). It never prompts.
 `--token T` (§6), `--json`, `--idempotency-key K` (write verbs). Flags may appear anywhere after the
 verb.
 
-| Verb                  | Arguments and flags                                                                                                                                                                                 |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `add area <name>`     | `--parent ID` (a top-level area; omitted = top level), `--color C`, `--icon I`, `--body TEXT\|-`                                                                                                    |
-| `add task <title>`    | `--parent ID\|--area ID` (neither = Inbox), `--date D`, `--assignee ID`, `--status open\|backlog`, `--body TEXT\|-`, `--before ID\|--after ID`                                                      |
-| `add person <name>`   |                                                                                                                                                                                                     |
-| `ls [type]`           | type: `areas`, `tasks`, `people`, `views`, `trash` (default: open items as a tree); `--area ID\|--inbox`, `--parent ID`, `--status S[,S]`, `--assignee ID`, `--date-from D`, `--date-to D`, `--all` |
-| `show <id>`           | The row; plus children (items), contents (areas), or assigned items (people)                                                                                                                        |
+| Verb                  | Arguments and flags                                                                                                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `add area <name>`     | `--parent ID` (a top-level area; omitted = top level), `--color C`, `--icon I`, `--body TEXT\|-`                                                                                                      |
+| `add task <title>`    | `--parent ID\|--area ID` (neither = Inbox), `--date D`, `--assignee ID`, `--status open\|backlog`, `--body TEXT\|-`, `--before ID\|--after ID`                                                        |
+| `add person <name>`   |                                                                                                                                                                                                       |
+| `ls [type]`           | type: `areas`, `tasks`, `people`, `views`, `trash` (default: open items as a tree); `--area ID\|--inbox`, `--parent ID`, `--status S[,S]`, `--assignee ID`, `--date-from D`, `--date-to D`, `--all`   |
+| `show <id>`           | The row; plus children (items), contents (areas), or assigned items (people)                                                                                                                          |
 | `set <id>`            | `--title T`, `--name T`, `--body TEXT\|-`, `--color C\|--no-color`, `--icon I\|--no-icon`, `--avatar FILE\|--no-avatar`, `--date D\|--no-date`, `--assignee ID\|--unassign`, `--status open\|backlog` |
-| `mv <id>`             | placement: `--area ID\|--inbox\|--parent ID` (tasks), `--parent ID\|--top` (areas); order: `--before ID\|--after ID\|--first\|--last\|--up\|--down`; or `--indent\|--outdent`                       |
-| `done <id>…`          | Status `done`                                                                                                                                                                                       |
-| `reopen <id>…`        | Status `open`                                                                                                                                                                                       |
-| `rm <id>…`            | Soft delete                                                                                                                                                                                         |
-| `restore <id>…`       | Undo a delete                                                                                                                                                                                       |
-| `log`                 | `--after N`, `--limit N`, `--follow` (SSE)                                                                                                                                                          |
-| `conflict ls`         | `--all` (include dismissed)                                                                                                                                                                         |
-| `query <sql> [args…]` | `-` reads SQL from stdin; read-only                                                                                                                                                                 |
-| `schema`              | Tables, columns, enums, schema version                                                                                                                                                              |
-| `export`              | The whole database as one JSON document (§5) on stdout                                                                                                                                              |
-| `serve`               | `--addr HOST:PORT` (default `127.0.0.1:7380`), `--db PATH`, `--token T`                                                                                                                             |
-| `help [verb]`         | Agent-oriented help with examples                                                                                                                                                                   |
+| `mv <id>`             | placement: `--area ID\|--inbox\|--parent ID` (tasks), `--parent ID\|--top` (areas); order: `--before ID\|--after ID\|--first\|--last\|--up\|--down`; or `--indent\|--outdent`                         |
+| `done <id>…`          | Status `done`                                                                                                                                                                                         |
+| `reopen <id>…`        | Status `open`                                                                                                                                                                                         |
+| `rm <id>…`            | Soft delete                                                                                                                                                                                           |
+| `restore <id>…`       | Undo a delete                                                                                                                                                                                         |
+| `log`                 | `--after N`, `--limit N`, `--follow` (SSE)                                                                                                                                                            |
+| `conflict ls`         | `--all` (include dismissed)                                                                                                                                                                           |
+| `query <sql> [args…]` | `-` reads SQL from stdin; read-only                                                                                                                                                                   |
+| `schema`              | Tables, columns, enums, schema version                                                                                                                                                                |
+| `export`              | The whole database as one JSON document (§5) on stdout                                                                                                                                                |
+| `serve`               | `--addr HOST:PORT` (default `127.0.0.1:7380`), `--db PATH`, `--token T`                                                                                                                               |
+| `help [verb]`         | Agent-oriented help with examples                                                                                                                                                                     |
 
 Dates `D`: `YYYY-MM-DD`, `today`, `tomorrow`, `+N` (days from today). `--body -` reads stdin.
 `--avatar FILE` reads a PNG, JPEG, or GIF file and sends its centred square as a JPEG photo (§3);

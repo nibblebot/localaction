@@ -6,9 +6,9 @@ in [`ux.md`](./ux.md).
 
 ## Things you track
 
-- **Area** — an ongoing container with no end state: name, colour, icon, note, position. Areas nest two
-  levels deep at most and have no date, assignee, or status. Deleting an area sends its sub-areas
-  and everything in them to Trash with it; restoring the area brings it all back.
+- **Area** — an ongoing container with no end state: name, colour, icon, note, position. Areas nest
+  two levels deep at most and have no date, assignee, or status. Deleting an area sends its
+  sub-areas and everything in them to Trash with it; restoring the area brings it all back.
 - **Top-level area** — an area without a parent (`parent_id` null). It may hold sub-areas.
 - **Sub-area** — an area inside a top-level area (`parent_id` names it). A sub-area holds tasks like
   any area but never holds areas; opening its parent shows the sub-area's tasks too.

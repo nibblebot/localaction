@@ -155,7 +155,7 @@ func TestSnapshotShape(t *testing.T) {
 		t.Fatalf("items %v, want an empty array", items)
 	}
 	area := tables["areas"].([]any)[0].(M)
-	if area["deleted_at"] == nil || len(area) != 9 {
+	if area["deleted_at"] == nil || len(area) != 10 {
 		t.Fatalf("deleted area missing or incomplete: %v", area)
 	}
 	view := tables["views"].([]any)[0].(M)

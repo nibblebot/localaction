@@ -41,7 +41,7 @@ func TestPutDefaultsEveryTable(t *testing.T) {
 	}{
 		{put("areas", "a1", M{"name": "Home"}), M{
 			"id": "a1", "name": "Home", "body": "", "color": nil, "icon": nil, "parent_id": nil,
-			"position": "a0",
+			"position":   "a0",
 			"created_at": ts, "updated_at": ts, "deleted_at": nil,
 		}},
 		{put("people", "p1", M{"name": "Ana"}), M{

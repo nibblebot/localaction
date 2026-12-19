@@ -63,7 +63,7 @@ var shippedSpecs = map[string]*tableSpec{
 		values: map[string]validator{
 			"name": text, "body": text, "color": nullableEnum("color"), "icon": nullableEnum("icon"),
 			"parent_id": ref,
-			"position": position,
+			"position":  position,
 		},
 	},
 	"items": {

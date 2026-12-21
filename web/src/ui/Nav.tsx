@@ -124,7 +124,7 @@ function PersonLink(props: { person: Person; inDrawer: boolean }) {
       route={{ type: 'person', id: props.person.id }}
       label={rowName(props.person)}
       count={count()}
-      icon={<Avatar person={props.person} />}
+      icon={<Avatar person={props.person} size="medium" />}
       inDrawer={props.inDrawer}
     />
   );

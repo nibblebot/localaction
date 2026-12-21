@@ -29,7 +29,8 @@ The navigation lists, top to bottom:
   count; **+** creates an area. A sub-area is listed nested under its parent, indented, with its own
   mark and count; its parent's count includes the sub-area's items. Areas nest two levels deep at
   most, so a sub-area has no sub-areas of its own.
-- **People** — avatar, name, and the count of their open and backlog items; **+** creates a person.
+- **People** — avatar (a rounded square), name, and the count of their open and backlog items; **+**
+  creates a person.
 - **Conflicts** — with the count of undismissed conflicts.
 - A footer with the sync badge and buttons for the Getting started sheet and the keyboard shortcut
   sheet.
@@ -110,7 +111,8 @@ empty."
 - the **Date** control: the date (relative: Today, Tomorrow, Yesterday, a weekday this week, else
   month and day; styled as overdue when an open or backlog item's date has passed), or a quiet icon
   button to set one;
-- the **Person** control: the assignee (avatar and name), or a quiet icon button to assign one;
+- the **Person** control: the assignee (a rounded-square avatar and name, its avatar the same size
+  as the sidebar's), or a quiet icon button to assign one;
 - a live **Backlog** chip for backlog items;
 - a note button when the row has a note (opens the note dialog);
 - the done/total count of its children, when it has any;

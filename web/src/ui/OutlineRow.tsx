@@ -221,7 +221,7 @@ export default function OutlineRow(props: { node: OutlineNode; level: number }) 
                 onMouseDown={keepRowFocus}
                 onClick={() => app.invoke('assignee.set', ref())}
               >
-                <Avatar person={person()} />
+                <Avatar person={person()} size="medium" />
                 {rowName(person())}
               </button>
             )}

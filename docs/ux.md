@@ -105,17 +105,23 @@ empty."
 
 - a completion checkbox;
 - the title, editable in place;
-- chips: **Backlog** for backlog items, the date (relative: Today, Tomorrow, Yesterday, a weekday
-  this week, else month and day; styled as overdue when an open or backlog item's date has passed),
-  the assignee (avatar and name);
+- the **Area** control: the area's mark and name, or a quiet icon button to set one; it changes or
+  sets the area of the task's root (a nested row inherits and changes its root's area);
+- the **Date** control: the date (relative: Today, Tomorrow, Yesterday, a weekday this week, else
+  month and day; styled as overdue when an open or backlog item's date has passed), or a quiet icon
+  button to set one;
+- the **Person** control: the assignee (avatar and name), or a quiet icon button to assign one;
+- a live **Backlog** chip for backlog items;
 - a note button when the row has a note (opens the note dialog);
 - the done/total count of its children, when it has any;
 - a dot marked "Waiting to sync" while a pending command touches the row;
 - the actions menu button ("Actions for “…”").
 
-The chips open their pickers. Only the row is a tab stop (roving focus); its controls stay out of
-the tab order, and clicking one keeps focus on the row, so every control is also a shortcut on the
-focused row.
+The Area, Date, and Person controls open their pickers in place; a set value shows as a chip, an
+unset Date or Person shows a quiet icon button (`d` and `p` do the same from the keyboard, and `m`
+opens the move picker). Only the row is a tab stop (roving focus); its controls stay out of the tab
+order, and clicking one keeps focus on the row, so every control is also a shortcut on the focused
+row.
 
 **Done items.** Inbox, Today, This Week, Backlog, areas, tasks, people, and new views leave done
 items out, so a completed row leaves the view (the toast's **Undo** brings it back; focus moves to

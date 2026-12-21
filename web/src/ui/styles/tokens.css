@@ -84,8 +84,10 @@
   /* Icon buttons: a 20px glyph on a 32px control (the touch minimum here). */
   --icon-button-size: 20px;
   --icon-button-control: 32px;
-  /* Avatars: small beside a name (rows, chips, pickers, navigation), large in a person's header. */
+  /* Avatars: small in chips and pickers, medium in navigation and task rows, large in a person's
+     header. */
   --avatar-sm: var(--icon-md);
+  --avatar-md: calc(27 / 14 * 1rem);
   --avatar-lg: calc(36 / 14 * 1rem);
   /* The crop dialog's square stage. */
   --crop-stage: 20rem;

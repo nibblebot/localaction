@@ -7,8 +7,11 @@ import { initials } from './format.ts';
 
 export default function Avatar(props: {
   person: Pick<Person, 'name' | 'avatar'>;
-  /** `small` (rows, chips, pickers, navigation; the default) or `large` (the person's header). */
-  size?: 'small' | 'large';
+  /**
+   * `small` (chips, pickers; the default), `medium` (navigation and task rows), or `large` (the
+   * person's header).
+   */
+  size?: 'small' | 'medium' | 'large';
 }) {
   return (
     <span

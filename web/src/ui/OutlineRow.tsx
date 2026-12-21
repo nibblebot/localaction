@@ -3,11 +3,22 @@
 // the row when clicked, so every action is also a shortcut on the focused row.
 import { createUniqueId, For, Show, useContext } from 'solid-js';
 import { checkAction } from '../actions/index.ts';
+import { effectiveAreaId, rootOf } from '../model/tree.ts';
 import type { OutlineNode } from '../views/index.ts';
 import { AppContext } from './app.ts';
+import AreaMark from './AreaMark.tsx';
 import Avatar from './Avatar.tsx';
 import { focusRow, outlineRows, refocusAfter, rowNeighbours } from './dom.ts';
-import { dayLabel, isOverdue, itemRef, itemTitle, longDayLabel, rowName } from './format.ts';
+import {
+  areaLabel,
+  areaLook,
+  dayLabel,
+  isOverdue,
+  itemRef,
+  itemTitle,
+  longDayLabel,
+  rowName,
+} from './format.ts';
 import Icon from './Icon.tsx';
 import InlineText from './InlineText.tsx';
 import { OutlineContext } from './outline.ts';
@@ -28,6 +39,11 @@ export default function OutlineRow(props: { node: OutlineNode; level: number }) 
   const assignee = () => {
     const id = item().assignee_id;
     return id === null ? undefined : app.tables.people[id];
+  };
+  // A task's area lives on its root: nested rows inherit it and changing it moves the whole tree.
+  const area = () => {
+    const id = effectiveAreaId(app.tables.items, item());
+    return id === null ? undefined : app.tables.areas[id];
   };
   const counts = () => outline.childCounts().get(item().id);
   const metaId = createUniqueId();
@@ -117,13 +133,60 @@ export default function OutlineRow(props: { node: OutlineNode; level: number }) 
           <Show when={item().status === 'backlog'}>
             <span class="chip quiet">Backlog</span>
           </Show>
-          <Show when={item().date}>
+          <Show
+            when={area()}
+            fallback={
+              <button
+                type="button"
+                class="icon-button"
+                tabindex={-1}
+                aria-label="Set area"
+                aria-haspopup="dialog"
+                onMouseDown={keepRowFocus}
+                onClick={() => app.invoke('area.move', itemRef(rootOf(app.tables.items, item())))}
+              >
+                <Icon name="area" />
+              </button>
+            }
+          >
+            {(rowArea) => (
+              <button
+                type="button"
+                class="chip"
+                tabindex={-1}
+                aria-label={`Area: ${areaLabel(app.tables, rowArea())}`}
+                aria-haspopup="dialog"
+                onMouseDown={keepRowFocus}
+                onClick={() => app.invoke('area.move', itemRef(rootOf(app.tables.items, item())))}
+              >
+                <AreaMark look={areaLook(rowArea())} />
+                {areaLabel(app.tables, rowArea())}
+              </button>
+            )}
+          </Show>
+          <Show
+            when={item().date}
+            fallback={
+              <button
+                type="button"
+                class="icon-button"
+                tabindex={-1}
+                aria-label="Set date"
+                aria-haspopup="dialog"
+                onMouseDown={keepRowFocus}
+                onClick={() => app.invoke('date.set', ref())}
+              >
+                <Icon name="calendar" />
+              </button>
+            }
+          >
             {(date) => (
               <button
                 type="button"
                 class={['chip', 'date-chip', { overdue: isOverdue(item(), app.today()) }]}
                 tabindex={-1}
                 aria-label={`Date: ${longDayLabel(date())}${isOverdue(item(), app.today()) ? ' (overdue)' : ''}`}
+                aria-haspopup="dialog"
                 onMouseDown={keepRowFocus}
                 onClick={() => app.invoke('date.set', ref())}
               >
@@ -132,13 +195,29 @@ export default function OutlineRow(props: { node: OutlineNode; level: number }) 
               </button>
             )}
           </Show>
-          <Show when={assignee()}>
+          <Show
+            when={assignee()}
+            fallback={
+              <button
+                type="button"
+                class="icon-button"
+                tabindex={-1}
+                aria-label="Assign"
+                aria-haspopup="dialog"
+                onMouseDown={keepRowFocus}
+                onClick={() => app.invoke('assignee.set', ref())}
+              >
+                <Icon name="person" />
+              </button>
+            }
+          >
             {(person) => (
               <button
                 type="button"
                 class="chip"
                 tabindex={-1}
                 aria-label={`Assigned to ${rowName(person())}`}
+                aria-haspopup="dialog"
                 onMouseDown={keepRowFocus}
                 onClick={() => app.invoke('assignee.set', ref())}
               >

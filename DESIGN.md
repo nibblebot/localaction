@@ -82,13 +82,13 @@ Values live in `web/src/ui/styles/app.css` and `web/src/ui/styles/tokens.css`; c
 Quiet controls that wake under the hand: icon chrome stays always visible and ramps to full ink on
 hover/focus; inputs look like text until focused; creation happens inline at the point of work.
 Every view is one outline: group headers carry live counts, and rows nest to any depth with a
-completion control, an in-place title, and quiet chips (date with overdue styling, assignee, note,
-child count, pending-sync mark). Each row's action menu offers the same actions as the palette and
-the keyboard — quiet on fine pointers, always visible on coarse ones. The sync badge states
-local-first status and the pending count in plain words. Every action offers undo through a single
-live-region toast; nothing asks for confirmation, because delete is soft and undo always reaches it.
-Schema note: tables are areas (flat), items (one tree of tasks nested to any depth), and people,
-plus views and conflicts.
+completion control, an in-place title, and quiet controls for area, date (with overdue styling), and
+assignee — a set value as a chip, an unset one as an icon — plus note, child count, and pending-sync
+mark. Each row's action menu offers the same actions as the palette and the keyboard — quiet on fine
+pointers, always visible on coarse ones. The sync badge states local-first status and the pending
+count in plain words. Every action offers undo through a single live-region toast; nothing asks for
+confirmation, because delete is soft and undo always reaches it. Schema note: tables are areas
+(flat), items (one tree of tasks nested to any depth), and people, plus views and conflicts.
 
 ## 6. Do's and Don'ts
 

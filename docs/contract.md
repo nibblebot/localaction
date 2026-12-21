@@ -7,8 +7,8 @@ means editing this file, `internal/contract/contract.json`, and the migrations t
 Machine-readable parts:
 
 - `internal/store/migrations/NNNN_*.sql` — the SQL schema; the highest `NNNN` is the schema version.
-- `internal/contract/contract.json` — schema version, area colours and icons, conflict rule ids,
-  error codes, and the action registry shared by the palette and the CLI.
+- `internal/contract/contract.json` — schema version, area colours and the Lucide area-icon set,
+  conflict rule ids, error codes, and the action registry shared by the palette and the CLI.
 
 Spike findings that shaped this contract are recorded in [`spike.md`](./spike.md).
 
@@ -39,7 +39,8 @@ Spike findings that shaped this contract are recorded in [`spike.md`](./spike.md
 
 Defined by `internal/store/migrations/0001_init.sql`; `0002_logbook.sql` changes only seed rows
 (§9); `0003_subareas.sql` adds `areas.parent_id`; `0004_area_icon.sql` adds `areas.icon`;
-`0005_avatars.sql` adds `people.avatar`. `PRAGMA user_version` holds the schema version;
+`0005_avatars.sql` adds `people.avatar`; `0006_lucide_icons.sql` maps the original hand-drawn area
+icon ids to Lucide icon names. `PRAGMA user_version` holds the schema version;
 `PRAGMA foreign_keys = ON` on every connection. Tables are `STRICT`.
 
 | Table       | Purpose                                                                   |
@@ -145,11 +146,11 @@ touches server-managed columns and the log reads plainly.)
 
 Area siblings are the areas with the same `parent_id` (the top-level areas share null). Value rules:
 strings are strings (empty `title`/`name` allowed); `status`, `group_by`, `sort` are enums; `color`
-is a palette id from `contract.json` or null; `icon` is an id from `contract.json`'s `icons` or
-null; `date` matches `YYYY-MM-DD` and is a real day; `scope`/`filter` follow §9; ids follow §1;
-`position` is a valid key (§1); `avatar` is null or a person's photo (below). Setting `status` to
-`done` stamps `completed_at` (a row that is already done keeps its stamp); any other status clears
-it.
+is a palette id from `contract.json` or null; `icon` is a canonical Lucide icon id from
+`contract.json`'s `icons` (the full set, generated from the pinned `lucide-static` package) or null;
+`date` matches `YYYY-MM-DD` and is a real day; `scope`/`filter` follow §9; ids follow §1; `position`
+is a valid key (§1); `avatar` is null or a person's photo (below). Setting `status` to `done` stamps
+`completed_at` (a row that is already done keeps its stamp); any other status clears it.
 
 **Photos.** `people.avatar` holds the photo itself, inline, as a base64 data URL
 (`data:<media type>;base64,<data>`): no blob table, no upload endpoint, so a photo syncs, works
@@ -362,6 +363,7 @@ back as stored text.
 
 **Schema** —
 `{"schema_version": 1, "tables": [{"name": "items", "columns": [{"name": "title", "type": "TEXT", "nullable": false}, …]}], "enums": {"status": […], "color": […], "icon": […], "group_by": […], "sort": […]}}`.
+`enums.icon` lists every canonical Lucide icon id in `contract.json` → `icons`.
 
 ### Client obligations
 
@@ -648,15 +650,17 @@ verb.
 | `help [verb]`         | Agent-oriented help with examples                                                                                                                                                                     |
 
 Dates `D`: `YYYY-MM-DD`, `today`, `tomorrow`, `+N` (days from today). `--body -` reads stdin.
-`--avatar FILE` reads a PNG, JPEG, or GIF file and sends its centred square as a JPEG photo (§3);
-`show` prints a photo as its media type and length rather than the data URL. Ids are full ids; the
-CLI also accepts a unique prefix of at least 6 characters, in any synced table. `mv` placement and
-order flags combine; `--up`/`--down` swap with the adjacent sibling; `--before`/`--after` without a
-placement flag (in `mv` and `add`) use that sibling's placement. A `mv` that would leave the row
-where it is sends nothing. For an area, `--parent` names the top-level area to nest it in and
-`--top` moves it to the top level; `ls`, `ls --area`, and `show` of an area include its sub-areas.
-`add area --parent` and `mv` of an area check the depth limit against current state and fail with a
-usage error (exit 2) before sending a command that would hit `area_too_deep`.
+`--icon I` takes a Lucide icon name from `contract.json` → `icons` (for example `house`, `star`, or
+`sparkles`); `localaction schema` lists the full set. `--avatar FILE` reads a PNG, JPEG, or GIF file
+and sends its centred square as a JPEG photo (§3); `show` prints a photo as its media type and
+length rather than the data URL. Ids are full ids; the CLI also accepts a unique prefix of at least
+6 characters, in any synced table. `mv` placement and order flags combine; `--up`/`--down` swap with
+the adjacent sibling; `--before`/`--after` without a placement flag (in `mv` and `add`) use that
+sibling's placement. A `mv` that would leave the row where it is sends nothing. For an area,
+`--parent` names the top-level area to nest it in and `--top` moves it to the top level; `ls`,
+`ls --area`, and `show` of an area include its sub-areas. `add area --parent` and `mv` of an area
+check the depth limit against current state and fail with a usage error (exit 2) before sending a
+command that would hit `area_too_deep`.
 
 **Idempotency**: without a key each invocation uses `client_id = "cli:<random uuid>"`; with
 `--idempotency-key K` it uses `client_id = "cli:key:<K>"` and `client_seq` 1…n for its n commands,

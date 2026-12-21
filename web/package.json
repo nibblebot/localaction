@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "bun --bun vite",
     "build": "bun --bun vite build",
+    "generate:lucide": "bun scripts/generate-lucide.ts",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p e2e",
     "lint": "oxlint",
     "format": "oxfmt",
@@ -25,6 +26,7 @@
     "@solidjs/vite-plugin": "^3.0.1",
     "@types/bun": "^1.4.5",
     "fake-indexeddb": "^6.2.9",
+    "lucide-static": "1.94.0",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "typescript": "~7.0.2",

@@ -51,7 +51,7 @@ describe('patch actions undo only the changed columns', () => {
       { color: 'blue' },
     ],
     ['color.set', areaRef('home'), { color: null }, 'areas', { color: null }, { color: 'blue' }],
-    ['icon.set', areaRef('home'), { icon: 'home' }, 'areas', { icon: 'home' }, { icon: null }],
+    ['icon.set', areaRef('home'), { icon: 'house' }, 'areas', { icon: 'house' }, { icon: null }],
     ['icon.set', areaRef('work'), { icon: null }, 'areas', { icon: null }, { icon: 'code' }],
     [
       'date.set',

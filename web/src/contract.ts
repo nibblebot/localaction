@@ -9,20 +9,8 @@ export const TABLES: readonly TableName[] = ['areas', 'items', 'people', 'views'
 
 export type Status = 'open' | 'backlog' | 'done';
 export type ColorId = 'purple' | 'blue' | 'green' | 'pink' | 'amber' | 'gray';
-/** An area icon (`contract.json` → `icons`); the sprite draws it as `area-<id>-icon`. */
-export type AreaIconId =
-  | 'home'
-  | 'work'
-  | 'health'
-  | 'learn'
-  | 'money'
-  | 'shop'
-  | 'travel'
-  | 'star'
-  | 'nature'
-  | 'code'
-  | 'music'
-  | 'family';
+/** A Lucide area icon name (`contract.json` → `icons`); the sprite is `/lucide.svg`. */
+export type AreaIconId = string;
 
 export interface RowBase {
   id: string;

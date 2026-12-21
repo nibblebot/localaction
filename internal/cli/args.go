@@ -39,7 +39,7 @@ var flagTable = map[string]flagDef{
 	"body":      {"TEXT|-", "note text; - reads it from stdin"},
 	"color":     {"C", "area colour: purple, blue, green, pink, amber, gray"},
 	"no-color":  {"", "clear the area colour"},
-	"icon":      {"I", "area icon: home, work, health, learn, money, shop, travel, star, nature, code, music, family"},
+	"icon":      {"I", "area icon: a Lucide icon name (e.g. house, star, briefcase; `localaction schema` lists all)"},
 	"no-icon":   {"", "clear the area icon"},
 	"avatar":    {"FILE", "person photo: a PNG, JPEG, or GIF file, cropped to its centred square"},
 	"no-avatar": {"", "remove the person's photo"},

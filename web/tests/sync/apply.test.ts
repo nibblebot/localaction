@@ -387,7 +387,7 @@ describe('validation', () => {
       [{ op: 'put', table: 'conflicts', id: 'x', values: {} }, 'bad_command'],
       [{ op: 'patch', table: 'items', id: 'x', values: { date: '2026-02-30' } }, 'bad_value'],
       [{ op: 'patch', table: 'areas', id: 'x', values: { color: 'teal' } }, 'bad_value'],
-      [{ op: 'patch', table: 'areas', id: 'x', values: { icon: 'rocket' } }, 'bad_value'],
+      [{ op: 'patch', table: 'areas', id: 'x', values: { icon: 'not-an-icon' } }, 'bad_value'],
       [{ op: 'patch', table: 'views', id: 'x', values: { sort: '-rank' } }, 'bad_value'],
       [{ op: 'patch', table: 'views', id: 'x', values: { scope: { type: 'area' } } }, 'bad_value'],
       [

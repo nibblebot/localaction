@@ -81,7 +81,8 @@ rows wait in Trash.
 
 `Mod` is ⌘ on macOS and Ctrl elsewhere. Below 768px the navigation moves into a drawer and a bottom
 bar holds Menu, Search, and Quick add. The sync badge says whether changes are synced, pending, or
-offline, and holds any change the server rejected for retry or discard. The full tour:
+offline, and holds any change the server rejected for retry or discard. Areas can carry any
+[Lucide](https://lucide.dev) icon, searched by name or tag in the icon picker. The full tour:
 [docs/ux.md](docs/ux.md).
 
 ## CLI

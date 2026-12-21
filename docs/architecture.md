@@ -65,9 +65,12 @@ until SIGINT/SIGTERM, then shuts down gracefully, closing open change streams.
   `/assets/*` files are cached as immutable; everything else revalidates. A binary built with
   `-tags noassets` serves a "web assets not built" page instead.
 - **Contract data** (`internal/contract`) — `contract.json` holds the schema version, area colours
-  and icons, conflict rule ids, error codes, and the action registry. The server and CLI read it
-  through typed Go accessors; the web client imports the same file (`web/src/contract.ts`). A test
-  pins its schema version to the newest migration.
+  and the canonical Lucide area-icon set, conflict rule ids, error codes, and the action registry.
+  The server and CLI read it through typed Go accessors; the web client imports the same file
+  (`web/src/contract.ts`). A test pins its schema version to the newest migration. The icon list,
+  the `/lucide.svg` sprite, and the picker's search tags are generated together from the pinned
+  `lucide-static` package by `web/scripts/generate-lucide.ts`, so server validation and the picker
+  cannot drift.
 
 ## Commands and the change log
 

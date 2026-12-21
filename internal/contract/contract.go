@@ -63,8 +63,8 @@ type Color struct {
 	Hex   string `json:"hex"`
 }
 
-// Icon is an area icon: a symbol of the web client's sprite (`area-<id>-icon`), drawn in the
-// area's colour.
+// Icon is a Lucide area icon: a symbol of the web client's `/lucide.svg` sprite (`<id>`), drawn in
+// the area's colour.
 type Icon struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`

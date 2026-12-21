@@ -193,13 +193,14 @@ const JOURNEYS: Record<ActionId, Journey> = {
       if (mobile) await app.headerMenu('Home', 'Change icon…');
       else await app.palette('icon', 'Change icon…');
       const dialog = app.dialog('Change icon');
-      await app.press(dialog.getByRole('button', { name: 'Family', exact: true }));
+      await dialog.getByRole('searchbox', { name: 'Search icons' }).fill('sparkles');
+      await app.press(dialog.getByRole('button', { name: 'Sparkles', exact: true }));
       await expect(dialog).toHaveCount(0);
-      // The header shows the area's icon in place of its colour dot.
-      await expect(
-        app.page.locator('.pane-header use[href="/icons.svg#area-family-icon"]'),
-      ).toHaveCount(1);
-      return { id: seed.id('Home'), table: 'areas', values: { icon: 'family' } };
+      // The header shows the area's Lucide icon in place of its colour dot.
+      await expect(app.page.locator('.pane-header use[href="/lucide.svg#sparkles"]')).toHaveCount(
+        1,
+      );
+      return { id: seed.id('Home'), table: 'areas', values: { icon: 'sparkles' } };
     },
   },
   'avatar.set': {

@@ -2,7 +2,7 @@
 // its icon drawn in the area colour, or, without an icon, the colour dot as before.
 import { Show } from 'solid-js';
 import type { AreaLook } from './format.ts';
-import Icon from './Icon.tsx';
+import { LucideIcon } from './Icon.tsx';
 
 /** Decorative; `large` is the area header's size, where a colourless dot shows dashed. */
 export default function AreaMark(props: { look: AreaLook; large?: boolean }) {
@@ -18,8 +18,8 @@ export default function AreaMark(props: { look: AreaLook; large?: boolean }) {
       }
     >
       {(icon) => (
-        <Icon
-          name={`area-${icon()}`}
+        <LucideIcon
+          name={icon()}
           class={props.large ? 'area-icon large' : 'area-icon'}
           color={props.look.hex}
         />

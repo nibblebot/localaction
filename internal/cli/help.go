@@ -35,7 +35,7 @@ var exTaskRow = `{"area_id":null,"assignee_id":null,"body":"Two coats","complete
 func helpEntries() []helpEntry {
 	colors := strings.Join(contract.Enum("color"), ", ")
 	version := strconv.Itoa(contract.SchemaVersion())
-	icons := strings.Join(contract.Enum("icon"), ", ")
+	icons := "a Lucide icon name (e.g. house, star, briefcase; `localaction schema` lists all)"
 	avatarSize := strconv.Itoa(contract.Avatar().Size)
 	return []helpEntry{
 		{
@@ -68,7 +68,7 @@ or exit 3 for an unknown id).`,
 				"--icon I             (area) " + icons,
 			},
 			examples: []string{
-				"$ localaction add area Home --color blue --icon home",
+				"$ localaction add area Home --color blue --icon house",
 				"created area " + exArea + ": Home",
 				"$ localaction add area Garden --parent 0b6c1d2e",
 				"created area " + exSub + ": Garden",
@@ -126,7 +126,7 @@ parent; its rows carry "parent_id" (null for a top-level area).
 				"$ localaction ls tasks --status open,backlog --date-to today --json",
 				`[` + exTaskRow + `]`,
 				"$ localaction ls trash --json",
-				`[{"table":"areas","id":"` + exArea + `","row":{"body":"","color":"blue","created_at":"…","deleted_at":"2026-12-06T10:00:00.000Z","icon":"home","id":"` + exArea + `","name":"Home","parent_id":null,"position":"a0","updated_at":"…"}}]`,
+				`[{"table":"areas","id":"` + exArea + `","row":{"body":"","color":"blue","created_at":"…","deleted_at":"2026-12-06T10:00:00.000Z","icon":"house","id":"` + exArea + `","name":"Home","parent_id":null,"position":"a0","updated_at":"…"}}]`,
 			},
 		},
 		{

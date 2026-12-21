@@ -47,6 +47,10 @@ The repo root holds the Go module; `web/` is a separate Bun package (SolidJS 2, 
 - Oxfmt formats `web/` and the root Markdown (`*.md`, `docs/`): 100 columns, single-quoted code, no
   import or package-field sorting, Markdown prose wrapped at 100 columns. `make fmt` formats
   everything (Go included).
+- Area icons come from the pinned `lucide-static` package (`web/` devDependency). After changing its
+  version, run `cd web && bun run generate:lucide && bun run format`; the generator updates
+  `contract.json`, `web/public/lucide.svg` (with its license notice), and the picker search
+  keywords.
 - `.editorconfig` sets UTF-8, LF, two-space indentation (tabs for Go, `go.mod`, and the `Makefile`),
   final newlines, and trimmed trailing whitespace; Markdown keeps trailing spaces used for hard line
   breaks.

@@ -110,7 +110,8 @@ the binary embeds. [`docs/contract.md`](docs/contract.md) is the interface betwe
   `SyncBadge`, `Conflicts`, …); `styles/tokens.css` (design tokens) and `styles/app.css` (shell and
   components). `docs/ux.md` describes the result.
 - `web/public/` — static assets copied into the build (manifest, PWA icons, the `icons.svg` sprite,
-  the DM Sans font); `web/dist/` is build output, embedded into the binary; never hand-edit it.
+  the generated `lucide.svg` Lucide area-icon sprite and its license, the DM Sans font); `web/dist/`
+  is build output, embedded into the binary; never hand-edit it.
 - `web/tests/` — `bun test` suites per module plus `support/` (fake and real servers); `web/e2e/` —
   Playwright, one spec per user journey.
 - `docs/contract.md` (normative interface), `docs/architecture.md` (system shape), `docs/ux.md` (the
@@ -138,9 +139,12 @@ the binary embeds. [`docs/contract.md`](docs/contract.md) is the interface betwe
   action layer's applicability checks. Shortcuts live only in the `SHORTCUTS` table of
   `web/src/ui/shortcuts.ts`, which the dispatcher, palette, row menu, and help sheet all read; no
   shortcut may fire while a field is being edited.
-- Icons: add a `<symbol id="<name>-icon">` to `web/public/icons.svg` and the name to `IconName` in
-  `web/src/ui/Icon.tsx`, then render `<Icon name="…" />`; never inline an SVG. Make elements
-  reachable by role and accessible name — the Playwright journeys select them that way.
+- Icons: chrome icons are hand-drawn symbols `<symbol id="<name>-icon">` in `web/public/icons.svg`,
+  named in `IconName` in `web/src/ui/Icon.tsx`, and rendered `<Icon name="…" />`. Area icons are
+  Lucide: `web/scripts/generate-lucide.ts` writes the canonical set into `contract.json` (`icons`,
+  `enums.icon`), the `/lucide.svg` sprite, and `web/src/lucide-keywords.json` from the pinned
+  `lucide-static` package; render them with `<LucideIcon name={icon} />`. Never inline an SVG. Make
+  elements reachable by role and accessible name — the Playwright journeys select them that way.
 - `bun test` shares one module registry across all files in a run — never `mock.module` app modules
   (registrations leak into later files). Inject fakes through option seams instead (e.g.
   `SyncEngineOptions` `fetch`, `indexedDB`, `clock`).

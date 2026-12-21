@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -138,6 +139,70 @@ func TestReopenKeepsServerIDAndSkipsAppliedMigrations(t *testing.T) {
 	var views int
 	if err := b.w.QueryRow(`SELECT COUNT(*) FROM views`).Scan(&views); err != nil || views != 6 {
 		t.Fatalf("views %d (seed re-applied?), err %v", views, err)
+	}
+}
+
+// 0006 maps the twelve hand-drawn area icons to Lucide names; every existing icon must still
+// validate after the migration.
+func TestAreaIconMigrationMapsLegacyIconsToLucide(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "db.sqlite")
+	legacy := fstest.MapFS{}
+	names, err := fs.Glob(os.DirFS("migrations"), "000[1-5]_*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
+		data, err := os.ReadFile("migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		legacy[name] = &fstest.MapFile{Data: data}
+	}
+	s, err := OpenMigrations(ctx, path, legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mappings := map[string]string{
+		"home": "house", "work": "briefcase", "health": "heart-pulse",
+		"learn": "graduation-cap", "money": "circle-dollar-sign",
+		"shop": "shopping-cart", "travel": "plane", "star": "star",
+		"nature": "leaf", "code": "code", "music": "eighth-notes", "family": "users",
+	}
+	for old := range mappings {
+		if _, err := s.w.Exec(`INSERT INTO areas (id, name, position, icon, created_at, updated_at)
+			VALUES (?, ?, 'a0', ?, '2026-12-06T09:30:00.000Z', '2026-12-06T09:30:00.000Z')`,
+			"legacy-"+old, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.w.Exec(`INSERT INTO areas (id, name, position, icon, created_at, updated_at)
+		VALUES ('current', 'Current', 'a0', 'sparkles', '2026-12-06T09:30:00.000Z', '2026-12-06T09:30:00.000Z')`); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+
+	migrated, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer migrated.Close()
+	for old, want := range mappings {
+		var got string
+		if err := migrated.w.QueryRow(`SELECT icon FROM areas WHERE id = ?`, "legacy-"+old).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("legacy icon %s migrated to %q, want %q", old, got, want)
+		}
+		if !contract.InEnum("icon", got) {
+			t.Errorf("migrated icon %q is not in the Lucide icon set", got)
+		}
+	}
+	var current string
+	if err := migrated.w.QueryRow(`SELECT icon FROM areas WHERE id = 'current'`).Scan(&current); err != nil ||
+		current != "sparkles" {
+		t.Errorf("Lucide icon changed by migration: %q (err %v)", current, err)
 	}
 }
 

@@ -1,7 +1,7 @@
 // Pickers for actions that take a value: date (native date input plus quick picks), person
-// (search, or create a new person), colour (the contract palette), icon (the contract's area
-// icons, drawn in the area colour), move-to (Inbox, an area, or under another item), and nest-in
-// (the area an area goes inside, or the top level).
+// (search, or create a new person), colour (the contract palette), icon (a searchable grid of the
+// Lucide icons, drawn in the area colour), move-to (Inbox, an area, or under another item), and
+// nest-in (the area an area goes inside, or the top level).
 import { createMemo, createSignal, For, Show, useContext } from 'solid-js';
 import {
   areaNestTargets,
@@ -9,7 +9,7 @@ import {
   moveUnderTargets,
   type EntityRef,
 } from '../actions/index.ts';
-import { AREA_ICONS, COLORS } from '../contract.ts';
+import { COLORS } from '../contract.ts';
 import { effectiveAreaId } from '../model/tree.ts';
 import { addDays, weekStart } from '../views/index.ts';
 import { AppContext } from './app.ts';
@@ -25,7 +25,8 @@ import {
   rowName,
   shortDayLabel,
 } from './format.ts';
-import Icon from './Icon.tsx';
+import Icon, { LucideIcon } from './Icon.tsx';
+import { ICON_CHOICES, searchIcons } from './iconSearch.ts';
 import { rankEntries, type Rankable } from './rank.ts';
 
 export function DatePicker(props: { target: EntityRef }) {
@@ -200,29 +201,36 @@ export function ColorPicker(props: { target: EntityRef }) {
 
 export function IconPicker(props: { target: EntityRef }) {
   const app = useContext(AppContext);
+  const [query, setQuery] = createSignal('');
   const area = () => app.tables.areas[props.target.id];
   const name = () => refName(app.tables, props.target) ?? 'Untitled';
   const hex = () => colorHex(area()?.color ?? null);
+  const matches = createMemo(() => searchIcons(query()));
   return (
-    <Dialog label="Change icon" class="sheet small" onClose={() => app.closeDialog()}>
+    <Dialog label="Change icon" class="sheet icon-picker" onClose={() => app.closeDialog()}>
       <DialogHeader title={`Icon of “${name()}”`} onClose={() => app.closeDialog()} />
-      <div class="swatches" role="group" aria-label="Icons">
-        <For each={AREA_ICONS}>
-          {(icon) => (
-            <button
-              type="button"
-              class="swatch"
-              aria-pressed={area()?.icon === icon.id ? 'true' : 'false'}
-              onClick={() => app.finish('icon.set', props.target, { icon: icon.id })}
-            >
-              <Icon name={`area-${icon.id}`} class="area-icon large" color={hex()} />
-              {icon.label}
-            </button>
-          )}
-        </For>
+      <div class="icon-picker-tools">
+        <div class="combobox-field">
+          <Icon name="search" />
+          <input
+            type="search"
+            aria-label="Search icons"
+            placeholder={`Search ${ICON_CHOICES.length} Lucide icons…`}
+            value={query()}
+            autocomplete="off"
+            spellcheck={false}
+            autofocus
+            onInput={(event) => setQuery(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              const first = matches()[0];
+              if (first) app.finish('icon.set', props.target, { icon: first.id });
+            }}
+          />
+        </div>
         <button
           type="button"
-          class="swatch"
+          class="swatch icon-none"
           aria-pressed={area()?.icon === null ? 'true' : 'false'}
           onClick={() => app.finish('icon.set', props.target, { icon: null })}
         >
@@ -234,6 +242,25 @@ export function IconPicker(props: { target: EntityRef }) {
           No icon
         </button>
       </div>
+      <div class="icon-grid" role="group" aria-label="Icons">
+        <For each={matches()}>
+          {(icon) => (
+            <button
+              type="button"
+              class="icon-choice"
+              aria-pressed={area()?.icon === icon.id ? 'true' : 'false'}
+              title={icon.id}
+              onClick={() => app.finish('icon.set', props.target, { icon: icon.id })}
+            >
+              <LucideIcon name={icon.id} class="area-icon large" color={hex()} />
+              <span class="icon-choice-label">{icon.label}</span>
+            </button>
+          )}
+        </For>
+      </div>
+      <Show when={matches().length === 0}>
+        <p class="combobox-empty">No Lucide icons match “{query()}”.</p>
+      </Show>
     </Dialog>
   );
 }

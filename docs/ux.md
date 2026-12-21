@@ -25,19 +25,19 @@ The navigation lists, top to bottom:
 
 - **Search…** (wide screens only) — opens the palette and shows its shortcut.
 - **Views** — saved views by position, each with its live count, then **New view**.
-- **Areas** — mark (the area's icon in its colour, else its colour dot), name, and open-item count;
-  **+** creates an area. A sub-area is listed nested under its parent, indented, with its own mark
-  and count; its parent's count includes the sub-area's items. Areas nest two levels deep at most,
-  so a sub-area has no sub-areas of its own.
+- **Areas** — mark (the area's Lucide icon in its colour, else its colour dot), name, and open-item
+  count; **+** creates an area. A sub-area is listed nested under its parent, indented, with its own
+  mark and count; its parent's count includes the sub-area's items. Areas nest two levels deep at
+  most, so a sub-area has no sub-areas of its own.
 - **People** — avatar, name, and the count of their open and backlog items; **+** creates a person.
 - **Conflicts** — with the count of undismissed conflicts.
 - A footer with the sync badge and buttons for the Getting started sheet and the keyboard shortcut
   sheet.
 
-An area's **mark** is its icon (`i`, or **Change icon…**) drawn in its colour, or, without an icon,
-its colour dot. It appears wherever the area is offered or named: the navigation, the area header,
-the palette, the Move to picker, the `+area` suggestions and preview of the add fields, and — only
-when the area has an icon — its group heading (grouped by area) and its Trash row.
+An area's **mark** is its Lucide icon (`i`, or **Change icon…**) drawn in its colour, or, without an
+icon, its colour dot. It appears wherever the area is offered or named: the navigation, the area
+header, the palette, the Move to picker, the `+area` suggestions and preview of the add fields, and
+— only when the area has an icon — its group heading (grouped by area) and its Trash row.
 
 Counts include nested rows. Done rows count only in views whose filter asks for `done`; Trash counts
 every row.
@@ -373,7 +373,10 @@ the text parses as one, the query ([Palette queries](#drafts)).
   “…”**, which creates the person and assigns them as one undo step; **Unassign** when someone is
   assigned.
 - **Colour** — the area palette from `contract.json` plus **No colour**.
-- **Icon** — the area icons from `contract.json`, drawn in the area's colour, plus **No icon**.
+- **Icon** — a searchable grid of the Lucide area icons from `contract.json`, drawn in the area's
+  colour, plus **No icon**. Typing filters by name and Lucide tags (for example `money` finds
+  **Circle Dollar Sign**); Enter chooses the first match, and the full set scrolls when the search
+  is empty.
 - **Photo** — **Choose image** opens the file picker; the image then shows in a square stage with
   the crop square over it, starting as the largest centred square. Drag the square (mouse or one
   finger) or focus it and use the arrow keys (`Shift` for bigger steps) to move it; pinch, the

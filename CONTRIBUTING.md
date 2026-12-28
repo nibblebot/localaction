@@ -72,6 +72,27 @@ client. A change to the schema, commands, sync protocol, conflict rules, views, 
 grammar updates it together with `internal/contract/contract.json` and a new migration in
 `internal/store/migrations/` (released migrations are never edited).
 
+## Releasing
+
+A change that users notice adds a line to [`CHANGELOG.md`](CHANGELOG.md) under `## Unreleased` (add
+the heading above the newest version if it is missing). Write what changed for them, not how; put
+anything that needs action when upgrading under `### Breaking changes`.
+
+To release:
+
+1. Pick the version: while on 0.x, a minor bump for breaking changes or features, a patch bump for
+   fixes.
+2. Rename `## Unreleased` to `## X.Y.Z` and edit the section into release notes. Preview them with
+   `scripts/release-notes.sh X.Y.Z`.
+3. Run `make gate` and `make e2e`, commit, and push `main` to `origin` and `github`.
+4. Tag that commit and push the tag: `git tag -a vX.Y.Z -m vX.Y.Z`, then
+   `git push origin vX.Y.Z && git push github vX.Y.Z`.
+
+On GitHub the tag starts `.github/workflows/release.yml`, which runs `make gate`, pushes
+`ghcr.io/nibblebot/localaction:X.Y.Z` and `:latest` (`linux/amd64`), and creates the GitHub release
+from the changelog section. A tag without a section fails before anything is published. A released
+migration is never edited, so the tag also freezes `internal/store/migrations/`.
+
 ## Reporting issues
 
 Open a GitHub issue with repro steps and expected vs. actual behaviour.

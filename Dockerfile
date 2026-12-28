@@ -17,7 +17,11 @@ COPY cmd cmd
 COPY internal internal
 COPY web/*.go web/
 COPY --from=web /src/web/dist web/dist
-RUN CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /localaction ./cmd/localaction
+# The build context has no .git, so the version comes in as an argument; without it: "(devel)".
+ARG VERSION=
+RUN CGO_ENABLED=0 go build -trimpath \
+	-ldflags="-s -X github.com/nibblebot/localaction/internal/version.override=$VERSION" \
+	-o /localaction ./cmd/localaction
 
 FROM docker.io/library/alpine:3.25
 # A new named volume takes over this directory's owner, so uid 1000 can write to it.

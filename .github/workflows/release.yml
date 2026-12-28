@@ -1,0 +1,56 @@
+# Pushing a vX.Y.Z tag runs the gate, publishes the container image to GHCR, and creates the GitHub
+# release from that version's CHANGELOG.md section. See CONTRIBUTING.md, Releasing.
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    # The Forgejo origin also reads .github/workflows and gets the same tags; publish needs gate, so
+    # both are skipped there.
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the release notes exist
+        run: scripts/release-notes.sh "$GITHUB_REF_NAME"
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: make gate
+
+  publish:
+    needs: gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: |
+          docker build --build-arg VERSION="$GITHUB_REF_NAME" \
+            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --tag "$IMAGE:${GITHUB_REF_NAME#v}" --tag "$IMAGE:latest" .
+          test "$(docker run --rm "$IMAGE:latest" version)" = "localaction $GITHUB_REF_NAME"
+      - name: Push the image
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:${GITHUB_REF_NAME#v}"
+          docker push "$IMAGE:latest"
+      - name: Create the GitHub release
+        run: |
+          scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md"

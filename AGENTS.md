@@ -114,6 +114,9 @@ the binary embeds. [`docs/contract.md`](docs/contract.md) is the interface betwe
   is build output, embedded into the binary; never hand-edit it.
 - `web/tests/` — `bun test` suites per module plus `support/` (fake and real servers); `web/e2e/` —
   Playwright, one spec per user journey.
+- `.github/workflows/release.yml` — a pushed `vX.Y.Z` tag publishes the container image and the
+  GitHub release; `scripts/release-notes.sh` extracts the notes from `CHANGELOG.md`. The process is
+  in `CONTRIBUTING.md`, Releasing.
 - `docs/contract.md` (normative interface), `docs/architecture.md` (system shape), `docs/ux.md` (the
   UI), `docs/glossary.md` (vocabulary), `docs/spike.md` (the prototype's findings, historical).
   Trust code for behaviour, the contract for interfaces, and the glossary for vocabulary.

@@ -1,0 +1,16 @@
+# Runs LocalAction on this machine only: http://127.0.0.1:7380/. To reach it from other devices, put
+# a reverse proxy with HTTPS in front; browsers install and cache the app only over HTTPS or localhost.
+name: localaction
+
+services:
+  localaction:
+    build: .
+    image: localaction
+    ports:
+      - '127.0.0.1:${LOCALACTION_PORT:-7380}:7380'
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+volumes:
+  data:

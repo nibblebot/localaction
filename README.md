@@ -53,6 +53,19 @@ try it on a throwaway database:
 bin/localaction serve --addr 127.0.0.1:0 --db /tmp/localaction-try/try.sqlite --token try
 ```
 
+### With Docker
+
+The image builds from source, so neither Go nor Bun is needed on the host:
+
+```sh
+docker compose up -d --build
+docker compose logs localaction
+```
+
+The log holds the `open` line with the token; open `http://127.0.0.1:7380/#token=<token>`. The
+database and the token live in the `data` volume. The port is published on localhost only
+(`LOCALACTION_PORT` changes it); for other devices, put a reverse proxy with HTTPS in front.
+
 ## Using the app
 
 Every screen is one outline: the six seed views (Inbox, Today, This Week, Backlog, Logbook, Trash),

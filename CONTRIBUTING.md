@@ -78,15 +78,15 @@ A change that users notice adds a line to [`CHANGELOG.md`](CHANGELOG.md) under `
 the heading above the newest version if it is missing). Write what changed for them, not how; put
 anything that needs action when upgrading under `### Breaking changes`.
 
-To release:
+To release (the `release-notes` agent skill in `.agents/skills/` drafts steps 1 and 2 for review):
 
-1. Pick the version: while on 0.x, a minor bump for breaking changes or features, a patch bump for
-   fixes.
+1. Pick the version: while on 0.x, a minor bump for breaking changes, features, or a new migration,
+   a patch bump for fixes.
 2. Rename `## Unreleased` to `## X.Y.Z` and edit the section into release notes. Preview them with
-   `scripts/release-notes.sh X.Y.Z`.
-3. Run `make gate` and `make e2e`, commit, and push `main` to `origin` and `github`.
-4. Tag that commit and push the tag: `git tag -a vX.Y.Z -m vX.Y.Z`, then
-   `git push origin vX.Y.Z && git push github vX.Y.Z`.
+   `scripts/release-notes.sh X.Y.Z`, then commit.
+3. Run `make release VERSION=X.Y.Z` on a clean `main`. It runs `make gate` and `make e2e`, tags the
+   commit `vX.Y.Z`, and pushes `main` and the tag to `origin` and `github` without asking again. If
+   a push fails, run it again.
 
 On GitHub the tag starts `.github/workflows/release.yml`, which runs `make gate`, pushes
 `ghcr.io/nibblebot/localaction:X.Y.Z` and `:latest` (`linux/amd64`), and creates the GitHub release

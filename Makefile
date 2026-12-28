@@ -2,7 +2,7 @@
 # and the root Markdown (*.md, docs/). Each target runs once per make invocation, so shared
 # prerequisites never repeat.
 
-.PHONY: gate go-gate web-gate docs-gate web-install web-check web-build build e2e fmt
+.PHONY: gate go-gate web-gate docs-gate web-install web-check web-build build e2e fmt release
 
 GO_SOURCES := cmd internal $(wildcard web/*.go)
 # Root Markdown is formatted by web/'s oxfmt under the root .oxfmtrc.json (100-column prose wrap).
@@ -40,6 +40,11 @@ build: web-build
 # into a temp dir, and every test starts its own server on a free port with a throwaway database.
 e2e: web-install
 	cd web && bun run test:e2e
+
+# make release VERSION=X.Y.Z: runs the gate and e2e, then tags main and pushes it to both remotes,
+# which publishes the release (CONTRIBUTING.md, Releasing).
+release:
+	@scripts/release.sh "$(VERSION)"
 
 # Formats everything the gate checks: Go, web/, and the root Markdown.
 fmt: web-install

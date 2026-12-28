@@ -60,6 +60,8 @@ the binary embeds. [`docs/contract.md`](docs/contract.md) is the interface betwe
   token. Needs Playwright's chromium once per machine: `cd web && bunx playwright install chromium`.
 - `make build` — web build, then `go build -o bin/localaction ./cmd/localaction` (`bin/` is
   ignored).
+- `make release VERSION=X.Y.Z` — gate, e2e, tag, and push to both remotes, which publishes a
+  release. Never run it without an explicit user request.
 - `make fmt` — `gofmt -w`, `web/`'s oxfmt, and oxfmt on the root Markdown.
 - In `web/`: `bun run dev --port <free port> --strictPort`, `bun run build`, `typecheck`, `lint`,
   `format` / `format:check`, `test`, `test:e2e`. `bun run test` is `bun test --conditions=browser`;

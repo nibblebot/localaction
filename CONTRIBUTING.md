@@ -86,7 +86,9 @@ To release (the `release-notes` agent skill in `.agents/skills/` drafts steps 1 
    `scripts/release-notes.sh X.Y.Z`, then commit.
 3. Run `make release VERSION=X.Y.Z` on a clean `main`. It runs `make gate` and `make e2e`, tags the
    commit `vX.Y.Z`, and pushes `main` and the tag to `origin` and `github` without asking again. If
-   a push fails, run it again.
+   a push fails, run it again. It then waits for the GitHub workflow below and fails, with the
+   commands to recover, if no run starts or the run fails. It needs the
+   [GitHub CLI](https://cli.github.com/), logged in.
 
 On GitHub the tag starts `.github/workflows/release.yml`, which runs `make gate`, pushes
 `ghcr.io/nibblebot/localaction:X.Y.Z` and `:latest` (`linux/amd64`), and creates the GitHub release

@@ -42,7 +42,7 @@ e2e: web-install
 	cd web && bun run test:e2e
 
 # make release VERSION=X.Y.Z: runs the gate and e2e, then tags main and pushes it to both remotes,
-# which publishes the release (CONTRIBUTING.md, Releasing).
+# which publishes the release, and waits for the GitHub workflow (CONTRIBUTING.md, Releasing).
 release:
 	@scripts/release.sh "$(VERSION)"
 

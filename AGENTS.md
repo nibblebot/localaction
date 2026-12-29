@@ -57,7 +57,8 @@ the binary embeds. [`docs/contract.md`](docs/contract.md) is the interface betwe
   `bun run test:e2e e2e/offline.spec.ts`) — Playwright journeys in `web/e2e/` on a desktop and an
   Android (Pixel 7) project. Its global setup builds the web client and a binary embedding it into a
   temp dir; every test starts its own server on an OS-allocated port with a throwaway database and
-  token. Needs Playwright's chromium once per machine: `cd web && bunx playwright install chromium`.
+  token. The script first downloads Playwright's headless chromium if the pinned version's build is
+  missing; `--headed` and `--ui` need `cd web && bunx playwright install chromium`.
 - `make build` — web build, then `go build -o bin/localaction ./cmd/localaction` (`bin/` is
   ignored).
 - `make release VERSION=X.Y.Z` — gate, e2e, tag, and push to both remotes, which publishes a

@@ -7,8 +7,8 @@ Thanks for contributing!
 - [Go](https://go.dev/) 1.27, pinned in `mise.toml`. With [mise](https://mise.jdx.dev/), run
   `mise trust && mise install` once per checkout or worktree.
 - [Bun](https://bun.sh/) — package manager, test runner, and script runtime for `web/`.
-- For end-to-end tests: Playwright's chromium, once per machine:
-  `cd web && bunx playwright install chromium`.
+
+End-to-end tests download Playwright's headless chromium on first use.
 
 ## Setup
 

@@ -13,7 +13,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "bun test --conditions=browser",
-    "test:e2e": "playwright test"
+    "test:e2e": "PLAYWRIGHT_SKIP_BROWSER_GC=1 playwright install --only-shell chromium && playwright test"
   },
   "dependencies": {
     "@solidjs/web": "^2.0.5",
